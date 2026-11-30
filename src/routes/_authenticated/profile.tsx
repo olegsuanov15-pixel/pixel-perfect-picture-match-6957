@@ -17,6 +17,7 @@ import { BlockedList } from '@/components/messaging/blocked-list';
 import { LandscapeHero } from '@/components/ironkarta/landscape-hero';
 import { googleDisplayName } from '@/lib/auth-flow';
 import { SurnameInput } from '@/components/ironkarta/surname-input';
+import { BookmarksPanel } from '@/components/ironkarta/bookmark-button';
 
 export const Route = createFileRoute('/_authenticated/profile')({
   head: () => pageHead('Профиль', 'Личные данные участника и управление показом на карте.'),
@@ -120,6 +121,7 @@ function Profile() {
           {mutation.error && <p role="alert" className="mt-3 text-destructive">{mutation.error.message}</p>}
         </form>
       </>}
+      <BookmarksPanel />
       <div className="mt-8 flex flex-wrap items-center justify-between gap-3">
         <h2 className="!mt-0">Мои точки</h2>
         <div className="flex flex-wrap gap-3"><Button asChild variant="outline"><Link to="/"><Plus className="size-4" />Добавить отметку</Link></Button>{data.moderator && <Button asChild variant="outline"><Link to="/admin">Админка</Link></Button>}</div>

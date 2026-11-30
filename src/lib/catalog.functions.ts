@@ -26,7 +26,7 @@ export const getCatalog = createServerFn({ method: "GET" })
     const marks=publicMarks(response.data);
     const details=await db.from('family_details').select('family_id,home_villages,region,progenitor');
     if(details.error)throw new Error(details.error.message);
-    const cards=await db.from('surname_cards').select('id,family_id,title,summary,type,sort_order').eq('status','published').order('sort_order');
+    const cards=await db.from('surname_cards').select('id,family_id,title,summary,type,sort_order,source_title,source_url').eq('status','published').order('sort_order');
     if(cards.error)throw new Error(cards.error.message);
     const visibleIds=new Set([...marks.map(m=>m.family_id),...details.data.map(d=>d.family_id),...cards.data.map(c=>c.family_id)]);
     const participants=await db.rpc('public_participant_count');

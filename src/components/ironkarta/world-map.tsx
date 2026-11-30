@@ -1,9 +1,30 @@
-import {Link} from '@tanstack/react-router';
-import {WriteButton} from '@/components/messaging/write-button';
-import { useState,useRef } from "react";
-import { MapPin, Plus, Minus, Globe2 } from "lucide-react";
-import { Button } from "@/components/ui/button";
-import countries from "@/data/world.json";
+import { useEffect, useRef, useState } from "react";
+import type { Map as MapLibreMap, Marker } from "maplibre-gl";
+import "maplibre-gl/dist/maplibre-gl.css";
+import borders from "@/data/ossetia-borders.json";
+import type { MapFocus } from "@/lib/map-geo";
+
+/* Палитра Иронкарты. Меняется здесь, остальной код карты трогать не нужно. */
+const IK = {
+  land: "#EAE2CE",
+  landLow: "#CDBF9B",
+  water: "#B9C6CC",
+  waterLine: "#A3B3BA",
+  green: "#D9D6B4",
+  building: "#DCD0B6",
+  road: "#FBF6EE",
+  roadMajor: "#F4E7CF",
+  roadCase: "#D3C4A3",
+  border: "#FFFFFF",
+  borderSub: "#C2B190",
+  label: "#3E3024",
+  labelHalo: "#F6F0E2",
+  accent: "#8B1E24",
+};
+
+const LABEL = ["coalesce", ["get", "name:ru"], ["get", "name"]];
+const STYLE = "https://tiles.openfreemap.org/styles/positron";
+
 export type MapPoint = {
   id: string;
   family: string;
@@ -12,100 +33,276 @@ export type MapPoint = {
   city: string | null;
   latitude: number | null;
   longitude: number | null;
+  note?: string;
 };
 
+function escapeHtml(value: string) {
+  return value.replace(/[&<>"']/g, (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[char] ?? char);
+}
+
+function viewFor(focus: MapFocus | null, viewWidth: number) {
+  if (!focus) return { center: [30, 40] as [number, number], zoom: 2.3 };
+  const width = Math.max(viewWidth, 320);
+  const lonZoom = Math.log2((360 / Math.max(focus.spanLon, 0.02)) * (512 / width));
+  const latZoom = Math.log2((170 / Math.max(focus.spanLat, 0.02)) * (512 / width));
+  let zoom = Math.min(lonZoom, latZoom);
+  if (focus.spanLat <= 0.5) zoom = Math.max(zoom, 12.5);
+  return { center: [focus.longitude, focus.latitude] as [number, number], zoom: Math.max(1.4, Math.min(16, zoom)) };
+}
+
+function cardHtml(point: MapPoint) {
+  const title = point.city || point.family;
+  const place = [point.country, point.city && point.city !== title ? point.city : ""].filter(Boolean).join(" · ");
+  const href = point.id.startsWith("village:") && point.slug ? `/village/${encodeURIComponent(point.slug)}` : point.slug ? `/surname/${encodeURIComponent(point.slug)}` : "";
+  const heading = href ? `<a href="${escapeHtml(href)}">${escapeHtml(title)}</a>` : escapeHtml(title);
+  return `<div class="ik-card"><h3>${heading}</h3>${place ? `<p>${escapeHtml(place)}</p>` : ""}${point.note ? `<p>${escapeHtml(point.note)}</p>` : ""}</div>`;
+}
+
+function setPaint(map: MapLibreMap, layerId: string, prop: string, value: unknown) {
+  try {
+    map.setPaintProperty(layerId, prop as never, value as never);
+  } catch {
+    /* У слоя OpenFreeMap может не быть этого свойства. */
+  }
+}
+
+function setLayout(map: MapLibreMap, layerId: string, prop: string, value: unknown) {
+  try {
+    map.setLayoutProperty(layerId, prop as never, value as never);
+  } catch {
+    /* У слоя OpenFreeMap может не быть этого свойства. */
+  }
+}
+
+function applyIronkartaStyle(map: MapLibreMap) {
+  for (const layer of map.getStyle().layers ?? []) {
+    const id = layer.id.toLowerCase();
+    if (layer.type === "background") {
+      setPaint(map, layer.id, "background-color", ["interpolate", ["linear"], ["zoom"], 3, IK.landLow, 8, IK.land]);
+      continue;
+    }
+    if (layer.type === "fill") {
+      if (/water|ocean|lake|river/.test(id)) setPaint(map, layer.id, "fill-color", IK.water);
+      else if (/wood|forest|park|grass|landcover|green|nature/.test(id)) {
+        setPaint(map, layer.id, "fill-color", IK.green);
+        setPaint(map, layer.id, "fill-opacity", 0.6);
+      } else if (/building/.test(id)) setPaint(map, layer.id, "fill-color", IK.building);
+      else if (/landuse|residential|aeroway/.test(id)) setPaint(map, layer.id, "fill-color", IK.land);
+      continue;
+    }
+    if (layer.type === "fill-extrusion") {
+      setPaint(map, layer.id, "fill-extrusion-color", IK.building);
+      continue;
+    }
+    if (layer.type === "line") {
+      if (/water|river|stream|canal/.test(id)) setPaint(map, layer.id, "line-color", IK.waterLine);
+      else if (/boundary|admin|border/.test(id)) {
+        const country = /country|admin_level.?2|_2|level_2|disputed/.test(id);
+        setPaint(map, layer.id, "line-color", country ? IK.border : IK.borderSub);
+      } else if (/casing|outline/.test(id)) setPaint(map, layer.id, "line-color", IK.roadCase);
+      else if (/motorway|trunk|primary|major/.test(id)) setPaint(map, layer.id, "line-color", IK.roadMajor);
+      else if (/road|highway|street|minor|path|track|bridge|tunnel|rail/.test(id)) setPaint(map, layer.id, "line-color", IK.road);
+      continue;
+    }
+    if (layer.type === "symbol" && layer.layout && "text-field" in layer.layout && layer.layout["text-field"]) {
+      setLayout(map, layer.id, "text-field", LABEL);
+      setPaint(map, layer.id, "text-color", /water|ocean|sea/.test(id) ? "#6E8189" : IK.label);
+      setPaint(map, layer.id, "text-halo-color", IK.labelHalo);
+      setPaint(map, layer.id, "text-halo-width", 1.2);
+    }
+  }
+}
+
+function placeMarkers(
+  map: MapLibreMap,
+  maplibre: typeof import("maplibre-gl"),
+  points: readonly MapPoint[],
+  selectedId: string,
+  showPopup: boolean,
+  onSelect: ((point: MapPoint) => void) | undefined,
+  store: globalThis.Map<string, { marker: Marker; el: HTMLElement }>,
+) {
+  for (const entry of store.values()) entry.marker.remove();
+  store.clear();
+  for (const point of points) {
+    if (point.latitude === null || point.longitude === null || store.has(point.id)) continue;
+    const el = document.createElement("div");
+    el.className = `ik-pin${point.id === selectedId ? " is-selected" : ""}`;
+    el.setAttribute("role", "button");
+    el.tabIndex = 0;
+    el.setAttribute("aria-label", point.note ? `${point.city || point.family}, ${point.note}` : point.city || point.family);
+    const choose = () => onSelect?.(point);
+    el.addEventListener("click", (event) => {
+      event.stopPropagation();
+      choose();
+    });
+    el.addEventListener("keydown", (event) => {
+      if (event.key !== "Enter" && event.key !== " ") return;
+      event.preventDefault();
+      choose();
+    });
+    const marker = new maplibre.Marker({ element: el, anchor: "bottom" }).setLngLat([point.longitude, point.latitude]);
+    if (showPopup) marker.setPopup(new maplibre.Popup({ offset: 22, closeButton: false, className: "ik-popup" }).setHTML(cardHtml(point)));
+    marker.addTo(map);
+    store.set(point.id, { marker, el });
+  }
+}
+
+function addBorders(map: MapLibreMap) {
+  if (map.getSource("ossetia-borders")) return;
+  map.addSource("ossetia-borders", { type: "geojson", data: borders as never });
+  map.addLayer({
+    id: "ossetia-borders-fill",
+    type: "fill",
+    source: "ossetia-borders",
+    paint: {
+      "fill-color": ["match", ["get", "name"], "Абхазия", "#8AA8B0", "Южная Осетия", "#C4A574", IK.land],
+      "fill-opacity": 0.22,
+    },
+  });
+  map.addLayer({
+    id: "ossetia-borders-line",
+    type: "line",
+    source: "ossetia-borders",
+    paint: { "line-color": IK.border, "line-width": 1.75 },
+  });
+  const font = (map.getStyle().layers ?? []).flatMap((layer) => {
+    if (layer.type !== "symbol" || !layer.layout || !("text-font" in layer.layout)) return [];
+    const value = layer.layout["text-font"];
+    return Array.isArray(value) && value.every((item) => typeof item === "string") ? [value] : [];
+  })[0];
+  if (!font) return;
+  map.addLayer({
+    id: "ossetia-borders-label",
+    type: "symbol",
+    source: "ossetia-borders",
+    layout: { "text-field": ["get", "name"], "text-size": 13, "text-font": font as never },
+    paint: { "text-color": IK.label, "text-halo-color": IK.labelHalo, "text-halo-width": 1.4 },
+  });
+}
+
 export function WorldMap({
-  selected = "barcelona",
+  selected = "",
   onSelect,
   points = [],
   showPopup = true,
+  focus = null,
 }: {
   selected?: string;
   onSelect?: (point: MapPoint) => void;
   points?: MapPoint[];
   showPopup?: boolean;
+  focus?: MapFocus | null;
 }) {
-  const [zoom, setZoom] = useState(1);
-  const [pan,setPan]=useState({x:0,y:0});const drag=useRef<{x:number;y:number;px:number;py:number}|null>(null);const touches=useRef(new Map<number,{x:number;y:number}>());const pinch=useRef<{d:number;z:number}|null>(null);
-  const distance=()=>{const [a,b]=[...touches.current.values()];return a&&b?Math.hypot(a.x-b.x,a.y-b.y):0;};
+  const containerRef = useRef<HTMLDivElement>(null);
+  const mapRef = useRef<MapLibreMap | null>(null);
+  const libRef = useRef<typeof import("maplibre-gl") | null>(null);
+  const markersRef = useRef(new globalThis.Map<string, { marker: Marker; el: HTMLElement }>());
+  const focusRef = useRef(focus);
+  const onSelectRef = useRef(onSelect);
+  const showPopupRef = useRef(showPopup);
+  const selectedRef = useRef(selected);
+  const pointsRef = useRef(points);
+  const appliedFocus = useRef<string | null>(null);
+  const [ready, setReady] = useState(false);
+  focusRef.current = focus;
+  onSelectRef.current = onSelect;
+  showPopupRef.current = showPopup;
+  selectedRef.current = selected;
+  pointsRef.current = points;
+  const focusKey = focus ? `${focus.latitude},${focus.longitude},${focus.spanLat},${focus.spanLon}` : "";
+  const pointsKey = points.map((point) => `${point.id}:${point.latitude}:${point.longitude}:${point.family}:${point.note ?? ""}`).join("|");
+
+  useEffect(() => {
+    const container = containerRef.current;
+    if (!container) return;
+    let map: MapLibreMap | null = null;
+    let cancelled = false;
+    const observer = new ResizeObserver(() => map?.resize());
+    observer.observe(container);
+    void import("maplibre-gl").then((maplibre) => {
+      if (cancelled || !containerRef.current) return;
+      libRef.current = maplibre;
+      const start = viewFor(focusRef.current, container.clientWidth);
+      map = new maplibre.Map({
+        container,
+        style: STYLE,
+        center: start.center,
+        zoom: start.zoom,
+        attributionControl: false,
+        dragRotate: false,
+        pitchWithRotate: false,
+        cooperativeGestures: !container.closest(".map-app"),
+        locale: {
+          "NavigationControl.ZoomIn": "Приблизить",
+          "NavigationControl.ZoomOut": "Отдалить",
+          "AttributionControl.ToggleAttribution": "Атрибуция карты",
+        },
+      });
+      map.touchZoomRotate.disableRotation();
+      map.addControl(new maplibre.NavigationControl({ showCompass: false }), "top-right");
+      map.addControl(new maplibre.AttributionControl({ compact: false }), "bottom-right");
+      mapRef.current = map;
+      try {
+        placeMarkers(map, maplibre, pointsRef.current, selectedRef.current, showPopupRef.current, onSelectRef.current, markersRef.current);
+      } catch (error) {
+        console.error(error);
+      }
+      map.on("load", () => {
+        if (cancelled || !map) return;
+        try {
+          applyIronkartaStyle(map);
+          addBorders(map);
+        } catch (error) {
+          console.error(error);
+        }
+        placeMarkers(map, maplibre, pointsRef.current, selectedRef.current, showPopupRef.current, onSelectRef.current, markersRef.current);
+        setReady(true);
+      });
+    });
+    return () => {
+      cancelled = true;
+      observer.disconnect();
+      setReady(false);
+      mapRef.current = null;
+      appliedFocus.current = null;
+      map?.remove();
+    };
+  }, []);
+
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!ready || !map) return;
+    if (appliedFocus.current === focusKey) return;
+    const first = appliedFocus.current === null;
+    appliedFocus.current = focusKey;
+    const next = viewFor(focusRef.current, map.getContainer().clientWidth);
+    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    map.stop();
+    map.flyTo({ center: next.center, zoom: next.zoom, essential: true, duration: first || reduce ? 0 : 800 });
+  }, [focusKey, ready]);
+
+  useEffect(() => {
+    const map = mapRef.current;
+    const maplibre = libRef.current;
+    if (!ready || !map || !maplibre) return;
+    placeMarkers(map, maplibre, pointsRef.current, selectedRef.current, showPopupRef.current, onSelectRef.current, markersRef.current);
+  }, [pointsKey, ready]);
+
+  useEffect(() => {
+    for (const [id, entry] of markersRef.current) {
+      entry.el.classList.toggle("is-selected", id === selected);
+      const parent = entry.el.parentElement;
+      if (parent) parent.style.zIndex = id === selected ? "3" : "";
+    }
+  }, [selected, ready, pointsKey]);
 
   return (
-    <div className={`world-map zoom-${zoom}`} aria-label="Карта мира с одобренными отметками">
-      <div className="map-layer" style={{transform:`translate(calc(-50% + ${pan.x}px),calc(-50% + ${pan.y}px)) scale(${1+(zoom-1)*0.4})`}}
- onPointerDown={e=>{touches.current.set(e.pointerId,{x:e.clientX,y:e.clientY});if(touches.current.size===2){drag.current=null;pinch.current={d:distance(),z:zoom};return;}if(e.target instanceof Element&&e.target.closest('button'))return;drag.current={x:e.clientX,y:e.clientY,px:pan.x,py:pan.y};e.currentTarget.setPointerCapture(e.pointerId);}}
- onPointerMove={e=>{if(touches.current.has(e.pointerId))touches.current.set(e.pointerId,{x:e.clientX,y:e.clientY});if(pinch.current&&touches.current.size===2){const d=distance();if(pinch.current.d)setZoom(Math.max(1,Math.min(3,Math.round(pinch.current.z*d/pinch.current.d))));return;}if(drag.current)setPan({x:drag.current.px+e.clientX-drag.current.x,y:drag.current.py+e.clientY-drag.current.y});}}
- onPointerUp={e=>{touches.current.delete(e.pointerId);pinch.current=null;drag.current=null;}} onPointerCancel={e=>{touches.current.delete(e.pointerId);pinch.current=null;drag.current=null;}}>
-        <svg
-          className="geography"
-          viewBox="0 0 1000 500"
-          preserveAspectRatio="none"
-          aria-hidden="true"
-        >
-          {countries.map((c) => (
-            <path key={c.name} d={c.path} className="country" />
-          ))}
-        </svg>
-        {points
-          .filter((p) => p.latitude !== null && p.longitude !== null)
-          .map((p) => (
-            <Button
-              key={p.id}
-              variant="ghost"
-              className={`map-pin ${selected === p.id ? "is-selected" : ""}`}
-              style={{
-                left: `${(((p.longitude ?? 0) + 180) / 360) * 100}%`,
-                top: `${((85 - (p.latitude ?? 0)) / 145) * 100}%`,
-              }}
-              aria-label={`${p.family}, ${p.city}`}
-              onClick={() => onSelect?.(p)}
-              title={`${p.family} · ${p.city}`}
-            >
-              <svg viewBox="0 0 24 30" aria-hidden="true"><path d="M12 1C5.9 1 1 5.9 1 12c0 7.3 11 17 11 17s11-9.7 11-17C23 5.9 18.1 1 12 1Z"/><circle cx="12" cy="11" r="4" className="pin-center"/></svg>
-              {selected === p.id && (
-                <span className="pin-tooltip">
-                  {p.city || p.family}
-                </span>
-              )}
-            </Button>
-          ))}
-      </div>
-      {showPopup&&points.filter(p=>p.id===selected).map(p=><div key={p.id} className="absolute bottom-14 left-4 z-20 rounded-md border border-border bg-background p-3"><Link to="/surname/$slug" params={{slug:p.family.toLocaleLowerCase('ru')}} className="block font-bold text-sm">{p.family}</Link><WriteButton pointId={selected}/></div>)}
-      <div className="map-controls">
-        <Button
-          variant="ghost"
-          size="icon"
-          title="Приблизить"
-          aria-label="Приблизить карту"
-          disabled={zoom === 3}
-          onClick={() => setZoom((z) => Math.min(3, z + 1))}
-        >
-          <Plus />
-        </Button>
-        <Button
-          variant="ghost"
-          size="icon"
-          title="Отдалить"
-          aria-label="Отдалить карту"
-          disabled={zoom === 1}
-          onClick={() => setZoom((z) => Math.max(1, z - 1))}
-        >
-          <Minus />
-        </Button>
-        <Button
-          variant="ghost"
-          size="icon"
-          title="Весь мир"
-          aria-label="Весь мир"
-          className="map-reset"
-          onClick={() => {setZoom(1);setPan({x:0,y:0});}}
-        >
-          <Globe2 />
-        </Button>
-      </div>
-      <div className="map-legend">
-        <MapPin /> Одобренные отметки
-      </div>
-      <span className="map-credit">Границы: Natural Earth</span>
-    </div>
+    <div
+      ref={containerRef}
+      className="world-map"
+      aria-label="Карта сёл и фамилий"
+      style={{ ["--ik-accent" as string]: IK.accent, ["--ik-paper" as string]: IK.road, ["--ik-ink" as string]: IK.label, ["--ik-muted" as string]: "#6B5B4A" }}
+    />
   );
 }

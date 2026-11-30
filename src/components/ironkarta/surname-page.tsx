@@ -1,31 +1,259 @@
-import {toast} from 'sonner';
-import {LandscapeHero} from './landscape-hero';
-import { useState } from 'react';
-import { Link } from '@tanstack/react-router';
-import { useSuspenseQuery } from '@tanstack/react-query';
-import { ArrowLeft, BookOpen, Info, MapPin, Share2, GitBranch,ScrollText,ChevronRight,MoreHorizontal,Bookmark,Layers } from 'lucide-react';
-import { DropdownMenu,DropdownMenuTrigger,DropdownMenuContent,DropdownMenuItem } from '@/components/ui/dropdown-menu';
-import { Button } from '@/components/ui/button';
-import { familyQuery } from '@/lib/catalog-query';
-import { groupedCities } from '@/lib/surname-rules';
-import { SourceCard } from './source-card';
-import { StorySubmission } from './story-submission';
-import { WorldMap } from './world-map';
-export type SurnameTab='overview'|'tree'|'villages'|'sources';
-export function SurnamePage({slug,tab='overview',onTab}:{slug:string;tab?:SurnameTab;onTab?:(tab:SurnameTab)=>void}) {
- const {data}=useSuspenseQuery(familyQuery(slug));const [selected,setSelected]=useState('');
- const {family,cards,details,marks,histories}=data;
- const relatedNames=[...new Set([...(details?.related_family_names??[]),...data.related.filter(f=>details?.related_family_ids.includes(f.id)).map(f=>f.name)])];
- const choose=(value:SurnameTab)=>onTab?.(value);
- const documents=cards.filter(c=>c.type==='document');
- const empty=<p className="app-empty">Пока нет данных — дополните историю</p>;
- async function share(){const url=window.location.href;try{if(navigator.share)await navigator.share({title:family.name,url});else{await navigator.clipboard.writeText(url);toast.success('Ссылка скопирована');}}catch{}}
- return <main className="page-main surname-page app-content"><LandscapeHero title={family.name} subtitle="Осетинская фамилия (ирон)"><div className="hero-tools"><Button asChild variant="ghost" size="icon" aria-label="Назад к каталогу"><Link to="/catalog"><ArrowLeft/></Link></Button><div className="hero-right-tools"><Button variant="ghost" size="icon" aria-label="Поделиться фамилией" onClick={()=>void share()}><Share2/></Button><DropdownMenu><DropdownMenuTrigger asChild><Button variant="ghost" size="icon" aria-label="Ещё действия"><MoreHorizontal/></Button></DropdownMenuTrigger><DropdownMenuContent><DropdownMenuItem onSelect={()=>choose('sources')}>Источники</DropdownMenuItem><DropdownMenuItem onSelect={()=>void share()}>Поделиться ссылкой</DropdownMenuItem></DropdownMenuContent></DropdownMenu></div></div><Button variant="ghost" size="icon" className="hero-bookmark" aria-label="Закладки пока недоступны" title="Закладки пока недоступны" disabled><Bookmark/></Button></LandscapeHero>
- <div className="pill-tabs surname-tabs" role="tablist" aria-label="Разделы фамилии">{([{id:'overview',label:'Обзор',icon:BookOpen},{id:'tree',label:'Родословная',icon:GitBranch},{id:'villages',label:'Селения',icon:MapPin},{id:'sources',label:'Источники',icon:Layers}] as const).map(t=><Button key={t.id} role="tab" aria-selected={tab===t.id} variant={tab===t.id?'default':'outline'} onClick={()=>choose(t.id)}><t.icon/>{t.label}</Button>)}</div>
- {tab==='overview'&&<><section className="surname-section"><h2 className="section-title">О фамилии</h2>{cards[0]?<p className="overview-summary">{cards[0].summary}</p>:empty}</section><div className="app-list overview-links"><div className="overview-tree"><Button variant="ghost" className="app-list-row" onClick={()=>choose('tree')}><GitBranch/><span className="list-copy"><strong>Родословная <small className="tree-inline-note">(упрощённая схема)</small></strong></span><ChevronRight/></Button>{details?.progenitor&&<div className="family-tree"><div className="tree-root">{details.progenitor}</div>{relatedNames.length>0&&<div className="tree-branches">{relatedNames.map(name=>{const f=data.related.find(f=>f.name===name);return f?<Link className="tree-branch" key={name} to="/surname/$slug" params={{slug:f.slug}}>{name}</Link>:<span className="tree-branch" key={name}>{name}</span>;})}</div>}<p className="tree-disclaimer">По преданиям, не окончательный факт</p></div>}</div><Button variant="ghost" className="app-list-row" onClick={()=>choose('villages')}><MapPin/><span className="list-copy"><strong>Основные селения</strong><small>{details?.home_villages.join(' · ')||'Пока нет данных — дополните историю'}</small></span><ChevronRight/></Button><Button variant="ghost" className="app-list-row" onClick={()=>choose('sources')}><ScrollText/><span className="list-copy"><strong>Исторические упоминания</strong><small>{documents[0]?.title||'Пока нет данных — дополните историю'}</small></span><ChevronRight/></Button><Button variant="ghost" className="app-list-row" onClick={()=>choose('sources')}><BookOpen/><span className="list-copy"><strong>Источники</strong></span><span className="count-badge">{cards.length}</span><ChevronRight/></Button></div>
- <section className="surname-section"><h2 className="section-title">{family.name} на карте</h2><div className="surname-map"><WorldMap points={marks.map(p=>({...p,family:family.name,slug:family.slug}))} selected={selected} onSelect={p=>setSelected(p.id)}/></div><div className="location-list">{groupedCities(marks).map(p=><div className="location-row" key={`${p.country}|${p.city}`}><MapPin/><span>{p.country}{p.city?` · ${p.city}`:''}</span><strong className="count-badge">{p.count}</strong></div>)}{!marks.length&&empty}</div></section></>}
- {tab==='tree'&&<section className="surname-section"><h2 className="section-title">Родословная</h2><p className="surname-note"><Info size={17}/>По преданиям, не окончательный факт</p>{details?.progenitor?<div className="family-tree"><div className="tree-root">{details.progenitor}</div>{relatedNames.length>0&&<div className="tree-branches">{relatedNames.map(name=>{const f=data.related.find(f=>f.name===name);return f?<Link className="tree-branch" key={name} to="/surname/$slug" params={{slug:f.slug}}>{name}</Link>:<span className="tree-branch" key={name}>{name}</span>;})}</div>}</div>:empty}<p className="text-sm text-muted-foreground mt-6">Ветви: родственные фамилии (æрвадæлтæ)</p>{!relatedNames.length&&empty}</section>}
- {tab==='villages'&&<section className="surname-section"><h2 className="section-title">Родовые сёла</h2><div className="app-list">{details?.home_villages.map(v=><div key={v} className="app-list-row"><MapPin/><span className="list-copy"><strong>{v}</strong>{details.region&&<small>{details.region}</small>}</span></div>)}</div>{!details?.home_villages.length&&empty}</section>}
- {tab==='sources'&&<section className="surname-section" id="surname-sources"><h2 className="section-title">Что рассказывают источники</h2>{cards.length?<div className="surname-grid">{cards.map((c,i)=><SourceCard key={c.id} card={c} alternative={i>0}/>)}</div>:histories.length?<div>{histories.map(h=><article key={h.id} className="surname-source source-document"><h3>{h.title}</h3><p>{h.body}</p>{h.family_history_sources.map(c=>c.history_sources&&<div key={c.id} className="surname-citation">{c.history_sources.title}{c.pages&&` · ${c.pages}`}{c.history_sources.url&&<a href={c.history_sources.url} target="_blank" rel="noopener noreferrer nofollow">Открыть источник</a>}</div>)}</article>)}</div>:empty}{cards.length>0&&<p className="surname-note"><Info size={17}/>Это версии из опубликованных материалов; подробности могут различаться</p>}</section>}
- <div className="surname-actions"><StorySubmission familyId={family.id} kind="share"/><StorySubmission familyId={family.id} kind="correction"/></div></main>;
+import { toast } from "sonner";
+import { useState } from "react";
+import { Link } from "@tanstack/react-router";
+import { useSuspenseQuery } from "@tanstack/react-query";
+import { ArrowLeft, BookOpen, ChevronRight, GitBranch, Layers, MapPin, MoreHorizontal, ScrollText, Share2 } from "lucide-react";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { Button } from "@/components/ui/button";
+import { catalogQuery, familyQuery } from "@/lib/catalog-query";
+import { groupedCities } from "@/lib/surname-rules";
+import { collectVillages, villageByName } from "@/lib/villages";
+import { LandscapeHero } from "./landscape-hero";
+import { SourceCard } from "./source-card";
+import { StorySubmission } from "./story-submission";
+import { WorldMap } from "./world-map";
+import { FamilyTree } from "./family-tree";
+import { BookmarkButton } from "./bookmark-button";
+
+export type SurnameTab = "overview" | "tree" | "villages" | "sources";
+
+export function SurnamePage({
+  slug,
+  tab = "overview",
+  onTab,
+}: {
+  slug: string;
+  tab?: SurnameTab;
+  onTab?: (tab: SurnameTab) => void;
+}) {
+  const { data } = useSuspenseQuery(familyQuery(slug));
+  const catalog = useSuspenseQuery(catalogQuery());
+  const [selected, setSelected] = useState("");
+  const { family, cards, details, marks, histories } = data;
+  const relatedNames = [
+    ...new Set([
+      ...(details?.related_family_names ?? []),
+      ...data.related.filter((item) => details?.related_family_ids?.includes(item.id)).map((item) => item.name),
+    ]),
+  ];
+  const branches = relatedNames
+    .filter((name) => name !== family.name)
+    .map((name) => ({ name, slug: data.related.find((item) => item.name === name)?.slug }));
+  const villages = collectVillages(catalog.data.allFamilies, catalog.data.details);
+  const choose = (value: SurnameTab) => onTab?.(value);
+  const documents = cards.filter((card) => card.type === "document");
+  const empty = <p className="app-empty">Пока нет данных — дополните историю</p>;
+
+  async function share() {
+    const url = window.location.href;
+    try {
+      if (navigator.share) await navigator.share({ title: family.name, url });
+      else {
+        await navigator.clipboard.writeText(url);
+        toast.success("Ссылка скопирована");
+      }
+    } catch {
+      /* The visitor dismissed the share sheet. */
+    }
+  }
+
+  return (
+    <main className="page-main surname-page app-content">
+      <LandscapeHero title={family.name} subtitle="Осетинская фамилия (ирон)">
+        <div className="hero-tools">
+          <Button asChild variant="ghost" size="icon" aria-label="Назад к каталогу">
+            <Link to="/catalog">
+              <ArrowLeft />
+            </Link>
+          </Button>
+          <div className="hero-right-tools">
+            <Button variant="ghost" size="icon" aria-label="Поделиться фамилией" onClick={() => void share()}>
+              <Share2 />
+            </Button>
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button variant="ghost" size="icon" aria-label="Ещё действия">
+                  <MoreHorizontal />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent>
+                <DropdownMenuItem onSelect={() => choose("sources")}>Источники</DropdownMenuItem>
+                <DropdownMenuItem onSelect={() => void share()}>Поделиться ссылкой</DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          </div>
+        </div>
+        <BookmarkButton kind="surname" slug={family.slug} title={family.name} />
+      </LandscapeHero>
+      <div className="pill-tabs surname-tabs" role="tablist" aria-label="Разделы фамилии">
+        {(
+          [
+            { id: "overview", label: "Обзор", icon: BookOpen },
+            { id: "tree", label: "Родословная", icon: GitBranch },
+            { id: "villages", label: "Селения", icon: MapPin },
+            { id: "sources", label: "Источники", icon: Layers },
+          ] as const
+        ).map((item) => (
+          <Button
+            key={item.id}
+            role="tab"
+            aria-selected={tab === item.id}
+            variant={tab === item.id ? "default" : "outline"}
+            onClick={() => choose(item.id)}
+          >
+            <item.icon />
+            {item.label}
+          </Button>
+        ))}
+      </div>
+      {tab === "overview" && (
+        <>
+          <section className="surname-section">
+            <h2 className="section-title">О фамилии</h2>
+            {cards[0] ? <p className="overview-summary">{cards[0].summary}</p> : empty}
+          </section>
+          <div className="app-list overview-links">
+            <div className="overview-tree">
+              <Button variant="ghost" className="app-list-row" onClick={() => choose("tree")}>
+                <GitBranch />
+                <span className="list-copy">
+                  <strong>
+                    Родословная <small className="tree-inline-note">(упрощённая схема)</small>
+                  </strong>
+                </span>
+                <ChevronRight />
+              </Button>
+              <FamilyTree ancestor={details?.progenitor} trunk={family.name} branches={branches} />
+            </div>
+            <Button variant="ghost" className="app-list-row" onClick={() => choose("villages")}>
+              <MapPin />
+              <span className="list-copy">
+                <strong>Основные селения</strong>
+                <small>{details?.home_villages.join(" · ") || "Пока нет данных — дополните историю"}</small>
+              </span>
+              <ChevronRight />
+            </Button>
+            <Button variant="ghost" className="app-list-row" onClick={() => choose("sources")}>
+              <ScrollText />
+              <span className="list-copy">
+                <strong>Исторические упоминания</strong>
+                <small>{documents[0]?.title || "Пока нет данных — дополните историю"}</small>
+              </span>
+              <ChevronRight />
+            </Button>
+            <Button variant="ghost" className="app-list-row" onClick={() => choose("sources")}>
+              <BookOpen />
+              <span className="list-copy">
+                <strong>Источники</strong>
+              </span>
+              <span className="count-badge">{cards.length}</span>
+              <ChevronRight />
+            </Button>
+          </div>
+          <section className="surname-section">
+            <h2 className="section-title">{family.name} на карте</h2>
+            <div className="surname-map">
+              <WorldMap
+                points={marks.map((point) => ({ ...point, family: family.name, slug: family.slug }))}
+                selected={selected}
+                onSelect={(point) => setSelected(point.id)}
+              />
+            </div>
+            <div className="location-list">
+              {groupedCities(marks).map((point) => (
+                <div className="location-row" key={`${point.country}|${point.city}`}>
+                  <MapPin />
+                  <span>
+                    {point.country}
+                    {point.city ? ` · ${point.city}` : ""}
+                  </span>
+                  <strong className="count-badge">{point.count}</strong>
+                </div>
+              ))}
+              {!marks.length && empty}
+            </div>
+          </section>
+        </>
+      )}
+      {tab === "tree" && (
+        <section className="surname-section">
+          <h2 className="section-title">Родословная</h2>
+          <FamilyTree ancestor={details?.progenitor} trunk={family.name} branches={branches} />
+          {!details?.progenitor && !branches.length && empty}
+          <p className="text-sm text-muted-foreground mt-6">Ветви: родственные фамилии (æрвадæлтæ)</p>
+        </section>
+      )}
+      {tab === "villages" && (
+        <section className="surname-section">
+          <h2 className="section-title">Родовые сёла</h2>
+          <div className="app-list">
+            {details?.home_villages.map((name) => {
+              const village = villageByName(villages, name, details.region);
+              const copy = (
+                <>
+                  <MapPin />
+                  <span className="list-copy">
+                    <strong>{name}</strong>
+                    {details.region && <small>{details.region}</small>}
+                  </span>
+                  <ChevronRight />
+                </>
+              );
+              return village ? (
+                <Link key={name} className="app-list-row" to="/village/$slug" params={{ slug: village.slug }}>
+                  {copy}
+                </Link>
+              ) : (
+                <div key={name} className="app-list-row">
+                  {copy}
+                </div>
+              );
+            })}
+          </div>
+          {!details?.home_villages.length && empty}
+        </section>
+      )}
+      {tab === "sources" && (
+        <section className="surname-section" id="surname-sources">
+          <h2 className="section-title">Что рассказывают источники</h2>
+          {cards.length ? (
+            <div className="surname-grid">
+              {cards.map((card, index) => (
+                <SourceCard key={card.id} card={card} alternative={index > 0} />
+              ))}
+            </div>
+          ) : histories.length ? (
+            <div>
+              {histories.map((history) => (
+                <article key={history.id} className="surname-source source-document">
+                  <h3>{history.title}</h3>
+                  <p>{history.body}</p>
+                  {history.family_history_sources.map(
+                    (citation) =>
+                      citation.history_sources && (
+                        <div key={citation.id} className="surname-citation">
+                          {citation.history_sources.title}
+                          {citation.pages && ` · ${citation.pages}`}
+                          {citation.history_sources.url && (
+                            <a href={citation.history_sources.url} target="_blank" rel="noopener noreferrer nofollow">
+                              Открыть источник
+                            </a>
+                          )}
+                        </div>
+                      ),
+                  )}
+                </article>
+              ))}
+            </div>
+          ) : (
+            empty
+          )}
+        </section>
+      )}
+      <div className="surname-actions">
+        <StorySubmission familyId={family.id} kind="share" />
+        <StorySubmission familyId={family.id} kind="correction" />
+      </div>
+    </main>
+  );
 }

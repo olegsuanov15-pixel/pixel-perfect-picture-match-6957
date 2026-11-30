@@ -27,6 +27,7 @@ import { Route as AuthenticatedModerationRouteImport } from './routes/_authentic
 import { Route as AuthenticatedProfileRouteImport } from './routes/_authenticated/profile'
 import { Route as FamilySlugRouteImport } from './routes/family.$slug'
 import { Route as SurnameSlugRouteImport } from './routes/surname.$slug'
+import { Route as VillageSlugRouteImport } from './routes/village.$slug'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -117,6 +118,11 @@ const SurnameSlugRoute = SurnameSlugRouteImport.update({
   path: '/surname/$slug',
   getParentRoute: () => rootRouteImport,
 } as any)
+const VillageSlugRoute = VillageSlugRouteImport.update({
+  id: '/village/$slug',
+  path: '/village/$slug',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -136,6 +142,7 @@ export interface FileRoutesByFullPath {
   '/profile': typeof AuthenticatedProfileRoute
   '/family/$slug': typeof FamilySlugRoute
   '/surname/$slug': typeof SurnameSlugRoute
+  '/village/$slug': typeof VillageSlugRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -155,6 +162,7 @@ export interface FileRoutesByTo {
   '/profile': typeof AuthenticatedProfileRoute
   '/family/$slug': typeof FamilySlugRoute
   '/surname/$slug': typeof SurnameSlugRoute
+  '/village/$slug': typeof VillageSlugRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -176,6 +184,7 @@ export interface FileRoutesById {
   '/_authenticated/profile': typeof AuthenticatedProfileRoute
   '/family/$slug': typeof FamilySlugRoute
   '/surname/$slug': typeof SurnameSlugRoute
+  '/village/$slug': typeof VillageSlugRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -197,6 +206,7 @@ export interface FileRouteTypes {
     | '/profile'
     | '/family/$slug'
     | '/surname/$slug'
+    | '/village/$slug'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -216,6 +226,7 @@ export interface FileRouteTypes {
     | '/profile'
     | '/family/$slug'
     | '/surname/$slug'
+    | '/village/$slug'
   id:
     | '__root__'
     | '/'
@@ -236,6 +247,7 @@ export interface FileRouteTypes {
     | '/_authenticated/profile'
     | '/family/$slug'
     | '/surname/$slug'
+    | '/village/$slug'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -253,6 +265,7 @@ export interface RootRouteChildren {
   StoriesRoute: typeof StoriesRoute
   FamilySlugRoute: typeof FamilySlugRoute
   SurnameSlugRoute: typeof SurnameSlugRoute
+  VillageSlugRoute: typeof VillageSlugRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -383,6 +396,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SurnameSlugRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/village/$slug': {
+      id: '/village/$slug'
+      path: '/village/$slug'
+      fullPath: '/village/$slug'
+      preLoaderRoute: typeof VillageSlugRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -418,6 +438,7 @@ const rootRouteChildren: RootRouteChildren = {
   StoriesRoute: StoriesRoute,
   FamilySlugRoute: FamilySlugRoute,
   SurnameSlugRoute: SurnameSlugRoute,
+  VillageSlugRoute: VillageSlugRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
