@@ -2,7 +2,9 @@ import { toast } from "sonner";
 import { useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { useSuspenseQuery } from "@tanstack/react-query";
-import { ArrowLeft, BookOpen, ChevronRight, GitBranch, Layers, MapPin, MoreHorizontal, ScrollText, Share2 } from "lucide-react";
+import { ArrowLeft, BookOpen, ChevronRight, GitBranch, Layers, MapPin, MoreHorizontal, Plus, ScrollText, Share2 } from "lucide-react";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { AddPoint } from "./add-point";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Button } from "@/components/ui/button";
 import { catalogQuery, familyQuery } from "@/lib/catalog-query";
@@ -30,6 +32,7 @@ export function SurnamePage({
   const { data } = useSuspenseQuery(familyQuery(slug));
   const catalog = useSuspenseQuery(catalogQuery());
   const [selected, setSelected] = useState("");
+  const [addPoint, setAddPoint] = useState(false);
   const { family, cards, details, marks, histories } = data;
   // Only approved links with a source; free-text related names in family_details are scanner hints, not shown.
   const inTree = lineageNames(data.lineage);
@@ -186,6 +189,10 @@ export function SurnamePage({
               ))}
               {!marks.length && empty}
             </div>
+            <Button variant="terra" className="surname-add-point" onClick={() => setAddPoint(true)}>
+              <Plus />
+              Добавить свою точку
+            </Button>
           </section>
         </>
       )}
@@ -263,6 +270,14 @@ export function SurnamePage({
           )}
         </section>
       )}
+      <Dialog open={addPoint} onOpenChange={setAddPoint}>
+        <DialogContent className="point-dialog">
+          <DialogHeader>
+            <DialogTitle>Своя отметка: {family.name}</DialogTitle>
+          </DialogHeader>
+          <AddPoint family={family.name} />
+        </DialogContent>
+      </Dialog>
       <div className="surname-actions">
         <StorySubmission familyId={family.id} kind="share" />
         <StorySubmission familyId={family.id} kind="correction" />

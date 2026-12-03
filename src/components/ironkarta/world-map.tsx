@@ -327,6 +327,10 @@ export function WorldMap({
           "NavigationControl.ZoomIn": "Приблизить",
           "NavigationControl.ZoomOut": "Отдалить",
           "AttributionControl.ToggleAttribution": "Атрибуция карты",
+          "AttributionControl.MapFeedback": "Сообщить об ошибке на карте",
+          "CooperativeGesturesHandler.WindowsHelpText": "Чтобы изменить масштаб, крутите колесо с зажатой клавишей Ctrl",
+          "CooperativeGesturesHandler.MacHelpText": "Чтобы изменить масштаб, крутите колесо с зажатой клавишей ⌘",
+          "CooperativeGesturesHandler.MobileHelpText": "Двигайте карту двумя пальцами",
         },
       });
       map.setPadding(start.padding);

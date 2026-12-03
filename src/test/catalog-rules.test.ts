@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { pageTitle } from "@/data/demo";
 import { matchesSurname, publicMarks, sourcedHistories, surnameSuggestions } from "@/lib/catalog-rules";
 describe("Catalog rules", () => {
   const family = { id: "1", name: "Суановы", slug: "suanovy", aliases: ["Суанов", "Суанова"] };
@@ -65,5 +66,12 @@ describe("surnameSuggestions", () => {
   it("searches aliases and waits for two letters", () => {
     expect(surnameSuggestions(list, "Загоев").map((f) => f.name)).toEqual(["Дзагоевы"]);
     expect(surnameSuggestions(list, "С")).toEqual([]);
+  });
+});
+
+describe("pageTitle", () => {
+  it("names the site once", () => {
+    expect(pageTitle("Суановы")).toBe("Суановы — Иронкарта");
+    expect(pageTitle("Иронкарта — цифровая карта Осетии")).toBe("Иронкарта — цифровая карта Осетии");
   });
 });

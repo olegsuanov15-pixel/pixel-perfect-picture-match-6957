@@ -1290,6 +1290,8 @@ h1 {
 .related-placeholder { padding: 6px 12px; font-size: 12px; border: 1px solid var(--border); border-radius: 6px; color: var(--muted-foreground); }
 .surname-map { margin-top: 18px; }
 .surname-map .world-map { width: 100%; max-width: 700px; height: 350px; min-height: 0; aspect-ratio: auto; }
+.surname-add-point { margin-top: 14px; width: 100%; min-height: 44px; }
+@media (min-width: 701px) { .surname-add-point { width: auto; } }
 .surname-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; border-top: 1px solid var(--border); padding: 22px 0; }
 .story-dialog { max-height: 90dvh; overflow-y: auto; }
 .story-dialog textarea,.surname-editor textarea { width: 100%; border: 1px solid var(--input); border-radius: 6px; background: var(--background); padding: 12px; }
