@@ -14,6 +14,24 @@ export type Database = {
   }
   public: {
     Tables: {
+      allowed_source_sites: {
+        Row: {
+          created_at: string
+          domain: string
+          name: string
+        }
+        Insert: {
+          created_at?: string
+          domain: string
+          name: string
+        }
+        Update: {
+          created_at?: string
+          domain?: string
+          name?: string
+        }
+        Relationships: []
+      }
       ancestors: {
         Row: {
           created_at: string
@@ -428,10 +446,13 @@ export type Database = {
       }
       lineage_claims: {
         Row: {
+          checks: Json
           created_at: string
+          draft_key: string | null
           id: string
           object_ancestor_id: string | null
           object_family_id: string | null
+          object_name: string | null
           origin: string
           page: string | null
           quote: string
@@ -439,16 +460,22 @@ export type Database = {
           relation: string
           reviewed_at: string | null
           reviewed_by: string | null
-          source_card_id: string
+          source_card_id: string | null
+          source_document_id: string | null
+          source_page_index: number | null
           status: string
           subject_ancestor_id: string | null
           subject_family_id: string | null
+          subject_name: string | null
         }
         Insert: {
+          checks?: Json
           created_at?: string
+          draft_key?: never
           id?: string
           object_ancestor_id?: string | null
           object_family_id?: string | null
+          object_name?: string | null
           origin?: string
           page?: string | null
           quote: string
@@ -456,16 +483,22 @@ export type Database = {
           relation: string
           reviewed_at?: string | null
           reviewed_by?: string | null
-          source_card_id: string
+          source_card_id?: string | null
+          source_document_id?: string | null
+          source_page_index?: number | null
           status?: string
           subject_ancestor_id?: string | null
           subject_family_id?: string | null
+          subject_name?: string | null
         }
         Update: {
+          checks?: Json
           created_at?: string
+          draft_key?: never
           id?: string
           object_ancestor_id?: string | null
           object_family_id?: string | null
+          object_name?: string | null
           origin?: string
           page?: string | null
           quote?: string
@@ -473,10 +506,13 @@ export type Database = {
           relation?: string
           reviewed_at?: string | null
           reviewed_by?: string | null
-          source_card_id?: string
+          source_card_id?: string | null
+          source_document_id?: string | null
+          source_page_index?: number | null
           status?: string
           subject_ancestor_id?: string | null
           subject_family_id?: string | null
+          subject_name?: string | null
         }
         Relationships: [
           {
@@ -505,6 +541,13 @@ export type Database = {
             columns: ["source_card_id"]
             isOneToOne: false
             referencedRelation: "surname_cards"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "lineage_claims_source_document_id_fkey"
+            columns: ["source_document_id"]
+            isOneToOne: false
+            referencedRelation: "source_documents"
             referencedColumns: ["id"]
           },
           {
@@ -859,6 +902,45 @@ export type Database = {
         }
         Relationships: []
       }
+      source_documents: {
+        Row: {
+          author_or_organization: string
+          citation: string
+          created_at: string
+          id: string
+          lineage_scanned_at: string | null
+          pages_count: number
+          publication_year: number | null
+          status: string
+          title: string
+          url: string
+        }
+        Insert: {
+          author_or_organization?: string
+          citation?: string
+          created_at?: string
+          id?: string
+          lineage_scanned_at?: string | null
+          pages_count?: number
+          publication_year?: number | null
+          status?: string
+          title: string
+          url?: string
+        }
+        Update: {
+          author_or_organization?: string
+          citation?: string
+          created_at?: string
+          id?: string
+          lineage_scanned_at?: string | null
+          pages_count?: number
+          publication_year?: number | null
+          status?: string
+          title?: string
+          url?: string
+        }
+        Relationships: []
+      }
       story_submissions: {
         Row: {
           contact_consent: boolean
@@ -1068,6 +1150,10 @@ export type Database = {
         Args: { _confirmed: boolean; _email: string }
         Returns: boolean
       }
+      lineage_source_is_public: {
+        Args: { _card: string; _document: string }
+        Returns: boolean
+      }
       mark_conversation_read: {
         Args: { _conversation: string }
         Returns: undefined
@@ -1093,6 +1179,14 @@ export type Database = {
         Returns: {
           family_id: string
           participant_count: number
+        }[]
+      }
+      public_lineage_sources: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          citation: string
+          id: string
+          url: string
         }[]
       }
       public_map_points: {

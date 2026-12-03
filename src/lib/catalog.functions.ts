@@ -79,13 +79,18 @@ export const getFamily = createServerFn({ method: "GET" })
       db.from('surname_cards').select('id,family_id,type,title,summary,source_title,source_url,sort_order,status,origin').eq('family_id',family.id).eq('status','published').order('sort_order').order('created_at'),
       db.from('family_details').select('home_villages,region,related_family_ids,related_family_names,progenitor').eq('family_id',family.id).maybeSingle(),
       db.from('families').select('id,name,slug,aliases,is_stub').order('name'),
-      db.from('lineage_claims').select('id,relation,subject_family_id,subject_ancestor_id,object_family_id,object_ancestor_id,source_card_id,quote,page').eq('status','approved'),
+      db.from('lineage_claims').select('id,relation,subject_family_id,subject_ancestor_id,object_family_id,object_ancestor_id,source_card_id,source_document_id,quote,page').eq('status','approved'),
       db.from('ancestors').select('id,name,village'),
     ]);
     if(cards.error||details.error||related.error||claims.error||ancestors.error)throw new Error('Не удалось загрузить источники');
-    const claimCardIds=[...new Set(claims.data.map(c=>c.source_card_id))];
-    const claimCards=claimCardIds.length?await db.from('surname_cards').select('id,type,source_title,source_url').in('id',claimCardIds).eq('status','published'):{data:[],error:null};
-    if(claimCards.error)throw new Error('Не удалось загрузить источники');
-    const lineage=buildLineage(family.id,claims.data,ancestors.data,related.data,claimCards.data);
+    const claimCardIds=[...new Set(claims.data.flatMap(c=>c.source_card_id?[c.source_card_id]:[]))];
+    const hasBooks=claims.data.some(c=>c.source_document_id);
+    const [claimCards,books]=await Promise.all([
+      claimCardIds.length?db.from('surname_cards').select('id,type,source_title,source_url').in('id',claimCardIds).eq('status','published'):Promise.resolve({data:[],error:null}),
+      hasBooks?db.rpc('public_lineage_sources'):Promise.resolve({data:[],error:null}),
+    ]);
+    if(claimCards.error||books.error)throw new Error('Не удалось загрузить источники');
+    const bookSources=(books.data??[]).map(b=>({id:b.id,type:'book',source_title:b.citation,source_url:b.url}));
+    const lineage=buildLineage(family.id,claims.data,ancestors.data,related.data,[...(claimCards.data??[]),...bookSources]);
     return {family,cards:cards.data,details:details.data,related:related.data,lineage,histories:sourcedHistories(historyResponse.data),marks:publicMarks(response.data).filter(m=>m.family_id===family.id)};
   });

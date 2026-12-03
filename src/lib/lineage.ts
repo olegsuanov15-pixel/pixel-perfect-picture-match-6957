@@ -1,6 +1,7 @@
 /**
  * Public lineage built from approved lineage_claims (one claim = one statement of one source).
- * Only claims whose source card is published reach this code; nothing is inferred beyond them.
+ * A claim cites either a published source card or a book from the library (source_document_id);
+ * claims whose source is not public are dropped here; nothing is inferred beyond them.
  */
 export type LineageClaim = {
   id: string;
@@ -9,7 +10,8 @@ export type LineageClaim = {
   subject_ancestor_id: string | null;
   object_family_id: string | null;
   object_ancestor_id: string | null;
-  source_card_id: string;
+  source_card_id: string | null;
+  source_document_id?: string | null;
   quote: string;
   page: string | null;
 };
@@ -44,9 +46,10 @@ export function buildLineage(
   const cardById = new Map(cards.map((card) => [card.id, card]));
   const familyById = new Map(families.map((family) => [family.id, family]));
   const ancestorById = new Map(ancestors.map((ancestor) => [ancestor.id, ancestor]));
-  const sourced = claims.filter((claim) => cardById.has(claim.source_card_id));
+  const sourceId = (claim: LineageClaim) => claim.source_card_id ?? claim.source_document_id ?? "";
+  const sourced = claims.filter((claim) => cardById.has(sourceId(claim)));
   const evidence = (list: LineageClaim[]): Evidence[] =>
-    list.map((claim) => ({ claimId: claim.id, quote: claim.quote, page: claim.page, card: cardById.get(claim.source_card_id) as LineageCard }));
+    list.map((claim) => ({ claimId: claim.id, quote: claim.quote, page: claim.page, card: cardById.get(sourceId(claim)) as LineageCard }));
 
   const branchedFrom = sourced.filter(
     (claim) => claim.relation === "branched_from" && claim.subject_family_id && claim.object_family_id && familyById.has(claim.subject_family_id) && familyById.has(claim.object_family_id),

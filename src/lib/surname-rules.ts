@@ -4,6 +4,7 @@ export const cardTypes = { version: 'Версия', legend: 'Предание', 
 const archiveHosts = ['cgarso.ru', 'archive.gov.ge'];
 /** How a source card presents itself: label, tint and certainty come from the card's own data, never from its position. */
 export function sourceKind(card: { type: string; source_url: string }) {
+  if (card.type === 'book') return { uncertain: false, retold: false, tint: 'source-document', label: 'Издание' };
   const uncertain = card.type === 'version' || card.type === 'legend';
   let host = '';
   try { host = new URL(card.source_url).hostname.replace(/^www\./, ''); } catch { /* no link */ }

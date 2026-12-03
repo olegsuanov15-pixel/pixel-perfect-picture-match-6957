@@ -1680,3 +1680,36 @@ a.lineage-node:focus-visible { outline: 2px solid var(--ring); outline-offset: 2
 .lineage-evidence p { color: var(--muted-foreground); line-height: 1.5; }
 .lineage-evidence a { color: var(--primary); text-decoration: underline; text-underline-offset: 2px; }
 @media (prefers-reduced-motion: reduce) { .lineage-evidence > summary::before { transition: none; } }
+
+/* Admin queue «Связи фамилий»: sentences from sources with the links found in them. */
+.lineage-queue { display: grid; gap: 16px; }
+.lineage-queue-lede { max-width: 46rem; color: var(--muted-foreground); font-size: 14px; line-height: 1.6; }
+.lineage-queue-filters { display: flex; flex-wrap: wrap; gap: 12px 16px; align-items: end; }
+.lineage-queue-filters .field { min-width: 12rem; }
+.lineage-queue-check { display: inline-flex; align-items: center; gap: 8px; min-height: 40px; font-size: 14px; cursor: pointer; }
+.lineage-queue-check input { width: 18px; height: 18px; accent-color: var(--primary); }
+.lineage-queue-tabs { display: flex; flex-wrap: wrap; gap: 8px; }
+.lineage-queue-batch { position: sticky; top: 0; z-index: 2; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 10px 12px; border: 1px solid var(--border); border-radius: 12px; background: var(--background); font-size: 14px; }
+.lineage-queue-reason { flex: 1 1 14rem; min-height: 36px; padding: 0 10px; border: 1px solid var(--input); border-radius: 8px; background: var(--background); }
+.lineage-queue-item { padding: 14px 16px; border: 1px solid var(--border); border-radius: 12px; background: var(--paper); }
+.lineage-queue-item > header { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; }
+.lineage-queue-source { font-size: 13px; color: var(--muted-foreground); }
+.lineage-queue-origin { margin-left: auto; padding: 1px 6px; border: 1px solid var(--border); border-radius: 4px; font-size: 11px; font-weight: 700; }
+.lineage-queue-quote { margin: 10px 0; padding-left: 12px; border-left: 3px solid var(--border); font-size: 15px; line-height: 1.6; max-width: 48rem; }
+.lineage-queue-quote mark { background: color-mix(in oklab, var(--primary) 14%, transparent); color: inherit; border-radius: 3px; padding: 0 2px; }
+.lineage-queue-links { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.lineage-queue-links > li { padding: 6px 0; border-top: 1px solid var(--border); }
+.lineage-queue-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
+.lineage-queue-row input[type="checkbox"] { width: 18px; height: 18px; accent-color: var(--primary); }
+.lineage-queue-pair { font-weight: 600; }
+.lineage-queue-pair em { font-style: normal; font-weight: 400; color: var(--muted-foreground); }
+.lineage-queue-flag { padding: 1px 7px; border-radius: 999px; background: var(--secondary); font-size: 12px; }
+.lineage-queue-flag.is-problem { background: color-mix(in oklab, var(--destructive) 12%, transparent); color: var(--destructive); }
+.lineage-queue-status { font-size: 12px; font-weight: 700; color: var(--muted-foreground); }
+.lineage-queue-rule { margin-top: 2px; font-size: 12px; color: var(--muted-foreground); }
+.lineage-queue-fix { display: flex; flex-wrap: wrap; align-items: end; gap: 10px 14px; margin-top: 8px; padding: 10px; border-radius: 10px; background: var(--secondary); }
+.lineage-queue-missing > summary { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; cursor: pointer; list-style: none; }
+.lineage-queue-missing > summary::-webkit-details-marker { display: none; }
+.lineage-queue-missing > summary > span { font-size: 13px; color: var(--muted-foreground); }
+.lineage-queue-missing > summary > button { margin-left: auto; }
+.lineage-queue-missing[open] > summary { margin-bottom: 8px; }
