@@ -6,7 +6,7 @@ import { ArrowLeft, BookOpen, ChevronRight, GitBranch, Layers, MapPin, MoreHoriz
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Button } from "@/components/ui/button";
 import { catalogQuery, familyQuery } from "@/lib/catalog-query";
-import { groupedCities } from "@/lib/surname-rules";
+import { groupedCities, sourceKind } from "@/lib/surname-rules";
 import { collectVillages, villageByName } from "@/lib/villages";
 import { LandscapeHero } from "./landscape-hero";
 import { SourceCard } from "./source-card";
@@ -42,6 +42,8 @@ export function SurnamePage({
   const villages = collectVillages(catalog.data.allFamilies, catalog.data.details);
   const choose = (value: SurnameTab) => onTab?.(value);
   const documents = cards.filter((card) => card.type === "document");
+  const lead = cards[0];
+  const leadKind = lead ? sourceKind(lead) : null;
   const empty = <p className="app-empty">Пока нет данных — дополните историю</p>;
 
   async function share() {
@@ -110,7 +112,24 @@ export function SurnamePage({
         <>
           <section className="surname-section">
             <h2 className="section-title">О фамилии</h2>
-            {cards[0] ? <p className="overview-summary">{cards[0].summary}</p> : empty}
+            {lead ? (
+              <>
+                <p className="overview-summary">{lead.summary}</p>
+                <p className="overview-attribution">
+                  <span className="overview-kind">
+                    {leadKind?.label}
+                    {leadKind?.uncertain && " · не окончательный факт"}
+                  </span>
+                  <span>По источнику: {lead.source_title || "источник пока не указан"}</span>
+                  <button type="button" className="overview-sources-link" onClick={() => choose("sources")}>
+                    {cards.length > 1 ? `Все версии и источники (${cards.length})` : "Открыть источник"}
+                    <ChevronRight aria-hidden="true" />
+                  </button>
+                </p>
+              </>
+            ) : (
+              empty
+            )}
           </section>
           <div className="app-list overview-links">
             <div className="overview-tree">
@@ -218,8 +237,8 @@ export function SurnamePage({
           <h2 className="section-title">Что рассказывают источники</h2>
           {cards.length ? (
             <div className="surname-grid">
-              {cards.map((card, index) => (
-                <SourceCard key={card.id} card={card} alternative={index > 0} />
+              {cards.map((card) => (
+                <SourceCard key={card.id} card={card} />
               ))}
             </div>
           ) : histories.length ? (

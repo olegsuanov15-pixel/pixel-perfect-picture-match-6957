@@ -1,0 +1,497 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-03T11:02:10.293795+00:00",
+  "title": "Design System: Иронкарта",
+  "extensions": {
+    "colorMeta": {
+      "vishnyovaya-vyshivka": {
+        "role": "primary",
+        "displayName": "Вишнёвая вышивка / Cherry Embroidery",
+        "canonical": "oklch(0.405 0.139 25)",
+        "tonalRamp": [
+          "oklch(0.15 0.093 25)",
+          "oklch(0.27 0.111 25)",
+          "oklch(0.39 0.130 25)",
+          "oklch(0.50 0.131 25)",
+          "oklch(0.62 0.113 25)",
+          "oklch(0.74 0.095 25)",
+          "oklch(0.86 0.076 25)",
+          "oklch(0.95 0.063 25)"
+        ]
+      },
+      "hearth-paper": {
+        "role": "neutral",
+        "displayName": "Hearth Paper",
+        "canonical": "oklch(0.957 0.014 76)",
+        "tonalRamp": [
+          "oklch(0.15 0.014 76)",
+          "oklch(0.27 0.014 76)",
+          "oklch(0.39 0.014 76)",
+          "oklch(0.50 0.014 76)",
+          "oklch(0.62 0.014 76)",
+          "oklch(0.74 0.014 76)",
+          "oklch(0.86 0.014 76)",
+          "oklch(0.95 0.014 76)"
+        ]
+      },
+      "album-leaf": {
+        "role": "neutral",
+        "displayName": "Album Leaf",
+        "canonical": "oklch(0.98 0.011 76)",
+        "tonalRamp": [
+          "oklch(0.15 0.011 76)",
+          "oklch(0.27 0.011 76)",
+          "oklch(0.39 0.011 76)",
+          "oklch(0.50 0.011 76)",
+          "oklch(0.62 0.011 76)",
+          "oklch(0.74 0.011 76)",
+          "oklch(0.86 0.011 76)",
+          "oklch(0.95 0.011 76)"
+        ]
+      },
+      "linen": {
+        "role": "neutral",
+        "displayName": "Linen",
+        "canonical": "oklch(0.916 0.025 73)",
+        "tonalRamp": [
+          "oklch(0.15 0.025 73)",
+          "oklch(0.27 0.025 73)",
+          "oklch(0.39 0.025 73)",
+          "oklch(0.50 0.025 73)",
+          "oklch(0.62 0.025 73)",
+          "oklch(0.74 0.025 73)",
+          "oklch(0.86 0.025 73)",
+          "oklch(0.95 0.025 73)"
+        ]
+      },
+      "rose-linen": {
+        "role": "neutral",
+        "displayName": "Rose Linen",
+        "canonical": "oklch(0.932 0.025 35)",
+        "tonalRamp": [
+          "oklch(0.15 0.025 35)",
+          "oklch(0.27 0.025 35)",
+          "oklch(0.39 0.025 35)",
+          "oklch(0.50 0.025 35)",
+          "oklch(0.62 0.025 35)",
+          "oklch(0.74 0.025 35)",
+          "oklch(0.86 0.025 35)",
+          "oklch(0.95 0.025 35)"
+        ]
+      },
+      "muted-paper": {
+        "role": "neutral",
+        "displayName": "Muted Paper",
+        "canonical": "oklch(0.945 0.015 85)",
+        "tonalRamp": [
+          "oklch(0.15 0.015 85)",
+          "oklch(0.27 0.015 85)",
+          "oklch(0.39 0.015 85)",
+          "oklch(0.50 0.015 85)",
+          "oklch(0.62 0.015 85)",
+          "oklch(0.74 0.015 85)",
+          "oklch(0.86 0.015 85)",
+          "oklch(0.95 0.015 85)"
+        ]
+      },
+      "stitch-line": {
+        "role": "neutral",
+        "displayName": "Stitch Line",
+        "canonical": "oklch(0.875 0.025 73)",
+        "tonalRamp": [
+          "oklch(0.15 0.025 73)",
+          "oklch(0.27 0.025 73)",
+          "oklch(0.39 0.025 73)",
+          "oklch(0.50 0.025 73)",
+          "oklch(0.62 0.025 73)",
+          "oklch(0.74 0.025 73)",
+          "oklch(0.86 0.025 73)",
+          "oklch(0.95 0.025 73)"
+        ]
+      },
+      "field-edge": {
+        "role": "neutral",
+        "displayName": "Field Edge",
+        "canonical": "oklch(0.83 0.02 85)",
+        "tonalRamp": [
+          "oklch(0.15 0.020 85)",
+          "oklch(0.27 0.020 85)",
+          "oklch(0.39 0.020 85)",
+          "oklch(0.50 0.020 85)",
+          "oklch(0.62 0.020 85)",
+          "oklch(0.74 0.020 85)",
+          "oklch(0.86 0.020 85)",
+          "oklch(0.95 0.020 85)"
+        ]
+      },
+      "pine-ink": {
+        "role": "neutral",
+        "displayName": "Pine Ink",
+        "canonical": "oklch(0.27 0.024 150)",
+        "tonalRamp": [
+          "oklch(0.15 0.024 150)",
+          "oklch(0.27 0.024 150)",
+          "oklch(0.39 0.024 150)",
+          "oklch(0.50 0.024 150)",
+          "oklch(0.62 0.024 150)",
+          "oklch(0.74 0.024 150)",
+          "oklch(0.86 0.024 150)",
+          "oklch(0.95 0.024 150)"
+        ]
+      },
+      "lichen-grey": {
+        "role": "neutral",
+        "displayName": "Lichen Grey",
+        "canonical": "oklch(0.55 0.02 135)",
+        "tonalRamp": [
+          "oklch(0.15 0.020 135)",
+          "oklch(0.27 0.020 135)",
+          "oklch(0.39 0.020 135)",
+          "oklch(0.50 0.020 135)",
+          "oklch(0.62 0.020 135)",
+          "oklch(0.74 0.020 135)",
+          "oklch(0.86 0.020 135)",
+          "oklch(0.95 0.020 135)"
+        ]
+      },
+      "gorge-shadow": {
+        "role": "neutral",
+        "displayName": "Gorge Shadow",
+        "canonical": "oklch(0.21 0.02 102)",
+        "tonalRamp": [
+          "oklch(0.15 0.020 102)",
+          "oklch(0.27 0.020 102)",
+          "oklch(0.39 0.020 102)",
+          "oklch(0.50 0.020 102)",
+          "oklch(0.62 0.020 102)",
+          "oklch(0.74 0.020 102)",
+          "oklch(0.86 0.020 102)",
+          "oklch(0.95 0.020 102)"
+        ]
+      },
+      "snowline": {
+        "role": "neutral",
+        "displayName": "Snowline",
+        "canonical": "oklch(0.99 0.007 80)",
+        "tonalRamp": [
+          "oklch(0.15 0.007 80)",
+          "oklch(0.27 0.007 80)",
+          "oklch(0.39 0.007 80)",
+          "oklch(0.50 0.007 80)",
+          "oklch(0.62 0.007 80)",
+          "oklch(0.74 0.007 80)",
+          "oklch(0.86 0.007 80)",
+          "oklch(0.95 0.007 80)"
+        ]
+      },
+      "map-land": {
+        "role": "tertiary",
+        "displayName": "Map Land",
+        "canonical": "oklch(0.74 0.045 105)",
+        "tonalRamp": [
+          "oklch(0.15 0.030 105)",
+          "oklch(0.27 0.036 105)",
+          "oklch(0.39 0.042 105)",
+          "oklch(0.50 0.043 105)",
+          "oklch(0.62 0.037 105)",
+          "oklch(0.74 0.031 105)",
+          "oklch(0.86 0.025 105)",
+          "oklch(0.95 0.020 105)"
+        ]
+      },
+      "map-land-deep": {
+        "role": "tertiary",
+        "displayName": "Map Land Deep",
+        "canonical": "oklch(0.43 0.055 119)",
+        "tonalRamp": [
+          "oklch(0.15 0.037 119)",
+          "oklch(0.27 0.044 119)",
+          "oklch(0.39 0.051 119)",
+          "oklch(0.50 0.052 119)",
+          "oklch(0.62 0.045 119)",
+          "oklch(0.74 0.037 119)",
+          "oklch(0.86 0.030 119)",
+          "oklch(0.95 0.025 119)"
+        ]
+      },
+      "map-water": {
+        "role": "tertiary",
+        "displayName": "Map Water",
+        "canonical": "oklch(0.81 0.019 220)",
+        "tonalRamp": [
+          "oklch(0.15 0.019 220)",
+          "oklch(0.27 0.019 220)",
+          "oklch(0.39 0.019 220)",
+          "oklch(0.50 0.019 220)",
+          "oklch(0.62 0.019 220)",
+          "oklch(0.74 0.019 220)",
+          "oklch(0.86 0.019 220)",
+          "oklch(0.95 0.019 220)"
+        ]
+      },
+      "source-tradition": {
+        "role": "tertiary",
+        "displayName": "Source · Tradition",
+        "canonical": "oklch(0.947 0.027 130)",
+        "tonalRamp": [
+          "oklch(0.15 0.027 130)",
+          "oklch(0.27 0.027 130)",
+          "oklch(0.39 0.027 130)",
+          "oklch(0.50 0.027 130)",
+          "oklch(0.62 0.027 130)",
+          "oklch(0.74 0.027 130)",
+          "oklch(0.86 0.027 130)",
+          "oklch(0.95 0.027 130)"
+        ]
+      },
+      "source-alternative": {
+        "role": "tertiary",
+        "displayName": "Source · Alternative",
+        "canonical": "oklch(0.954 0.024 48)",
+        "tonalRamp": [
+          "oklch(0.15 0.024 48)",
+          "oklch(0.27 0.024 48)",
+          "oklch(0.39 0.024 48)",
+          "oklch(0.50 0.024 48)",
+          "oklch(0.62 0.024 48)",
+          "oklch(0.74 0.024 48)",
+          "oklch(0.86 0.024 48)",
+          "oklch(0.95 0.024 48)"
+        ]
+      },
+      "source-document": {
+        "role": "tertiary",
+        "displayName": "Source · Document",
+        "canonical": "oklch(0.962 0.012 85)",
+        "tonalRamp": [
+          "oklch(0.15 0.012 85)",
+          "oklch(0.27 0.012 85)",
+          "oklch(0.39 0.012 85)",
+          "oklch(0.50 0.012 85)",
+          "oklch(0.62 0.012 85)",
+          "oklch(0.74 0.012 85)",
+          "oklch(0.86 0.012 85)",
+          "oklch(0.95 0.012 85)"
+        ]
+      },
+      "on-vishnya": {
+        "role": "primary",
+        "displayName": "On Cherry",
+        "canonical": "oklch(0.99 0.004 80)",
+        "tonalRamp": [
+          "oklch(0.15 0.004 80)",
+          "oklch(0.27 0.004 80)",
+          "oklch(0.39 0.004 80)",
+          "oklch(0.50 0.004 80)",
+          "oklch(0.62 0.004 80)",
+          "oklch(0.74 0.004 80)",
+          "oklch(0.86 0.004 80)",
+          "oklch(0.95 0.004 80)"
+        ]
+      },
+      "destructive": {
+        "role": "error",
+        "displayName": "Destructive",
+        "canonical": "oklch(0.577 0.245 27.325)",
+        "tonalRamp": [
+          "oklch(0.15 0.134 27)",
+          "oklch(0.27 0.160 27)",
+          "oklch(0.39 0.187 27)",
+          "oklch(0.50 0.189 27)",
+          "oklch(0.62 0.163 27)",
+          "oklch(0.74 0.136 27)",
+          "oklch(0.86 0.110 27)",
+          "oklch(0.95 0.090 27)"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "display": {
+        "displayName": "Display",
+        "purpose": "Surname on its own page (44px → 34px mobile)."
+      },
+      "headline": {
+        "displayName": "Headline",
+        "purpose": "Landscape hero titles (38px → 31px mobile)."
+      },
+      "title": {
+        "displayName": "Title",
+        "purpose": "Sheet headings, story covers, section headings."
+      },
+      "title-sm": {
+        "displayName": "Title Small",
+        "purpose": "List-row surnames."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "Surname summaries and prose."
+      },
+      "body-sm": {
+        "displayName": "Body Small",
+        "purpose": "Navigation, search text, metadata."
+      },
+      "label": {
+        "displayName": "Label",
+        "purpose": "Villages, counts, citations, captions."
+      },
+      "eyebrow": {
+        "displayName": "Eyebrow",
+        "purpose": "Uppercase burgundy kicker with a 24px rule."
+      }
+    },
+    "shadows": [
+      {
+        "name": "soft",
+        "value": "0 3px 14px oklch(0.25 0.03 70 / 6%)",
+        "purpose": "Rows, search, covers, source cards, panels."
+      },
+      {
+        "name": "sheet",
+        "value": "0 -8px 30px oklch(0.25 0.035 40 / 12%)",
+        "purpose": "Bottom sheet and bottom navigation."
+      }
+    ],
+    "motion": [
+      {
+        "name": "state-transition",
+        "value": "0.2s ease (background, border-color)",
+        "purpose": "Hover/selected state changes; all motion disabled under prefers-reduced-motion."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "mobile",
+        "value": "700px"
+      },
+      {
+        "name": "legacy-760",
+        "value": "760px"
+      },
+      {
+        "name": "legacy-1100",
+        "value": "1100px"
+      },
+      {
+        "name": "wide",
+        "value": "1500px"
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "Primary Button",
+      "kind": "button",
+      "refersTo": "button-primary-large",
+      "description": "Full-width main action in sheets and on surname pages.",
+      "html": "<button class=\"ds-btn-primary\">+ Добавить свою точку</button>",
+      "css": ".ds-btn-primary{font-family:Manrope,sans-serif;background:var(--primary,oklch(0.405 0.139 25));color:var(--primary-foreground,oklch(0.99 0.004 80));height:44px;padding:0 24px;border:0;border-radius:14px;font-size:14px;font-weight:600;cursor:pointer;transition:background .2s}.ds-btn-primary:hover{background:color-mix(in oklch,var(--primary,oklch(0.405 0.139 25)) 90%,transparent)}.ds-btn-primary:focus-visible{outline:none;box-shadow:0 0 0 1px var(--ring,oklch(0.405 0.139 25))}"
+    },
+    {
+      "name": "Outline Button",
+      "kind": "button",
+      "refersTo": "button-outline",
+      "description": "Secondary action on paper.",
+      "html": "<button class=\"ds-btn-outline\">Отклонить</button>",
+      "css": ".ds-btn-outline{font-family:Manrope,sans-serif;background:var(--background,oklch(0.957 0.014 76));color:var(--foreground,oklch(0.27 0.024 150));height:36px;padding:0 16px;border:1px solid var(--input,oklch(0.83 0.02 85));border-radius:14px;font-size:14px;font-weight:500;box-shadow:0 1px 2px oklch(0.25 0.03 70/6%);cursor:pointer;transition:background .2s}.ds-btn-outline:hover{background:var(--accent,oklch(0.932 0.025 35))}.ds-btn-outline:focus-visible{outline:none;box-shadow:0 0 0 1px var(--ring,oklch(0.405 0.139 25))}"
+    },
+    {
+      "name": "Pill Tabs",
+      "kind": "chip",
+      "refersTo": "pill-tab",
+      "description": "Map modes and surname sections; selected pill in Cherry Embroidery.",
+      "html": "<div class=\"ds-pills\"><button class=\"ds-pill\" aria-selected=\"true\">Фамилии</button><button class=\"ds-pill\">Участники</button><button class=\"ds-pill\">История</button></div>",
+      "css": ".ds-pills{display:flex;gap:8px}.ds-pill{font-family:Manrope,sans-serif;height:32px;padding:5px 14px;border-radius:24px;font-size:12px;background:var(--paper,oklch(0.98 0.011 76));color:var(--foreground,oklch(0.27 0.024 150));border:1px solid var(--border,oklch(0.875 0.025 73));cursor:pointer}.ds-pill:hover{background:var(--secondary,oklch(0.916 0.025 73))}.ds-pill[aria-selected=true]{background:var(--primary,oklch(0.405 0.139 25));border-color:var(--primary,oklch(0.405 0.139 25));color:var(--primary-foreground,oklch(0.99 0.004 80))}.ds-pill:focus-visible{outline:none;box-shadow:0 0 0 1px var(--ring,oklch(0.405 0.139 25))}"
+    },
+    {
+      "name": "Search Field",
+      "kind": "input",
+      "refersTo": "search-field",
+      "description": "Pill search over the map and in the catalogue.",
+      "html": "<label class=\"ds-search\"><svg width=\"18\" height=\"18\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\"><circle cx=\"11\" cy=\"11\" r=\"8\"/><path d=\"m21 21-4.3-4.3\"/></svg><input placeholder=\"Поиск селения или фамилии\"></label>",
+      "css": ".ds-search{font-family:Manrope,sans-serif;display:flex;align-items:center;gap:10px;height:46px;padding:5px 14px;background:var(--paper,oklch(0.98 0.011 76));border:1px solid var(--border,oklch(0.875 0.025 73));border-radius:24px;box-shadow:0 3px 14px oklch(0.25 0.03 70/6%);color:var(--muted-foreground,oklch(0.55 0.02 135));width:320px}.ds-search input{flex:1;border:0;outline:0;background:transparent;font:inherit;font-size:14px;color:var(--foreground,oklch(0.27 0.024 150))}.ds-search:focus-within{border-color:var(--primary,oklch(0.405 0.139 25))}"
+    },
+    {
+      "name": "Surname List Row",
+      "kind": "card",
+      "refersTo": "list-row",
+      "description": "Signature catalogue row: ornament emblem, surname, villages, participant count.",
+      "html": "<a class=\"ds-row\" href=\"#\"><span class=\"ds-emblem\"><svg width=\"25\" height=\"30\" viewBox=\"0 0 48 56\" fill=\"none\"><path d=\"m24 3 5 5-5 5-5-5 5-5Zm0 40 5 5-5 5-5-5 5-5ZM3 27l5-5 5 5-5 5-5-5Zm32 0 5-5 5 5-5 5-5-5Z\" fill=\"currentColor\"/><path d=\"m14 12 10 10 10-10M14 42l10-10 10 10M12 17l10 10-10 10m24-20L26 27l10 10\" stroke=\"currentColor\" stroke-width=\"4\"/><path d=\"m13 8 4 4-4 4-4-4 4-4Zm22 0 4 4-4 4-4-4 4-4ZM13 38l4 4-4 4-4-4 4-4Zm22 0 4 4-4 4-4-4 4-4Z\" fill=\"currentColor\"/></svg></span><span class=\"ds-copy\"><strong>Абаевы</strong><small>Абайтикау (Зака) · Верхний и Нижний Сба</small><span>1 участник</span></span><svg width=\"18\" height=\"18\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"m9 18 6-6-6-6\"/></svg></a>",
+      "css": ".ds-row{font-family:Manrope,sans-serif;display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:13px;padding:18px;min-height:74px;width:340px;background:var(--paper,oklch(0.98 0.011 76));border:1px solid var(--border,oklch(0.875 0.025 73));border-radius:18px;box-shadow:0 3px 14px oklch(0.25 0.03 70/6%);color:var(--foreground,oklch(0.27 0.024 150));text-decoration:none;transition:border-color .2s}.ds-row:hover{border-color:var(--input,oklch(0.83 0.02 85))}.ds-row:focus-visible{outline:none;box-shadow:0 0 0 1px var(--ring,oklch(0.405 0.139 25))}.ds-row>svg{color:var(--primary,oklch(0.405 0.139 25))}.ds-emblem{width:48px;height:48px;border-radius:14px;display:grid;place-items:center;background:var(--secondary,oklch(0.916 0.025 73));color:var(--primary,oklch(0.405 0.139 25))}.ds-copy strong{display:block;font-size:15px;font-weight:700;line-height:1.4}.ds-copy small{display:block;font-size:11px;line-height:1.6;margin-top:4px;color:var(--muted-foreground,oklch(0.55 0.02 135))}.ds-copy span{display:block;font-size:11px;margin-top:5px;color:var(--primary,oklch(0.405 0.139 25))}"
+    },
+    {
+      "name": "Landscape Hero",
+      "kind": "custom",
+      "refersTo": "landscape-hero",
+      "description": "Dark mountain cover for content pages (panorama photo replaced by gradient here).",
+      "html": "<section class=\"ds-hero\"><h1>История фамилий</h1><p>Память о родовых корнях</p></section>",
+      "css": ".ds-hero{font-family:Manrope,sans-serif;position:relative;min-height:220px;width:360px;padding:22px 20px;display:flex;flex-direction:column;justify-content:flex-end;color:var(--hero-text,oklch(0.99 0.007 80));background:linear-gradient(to bottom,oklch(0.21 0.02 102/32%),oklch(0.18 0.026 105/88%)),linear-gradient(160deg,oklch(0.62 0.03 220),oklch(0.45 0.04 120));}.ds-hero h1{margin:0 0 7px;font-size:31px;font-weight:800;line-height:1.25}.ds-hero p{margin:0;font-size:13px;opacity:.9}"
+    },
+    {
+      "name": "Map Bottom Sheet",
+      "kind": "custom",
+      "refersTo": "bottom-sheet",
+      "description": "Sheet rising over the map: handle, statistics line, primary action.",
+      "html": "<div class=\"ds-sheet\"><span class=\"ds-handle\"></span><p class=\"ds-stats\">1 страна · 1 отметка · 1 участник</p><button class=\"ds-sheet-cta\">+ Добавить свою точку</button></div>",
+      "css": ".ds-sheet{font-family:Manrope,sans-serif;width:360px;padding:0 20px 18px;background:var(--paper,oklch(0.98 0.011 76));border:1px solid var(--border,oklch(0.875 0.025 73));border-radius:22px 22px 0 0;box-shadow:0 -8px 30px oklch(0.25 0.035 40/12%);text-align:center}.ds-handle{display:block;margin:10px auto 8px;width:35px;height:4px;border-radius:10px;background:var(--input,oklch(0.83 0.02 85))}.ds-stats{margin:5px 0 16px;font-size:12px;color:var(--muted-foreground,oklch(0.55 0.02 135))}.ds-sheet-cta{font-family:Manrope,sans-serif;width:100%;height:44px;border:0;border-radius:14px;background:var(--primary,oklch(0.405 0.139 25));color:var(--primary-foreground,oklch(0.99 0.004 80));font-size:14px;font-weight:600;cursor:pointer}.ds-sheet-cta:hover{background:color-mix(in oklch,var(--primary,oklch(0.405 0.139 25)) 90%,transparent)}"
+    },
+    {
+      "name": "Bottom Navigation",
+      "kind": "nav",
+      "refersTo": "bottom-navigation",
+      "description": "Mobile tab bar; active item in Cherry Embroidery, weight 800.",
+      "html": "<nav class=\"ds-bnav\"><a class=\"is-active\" href=\"#\">Карта</a><a href=\"#\">Каталог</a><a href=\"#\">История</a><a href=\"#\">Профиль</a></nav>",
+      "css": ".ds-bnav{font-family:Manrope,sans-serif;display:grid;grid-template-columns:repeat(4,1fr);width:390px;min-height:72px;align-items:center;background:var(--paper,oklch(0.98 0.011 76));border-top:1px solid var(--border,oklch(0.875 0.025 73));box-shadow:0 -8px 30px oklch(0.25 0.035 40/12%)}.ds-bnav a{text-align:center;font-size:10px;color:var(--muted-foreground,oklch(0.55 0.02 135));text-decoration:none}.ds-bnav a:hover{color:var(--foreground,oklch(0.27 0.024 150))}.ds-bnav a.is-active{color:var(--primary,oklch(0.405 0.139 25));font-weight:800}"
+    }
+  ],
+  "narrative": {
+    "northStar": "Альбом рода у очага",
+    "overview": "**Creative North Star: \"Альбом рода у очага\"**\n\nИронкарта feels like a family album taken down from the shelf by the hearth. The ground is warm paper, never clinical white. The cover of every section is the same watercolour panorama of the Caucasus with a watch tower, sunk into a dark gorge-green shade. There is one thread of colour, a cherry-embroidery burgundy, and it stitches through every action: the active tab, the main button, the pin on the map. Everything else stays in quiet linens, lichen greys and pine ink, so that surnames, villages and places carry the page.\n\nThe system is mobile-first and dense in the way a well-kept album is dense. Rows are compact and soft-cornered. The map fills the home screen edge to edge, with controls floating above it. A bottom sheet rises from below, like a page turned up from the album. On desktop the same pieces sit in a 1200px column with the navigation moved up into the dark header. Expression lives in a few precise details: the four-diamond ornament mark, the darkened mountain header, the burgundy thread. It does not live in decoration.\n\nThere is a dark theme block in the stylesheet (deep pine background, lighter burgundy `oklch(0.62 0.16 25)`), but nothing applies the `.dark` class today. Treat the light paper world as the shipped system.",
+    "keyCharacteristics": [
+      "Warm paper grounds (`hearth-paper`, `album-leaf`); no pure white or pure black surfaces.",
+      "One accent, the cherry-embroidery burgundy, reserved for action, selection and location.",
+      "Dark mountain headers: the panorama photograph under a gorge-green gradient, with snowline-white type.",
+      "Soft, finger-sized forms: 14px buttons, 18–22px cards and sheets, 24px pills.",
+      "A tile-free vector world map in olive land and misty water.",
+      "One typeface, Manrope, carrying hierarchy through weight (800 for names, 400 for prose)."
+    ],
+    "rules": [
+      {
+        "name": "The One Thread Rule",
+        "body": "Cherry Embroidery is the only saturated colour in the interface. It marks something you can do, something selected, or a place on the map. Never use it for decoration, large fills or body text. Never add a second accent hue.",
+        "section": "colors"
+      },
+      {
+        "name": "The Warm Paper Rule",
+        "body": "Surfaces are Hearth Paper or Album Leaf, and text is Pine Ink. Pure `#fff` and `#000` appear only in the third-party Google sign-in button, which follows Google's own colours.",
+        "section": "colors"
+      },
+      {
+        "name": "The Weight Carries It Rule",
+        "body": "Names of families, places and pages are set in 800. Everything someone reads at length is set in 400. Don't fill the space between them with a ladder of 500/600 headings.",
+        "section": "typography"
+      },
+      {
+        "name": "The Warm Haze Rule",
+        "body": "Shadows are warm (hue 40–70), low-opacity (6–12%) and wide. No crisp grey drop shadows, and no stacked elevations. A surface either rests on the page or is lifted once.",
+        "section": "elevation"
+      }
+    ],
+    "dos": [
+      "**Do** keep every surface on warm paper (`hearth-paper`, `album-leaf`) and set text in Pine Ink.",
+      "**Do** reserve Cherry Embroidery for actions, selected states, map pins and counts (The One Thread Rule).",
+      "**Do** open content pages with the dark landscape hero and the shared panorama, under the Gorge Shadow gradient.",
+      "**Do** use the four-diamond ornament as the family emblem in list tiles and the header.",
+      "**Do** tint source cards by kind, so legend, alternative version and document are visibly different.",
+      "**Do** design at 390×844 first, then check 1280. Keep touch targets at 44px or more for primary actions.",
+      "**Do** show honest empty states in Lichen Grey 13px («Пока нет данных — дополните историю»)."
+    ],
+    "donts": [
+      "**Don't** introduce a second accent colour or saturated fills. Green, blue and olive belong to the map and the photograph only.",
+      "**Don't** use pure white or black surfaces, or cold grey shadows.",
+      "**Don't** add a second typeface or tracking to headings. Hierarchy comes from Manrope's weight.",
+      "**Don't** add new photographs or generated imagery as if they were family material. The Caucasus panorama is the only image asset.",
+      "**Don't** put map tiles, satellite imagery or street-level detail on the map. It shows countries and city-level pins only.",
+      "**Don't** use sharp corners (under 12px) on interactive surfaces. The 4px corner is for small source tags only."
+    ]
+  }
+}

@@ -158,8 +158,8 @@ export function VillagePage({
           <h2 className="section-title">История селения</h2>
           {history.length ? (
             <div className="surname-grid">
-              {history.map((card, index) => (
-                <SourceCard key={card.id} card={card} alternative={index > 0} />
+              {history.map((card) => (
+                <SourceCard key={card.id} card={card} />
               ))}
             </div>
           ) : (
@@ -195,8 +195,8 @@ export function VillagePage({
           <h2 className="section-title">Источники</h2>
           {sources.length ? (
             <div className="surname-grid">
-              {sources.map((card, index) => (
-                <SourceCard key={card.id} card={card} alternative={index > 0} />
+              {sources.map((card) => (
+                <SourceCard key={card.id} card={card} />
               ))}
             </div>
           ) : (

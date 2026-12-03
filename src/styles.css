@@ -1622,3 +1622,11 @@ h1 {
 @media (min-width: 900px) {
   .map-app .map-search-panel .pill-tabs { overflow: visible; width: max-content; max-width: calc(100vw - 140px); flex-wrap: wrap; }
 }
+
+/* Overview summary always names its source and certainty (sources before stories). */
+.overview-attribution { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin-top: 12px; font-size: 12px; line-height: 1.6; color: var(--muted-foreground); }
+.overview-kind { font-weight: 700; color: var(--foreground); border: 1px solid var(--border); border-radius: 4px; padding: 3px 8px; }
+.overview-sources-link { display: inline-flex; align-items: center; gap: 2px; min-height: 32px; padding: 0; font-weight: 700; color: var(--primary); background: none; border: 0; cursor: pointer; text-underline-offset: 3px; }
+.overview-sources-link:hover { text-decoration: underline; }
+.overview-sources-link:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; border-radius: 4px; }
+.overview-sources-link svg { width: 15px; height: 15px; }
