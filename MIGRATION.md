@@ -19,7 +19,8 @@
 
 1. **Выгрузить данные из Lovable.** База: More → Database → Manage → Settings → Export project data. Получится файл `.backup` (PostgreSQL custom format), в нём структура, данные, функции, триггеры и аккаунты пользователей. Файлы хранилища (аватары) скачиваются отдельно: More → Storage.
 2. **Создать проект Supabase** (регион Frankfurt). Восстановить базу:
-   `pg_restore --no-owner --no-privileges -d "<строка подключения Supabase>" export.backup`
+   `pg_restore --no-owner -d "<строка подключения Supabase>" export.backup`
+   Флаг `--no-privileges` не ставить: права ролей `anon` и `authenticated` на таблицы должны восстановиться вместе со схемой, иначе сайт не увидит данные.
    Нужен PostgreSQL 16 или новее. Сначала проверить на пустом проекте. Затем создать бакеты хранилища с теми же именами и загрузить файлы.
 3. **Проверить, что после восстановления на месте:** функции `resolve_family_id`, `sync_family_relations`, `trg_sync_family_relations` и триггер `family_relations_sync` на `family_details`. Их добавляли прямым SQL, в миграциях Drizzle их нет, но экспорт базы их содержит. Также проверить RLS-политики и функцию `has_role`.
 4. **Supabase → Authentication:**
