@@ -150,6 +150,11 @@ if (sqlOut) {
         ].join("\n") + "\n"
       : "-- нет черновиков\n",
   );
+  // Полный проход отмечает все книги пройденными, как и --write: повторный запуск возьмёт только новые фамилии.
+  if (!only) {
+    const where = [...docs.values()].map((doc) => `(title=${lit(doc.title)} and publication_year ${doc.year === null ? "is null" : `=${doc.year}`})`).join(" or ");
+    fs.appendFileSync(sqlOut, `update public.source_documents set lineage_scanned_at = ${lit(startedAt)} where ${where};\n`);
+  }
   console.log(`SQL: ${sqlOut}`);
 }
 
