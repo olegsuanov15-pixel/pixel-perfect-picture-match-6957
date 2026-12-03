@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useNavigate } from '@tanstack/react-router';
 import { useQueryClient } from '@tanstack/react-query';
-import { lovable } from '@/integrations/lovable';
 import { supabase } from '@/integrations/supabase/client';
 import { useParticipant } from '@/hooks/use-participant';
 import { participantQuery } from '@/lib/participant-query';
@@ -32,12 +31,14 @@ export function useSocialLogin(returnTo: string) {
     sessionStorage.setItem(AUTH_RETURN_KEY, safeReturnPath(returnTo));
     sessionStorage.setItem(OAUTH_PENDING_KEY, 'google');
     try {
-      const result = await lovable.auth.signInWithOAuth('google', { redirect_uri: `${window.location.origin}/auth` });
-      if (result.error) throw result.error;
-      if (result.redirected) return;
-      // Session is installed by the broker before user identity triggers completion.
-      const session = await supabase.auth.getUser();
-      if (!session.data.user) throw new Error('Нет активной сессии');
+      // Штатный вход Google через Supabase: браузер уходит на Google и возвращается на /auth,
+      // где supabase-js сам забирает сессию из адреса, а эффект выше завершает вход.
+      const { error } = await supabase.auth.signInWithOAuth({
+        provider: 'google',
+        options: { redirectTo: `${window.location.origin}/auth` },
+      });
+      if (error) throw error;
+      return;
     } catch {
       sessionStorage.removeItem(OAUTH_PENDING_KEY);
       setError('Не удалось войти. Попробуйте ещё раз.');

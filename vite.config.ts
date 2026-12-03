@@ -1,22 +1,51 @@
-// @lovable.dev/vite-tanstack-config already includes the following — do NOT add them manually
-// or the app will break with duplicate plugins:
-//   - TanStack devtools (dev-only, first), tanstackStart, viteReact, tailwindcss, tsConfigPaths,
-//     nitro (build-only using cloudflare as a default target), VITE_* env injection, @ path alias,
-//     React/TanStack dedupe, error logger plugins, and sandbox detection (port/host/strictPort).
-// Never set ssr.external or resolve.external: the Worker has no runtime module resolution, so
-// the build fails. Never add compression (compressPublicAssets, vite-plugin-compression):
-// hosting already compresses at the edge.
-// You can pass additional config via defineConfig({ vite: { ... }, etc... }) if needed.
-// vite.config.ts
-import { defineConfig } from "@lovable.dev/vite-tanstack-config";
+// Обычная сборка без @lovable.dev/vite-tanstack-config, чтобы сайт собирался вне Lovable.
+// Порядок плагинов и настройки повторяют то, что делал конфиг Lovable.
+// Хостинг выбирается через Nitro: на Vercel пресет "vercel" включается сам
+// (Vercel ставит переменную VERCEL), локально собирается обычный Node-сервер.
+// Пресет можно задать вручную переменной NITRO_PRESET.
+import { defineConfig, loadEnv } from "vite";
+import tailwindcss from "@tailwindcss/vite";
+import tsConfigPaths from "vite-tsconfig-paths";
+import { tanstackStart } from "@tanstack/react-start/plugin/vite";
+import { nitro } from "nitro/vite";
+import viteReact from "@vitejs/plugin-react";
 
-export default defineConfig({
-  tanstackStart: {
-    server: { entry: "server" },
-  },
-  vite: {
-    server: {
-      allowedHosts: [".trycloudflare.com"], // точка в начале = все поддомены
+export default defineConfig(({ command, mode }) => {
+  // Переменные VITE_* вшиваются в сборку и доступны и в браузере, и на сервере.
+  const env = loadEnv(mode, process.cwd(), "VITE_");
+  const define = Object.fromEntries(
+    Object.entries(env).map(([key, value]) => [`import.meta.env.${key}`, JSON.stringify(value)]),
+  );
+
+  const preset = process.env['NITRO_PRESET'] ?? (process.env['VERCEL'] ? "vercel" : "node-server");
+
+  return {
+    define,
+    css: { transformer: "lightningcss" },
+    resolve: {
+      alias: { "@": `${process.cwd()}/src` },
+      dedupe: [
+        "react",
+        "react-dom",
+        "react/jsx-runtime",
+        "react/jsx-dev-runtime",
+        "@tanstack/react-query",
+        "@tanstack/query-core",
+      ],
     },
-  },
+    plugins: [
+      tailwindcss(),
+      tsConfigPaths({ projects: ["./tsconfig.json"] }),
+      tanstackStart({
+        importProtection: {
+          behavior: "error",
+          client: { files: ["**/server/**"], specifiers: ["server-only"] },
+        },
+        // Серверная точка входа с обёрткой ошибок SSR — src/server.ts.
+        server: { entry: "server" },
+      }),
+      ...(command === "build" ? [nitro({ preset })] : []),
+      viteReact(),
+    ],
+  };
 });
