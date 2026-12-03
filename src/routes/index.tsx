@@ -20,7 +20,8 @@ function mapMode(value: unknown): MapMode {
   if (value === "families" || value === "participants") return "families";
   if (value === "history") return "history";
   if (value === "monuments") return "monuments";
-  return "settlements";
+  if (value === "settlements") return "settlements";
+  return "families";
 }
 
 export const Route = createFileRoute("/")({
@@ -49,7 +50,7 @@ function matchesVillage(village: VillageRecord, query: string) {
 
 function MapHome() {
   const { data } = useSuspenseQuery(catalogQuery());
-  const { point, q = "", mode = "settlements" } = Route.useSearch();
+  const { point, q = "", mode = "families" } = Route.useSearch();
   const navigate = Route.useNavigate();
   const [add, setAdd] = useState(false);
   const [filters, setFilters] = useState(false);
@@ -96,8 +97,8 @@ function MapHome() {
         ? placeFocus(selectedCenter.latitude, selectedCenter.longitude)
         : null;
   const tabs = [
-    { id: "settlements", label: "Селения", icon: MapPin },
     { id: "families", label: "Фамилии", icon: Library },
+    { id: "settlements", label: "Селения", icon: MapPin },
     { id: "history", label: "История", icon: BookOpen },
     { id: "monuments", label: "Памятники", icon: Landmark },
   ] as const;
