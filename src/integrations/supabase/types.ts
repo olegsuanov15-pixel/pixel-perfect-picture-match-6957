@@ -14,6 +14,41 @@ export type Database = {
   }
   public: {
     Tables: {
+      ancestors: {
+        Row: {
+          created_at: string
+          created_from_claim_id: string | null
+          id: string
+          name: string
+          note: string | null
+          village: string | null
+        }
+        Insert: {
+          created_at?: string
+          created_from_claim_id?: string | null
+          id?: string
+          name: string
+          note?: string | null
+          village?: string | null
+        }
+        Update: {
+          created_at?: string
+          created_from_claim_id?: string | null
+          id?: string
+          name?: string
+          note?: string | null
+          village?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "ancestors_created_from_claim_fkey"
+            columns: ["created_from_claim_id"]
+            isOneToOne: false
+            referencedRelation: "lineage_claims"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       city_geocodes: {
         Row: {
           latitude: number
@@ -171,26 +206,40 @@ export type Database = {
           canonical_key: string | null
           created_at: string
           id: string
+          is_stub: boolean
           name: string
           slug: string
+          stub_source_claim_id: string | null
         }
         Insert: {
           aliases?: string[]
           canonical_key?: string | null
           created_at?: string
           id?: string
+          is_stub?: boolean
           name: string
           slug: string
+          stub_source_claim_id?: string | null
         }
         Update: {
           aliases?: string[]
           canonical_key?: string | null
           created_at?: string
           id?: string
+          is_stub?: boolean
           name?: string
           slug?: string
+          stub_source_claim_id?: string | null
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "families_stub_source_claim_id_fkey"
+            columns: ["stub_source_claim_id"]
+            isOneToOne: false
+            referencedRelation: "lineage_claims"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       family_aliases: {
         Row: {
@@ -376,6 +425,103 @@ export type Database = {
           url?: string | null
         }
         Relationships: []
+      }
+      lineage_claims: {
+        Row: {
+          created_at: string
+          id: string
+          object_ancestor_id: string | null
+          object_family_id: string | null
+          origin: string
+          page: string | null
+          quote: string
+          reason: string | null
+          relation: string
+          reviewed_at: string | null
+          reviewed_by: string | null
+          source_card_id: string
+          status: string
+          subject_ancestor_id: string | null
+          subject_family_id: string | null
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          object_ancestor_id?: string | null
+          object_family_id?: string | null
+          origin?: string
+          page?: string | null
+          quote: string
+          reason?: string | null
+          relation: string
+          reviewed_at?: string | null
+          reviewed_by?: string | null
+          source_card_id: string
+          status?: string
+          subject_ancestor_id?: string | null
+          subject_family_id?: string | null
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          object_ancestor_id?: string | null
+          object_family_id?: string | null
+          origin?: string
+          page?: string | null
+          quote?: string
+          reason?: string | null
+          relation?: string
+          reviewed_at?: string | null
+          reviewed_by?: string | null
+          source_card_id?: string
+          status?: string
+          subject_ancestor_id?: string | null
+          subject_family_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "lineage_claims_object_ancestor_id_fkey"
+            columns: ["object_ancestor_id"]
+            isOneToOne: false
+            referencedRelation: "ancestors"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "lineage_claims_object_family_id_fkey"
+            columns: ["object_family_id"]
+            isOneToOne: false
+            referencedRelation: "families"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "lineage_claims_reviewed_by_fkey"
+            columns: ["reviewed_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "lineage_claims_source_card_id_fkey"
+            columns: ["source_card_id"]
+            isOneToOne: false
+            referencedRelation: "surname_cards"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "lineage_claims_subject_ancestor_id_fkey"
+            columns: ["subject_ancestor_id"]
+            isOneToOne: false
+            referencedRelation: "ancestors"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "lineage_claims_subject_family_id_fkey"
+            columns: ["subject_family_id"]
+            isOneToOne: false
+            referencedRelation: "families"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       map_points: {
         Row: {

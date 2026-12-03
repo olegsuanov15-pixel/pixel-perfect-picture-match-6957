@@ -1,5 +1,6 @@
 import { Link } from "@tanstack/react-router";
-import type { Lineage, LineageNode } from "@/lib/lineage";
+import type { Evidence, Lineage, LineageNode } from "@/lib/lineage";
+import { sourceKind } from "@/lib/surname-rules";
 
 type Branch = { name: string; slug?: string | undefined };
 
@@ -13,14 +14,76 @@ function FamilyName({ name, slug }: Branch) {
   );
 }
 
-function Descendants({ nodes }: { nodes: LineageNode[] }) {
+/** Sources for one line of the tree: collapsed to a count, opened to quote, edition and page. */
+function EvidenceList({ items, open }: { items: Evidence[]; open?: boolean | undefined }) {
+  if (!items.length) return null;
+  return (
+    <details className="lineage-evidence" open={open}>
+      <summary>{items.length === 1 ? "Источник" : `Источники (${items.length})`}</summary>
+      <ul>
+        {items.map((item) => {
+          const kind = sourceKind(item.card);
+          const title = item.card.source_title || "Источник";
+          const page = item.page && !title.includes(`с. ${item.page}`) ? `, с. ${item.page}` : "";
+          return (
+            <li key={item.claimId}>
+              <span className="lineage-evidence-kind">
+                {kind.label}
+                {kind.uncertain && " · не окончательный факт"}
+              </span>
+              <blockquote>«{item.quote}»</blockquote>
+              <p>
+                {item.card.source_url ? (
+                  <a href={item.card.source_url} target="_blank" rel="noreferrer">
+                    {title}
+                    {page}
+                  </a>
+                ) : (
+                  `${title}${page}`
+                )}
+              </p>
+            </li>
+          );
+        })}
+      </ul>
+    </details>
+  );
+}
+
+function NodeLabel({ node }: { node: LineageNode }) {
+  if (node.kind === "family") {
+    if (node.current)
+      return (
+        <span className="lineage-node is-current" aria-current="page">
+          {node.name}
+          <small>эта фамилия</small>
+        </span>
+      );
+    return (
+      <Link className={`lineage-node${node.stub ? " is-stub" : ""}`} to="/surname/$slug" params={{ slug: node.slug as string }}>
+        {node.name}
+        {node.stub && <small>пока без данных</small>}
+      </Link>
+    );
+  }
+  if (node.kind === "group") return <span className="lineage-node is-root">{node.name}</span>;
+  return (
+    <span className="lineage-node is-ancestor">
+      {node.name}
+      {node.village && <small>с. {node.village}</small>}
+    </span>
+  );
+}
+
+function Branches({ nodes }: { nodes: LineageNode[] }) {
   if (!nodes.length) return null;
   return (
     <ol>
       {nodes.map((node) => (
-        <li key={node.id}>
-          <FamilyName name={node.name} slug={node.slug} />
-          <Descendants nodes={node.children} />
+        <li key={node.key}>
+          <NodeLabel node={node} />
+          <EvidenceList items={node.evidence} open={node.current} />
+          <Branches nodes={node.children} />
         </li>
       ))}
     </ol>
@@ -28,8 +91,8 @@ function Descendants({ nodes }: { nodes: LineageNode[] }) {
 }
 
 /**
- * Sourced lineage as an outline: progenitor, sourced ancestors, the family itself,
- * sourced descendants. Related surnames without a sourced place stay outside the tree.
+ * Sourced lineage as an outline: brothers or founder on top, the families they founded,
+ * the branches below. Related surnames without a sourced place stay outside the tree.
  */
 export function FamilyTree({
   ancestor,
@@ -43,43 +106,40 @@ export function FamilyTree({
   related: Branch[];
 }) {
   const root = ancestor?.trim() ?? "";
-  const chain: Branch[] = lineage.ancestors.map((family) => ({ name: family.name, slug: family.slug }));
-  const current = (
-    <>
-      <span className="lineage-node is-current" aria-current="page">
-        {trunk}
-        <small>эта фамилия</small>
-      </span>
-      <Descendants nodes={lineage.descendants} />
-    </>
-  );
-  // Nest the chain from the top: progenitor, then each sourced ancestor, then this family.
-  let body = current;
-  for (const family of [...chain].reverse()) {
-    body = (
-      <>
-        <FamilyName {...family} />
-        <ol>
-          <li>{body}</li>
-        </ol>
-      </>
-    );
-  }
-  if (root && root !== trunk) {
-    body = (
-      <>
-        <span className="lineage-node is-root">{root}</span>
-        <ol>
-          <li>{body}</li>
-        </ol>
-      </>
-    );
-  }
   return (
     <div className="family-lineage">
-      <ol className="lineage-tree" aria-label="Родословная по источникам">
-        <li>{body}</li>
-      </ol>
+      {lineage.root ? (
+        <ol className="lineage-tree" aria-label="Родословная по источникам">
+          <li>
+            <NodeLabel node={lineage.root} />
+            <EvidenceList items={lineage.root.evidence} open={lineage.root.current} />
+            <Branches nodes={lineage.root.children} />
+          </li>
+        </ol>
+      ) : (
+        <ol className="lineage-tree" aria-label="Родословная">
+          <li>
+            {root && root !== trunk ? (
+              <>
+                <span className="lineage-node is-root">{root}</span>
+                <ol>
+                  <li>
+                    <span className="lineage-node is-current" aria-current="page">
+                      {trunk}
+                      <small>эта фамилия</small>
+                    </span>
+                  </li>
+                </ol>
+              </>
+            ) : (
+              <span className="lineage-node is-current" aria-current="page">
+                {trunk}
+                <small>эта фамилия</small>
+              </span>
+            )}
+          </li>
+        </ol>
+      )}
       {related.length > 0 && (
         <div className="lineage-related">
           <p className="lineage-related-title">
@@ -95,7 +155,7 @@ export function FamilyTree({
         </div>
       )}
       <p className="tree-disclaimer">
-        По преданиям, не окончательный факт. В родословной только связи, подтверждённые опубликованным источником.
+        Связи взяты из источников и проверены редакцией, но остаются версиями, а не окончательным фактом. Источник каждой связи открывается по нажатию.
       </p>
     </div>
   );
