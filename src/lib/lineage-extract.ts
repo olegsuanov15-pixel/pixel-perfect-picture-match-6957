@@ -92,7 +92,10 @@ export function sentences(text: string): { start: number; end: number }[] {
 /** Upper-case article headings such as «СУАНОВЫ (СУАНТÆ).» with their positions. */
 function headings(text: string, stems: ReturnType<typeof familyStems>) {
   const result: { at: number; name: string }[] = [];
-  for (const match of text.matchAll(/(?<!\p{L})(\p{Lu}{3,}(?:-\p{Lu}+)?(?:Ы|И))\s*\(/gu)) {
+  // «СУАНОВЫ (СУАНТÆ).» in «Осетинские фамилии»; «МАМСУРОВЫ Согласно …» (a chapter title) in «Века и люди».
+  for (const match of text.matchAll(/(?<!\p{L})(\p{Lu}{3,}(?:-\p{Lu}+)?(?:Ы|И))(?:\s*\(|\s+(?=\p{Lu}\p{Ll}))/gu)) {
+    // Without the parenthesis only a surname-shaped title counts (not abbreviations such as НИИПИ).
+    if (!text.slice((match.index ?? 0) + match[0].length - 1).startsWith("(") && !/(?:ОВ|ЕВ|ЁВ|ИН)Ы$/u.test(match[1] ?? "")) continue;
     const word = match[1] ?? "";
     const stem = word.replace(/(Ы|И)$/u, "").toLowerCase();
     const family = stems.find((item) => item.stem.toLowerCase() === stem)?.family;
@@ -248,6 +251,33 @@ export function extractPage(page: ScanPage, stems: ReturnType<typeof familyStems
       if (matched) return;
     }
 
+    // «Кубатиевы свое происхождение вели от легендарного предка Бадела», «Мамсуровы … происходили от легендарного
+    // царевича Тага», «все шесть фамилий, включая Кучиевых, происходят от одного предка по имени Каир».
+    const origin = sentence.match(/(?:происход\p{L}*|происхождени\p{L}*\s+(?:вел\p{L}*|ведут))\s+от\s+((?:\p{Ll}+\s+){0,5})(\p{Lu}\p{Ll}+(?:-\p{Lu}\p{Ll}+)?)/u);
+    // «хотя и не происходят от Тагаура»: a denial is not a link.
+    if (origin?.[2] && origin.index !== undefined && !/(?<!\p{L})не\s+(?:\p{Ll}+\s+)?$/u.test(sentence.slice(Math.max(0, origin.index - 20), origin.index))) {
+      const nameAt = span.start + origin.index + origin[0].length - origin[2].length;
+      if (!found.some((m) => m.start === nameAt)) {
+        const name = forefather(origin[2]);
+        let listed = [...new Set(found.filter((m) => m.start < nameAt).map((m) => m.name))];
+        if (!listed.length && entry && /(?<!\p{L})(их|они|фамилия)(?!\p{L})/iu.test(sentence)) listed = [entry];
+        for (const family of listed) push(family, "descends_from", name, `потомки предка: «происходят от … ${origin[2]}» (имя предка ${name} восстановлено, проверить)`);
+        if (listed.length) return;
+      }
+    }
+
+    // «потомками Царгаса считали себя такие фамилии, как A, B», «потомки Оси-Багатара — A, B и C».
+    const offspring = sentence.match(/(?<!\p{L})потомк(?:и|ами)\s+(\p{Lu}\p{Ll}+(?:-\p{Lu}\p{Ll}+)?)/u);
+    if (offspring?.[1] && offspring.index !== undefined) {
+      const nameAt = span.start + offspring.index + offspring[0].length - offspring[1].length;
+      if (!found.some((m) => m.start === nameAt)) {
+        const name = forefather(offspring[1]);
+        const listed = [...new Set(found.filter((m) => m.start > nameAt).map((m) => m.name))];
+        for (const family of listed) push(family, "descends_from", name, `потомки предка: «потомки ${offspring[1]} — …» (имя предка ${name} восстановлено, проверить)`);
+        if (listed.length) return;
+      }
+    }
+
     // «Сыновья Будзи основали свои фамилии: A, B»: the families descend from that forefather.
     const sons = sentence.match(/(?<!\p{L})[Сс]ыновья\s+(\p{Lu}\p{Ll}+(?:-\p{Lu}\p{Ll}+)?)[^.]*?основали/u);
     if (sons?.[1]) {
@@ -270,6 +300,17 @@ export function extractPage(page: ScanPage, stems: ReturnType<typeof familyStems
       }
     }
 
+    // «Их предки на рубеже XVII—XVIII вв. известны как Елихановы»: the article's family came from that one.
+    const known = sentence.match(/(?<!\p{L})[Ии]х\s+предки[^.]{0,80}?(?:известны\s+как|носили\s+фамилию)\s+/u);
+    if (known && known.index !== undefined && entry) {
+      const after = span.start + known.index + known[0].length;
+      const object = found.find((m) => m.start === after);
+      if (object && object.name !== entry) {
+        push(entry, "branched_from", object.name, "ветвь: «их предки известны как Y» (о фамилии статьи)");
+        return;
+      }
+    }
+
     // Very long sentences are mostly quoted archive documents and lists; a short statement is what we want.
     if (RELATED.test(sentence) && names.length && sentence.length <= 400) {
       if (COHABIT.test(sentence) && !STRONG_KIN.test(sentence)) return;
@@ -278,12 +319,19 @@ export function extractPage(page: ScanPage, stems: ReturnType<typeof familyStems
       const kinAt = kin?.index === undefined ? -1 : span.start + kin.index;
       const explicit = kin && kinAt >= 0 ? found.find((m) => m.start === kinAt + kin[0].length) : undefined;
       const owner = kinAt >= 0 ? found.find((m) => m.end < kinAt && /(?<!\p{L})у\s+$/u.test(text.slice(Math.max(span.start, m.start - 3), m.start))) : undefined;
+      // «их ближайшие родственники — Агкацевы и Басаевы»: the family named just before in this sentence, else the article.
+      const possessive = kinAt >= 0 && /(?<!\p{L})(?:их|его|её|ее)\s+(?:\p{Ll}+\s+)?$/u.test(text.slice(Math.max(span.start, kinAt - 30), kinAt));
+      // «Залоевы, Солаевы и Цариевы — их родственники»: the list itself stands before «их», so «их» is the article.
+      const last = possessive ? found.filter((m) => m.end < kinAt).at(-1) : undefined;
+      const listBefore = last !== undefined && /^\s*[—–-]\s*(?:их|его|её|ее)(?!\p{L})/u.test(text.slice(last.end, kinAt));
+      const before = possessive ? ((listBefore ? entry : last?.name) ?? entry ?? undefined) : undefined;
       const first = found[0];
       const opensWithKin = kinAt === span.start;
       const anchor =
         explicit?.name ??
         owner?.name ??
-        (entry && (names.includes(entry) || opensWithKin || /(?<!\p{L})(их|они|эта фамилия|фамилия)(?!\p{L})/iu.test(sentence)) ? entry : undefined) ??
+        before ??
+        (entry && (names.includes(entry) || opensWithKin || /(?<!\p{L})(их|они|ними|эта фамилия|фамилия)(?!\p{L})/iu.test(sentence)) ? entry : undefined) ??
         (first && first.start === span.start ? first.name : undefined);
       if (!anchor) return;
       for (const name of names.filter((name) => name !== anchor)) push(anchor, "related_unspecified", name, "родственные: слово-признак родства");

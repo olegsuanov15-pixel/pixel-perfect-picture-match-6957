@@ -40,6 +40,26 @@ describe("filtering rules from the review of 3 Dec 2026", () => {
   });
 });
 
+describe("narrative village books («Века и люди»)", () => {
+  const fams: ScanFamily[] = ["Кубатиевы", "Гатаговы", "Комеховы", "Бзыковы", "Агкацевы", "Басаевы", "Тхостовы", "Мамсуровы", "Кесаевы"].map((name, i) => ({ id: `v${i}`, name, aliases: [] }));
+  const read = (content: string) =>
+    extractBook([page(1, content, "86")], fams).map((c) => `${c.subject.name} ${c.relation === "branched_from" ? "←" : c.relation === "descends_from" ? "⇠" : "~"} ${c.object.name}`);
+  it("reads descent from a forefather in running text", () => {
+    expect(read("Как и другие баделята, Кубатиевы свое происхождение вели от легендарного предка Бадела.")).toEqual(["Кубатиевы ⇠ Бадел"]);
+    expect(read("Так, потомками Царгаса считали себя такие фамилии, как Гатаговы и Комеховы.")).toEqual(["Гатаговы ⇠ Царгас", "Комеховы ⇠ Царгас"]);
+  });
+  it("ignores a denial of descent", () => {
+    expect(read("Тхостовы, хотя и не происходят от Тагаура, пользовались одинаковыми правами.")).toEqual([]);
+  });
+  it("pairs «их ближайшие родственники» with the family named before", () => {
+    expect(read("БЗЫКОВЫ (БЗЫКТÆ). Агкацевы и Басаевы — их родственники (æрвадæлтæ).")).toEqual(["Бзыковы ~ Агкацевы", "Бзыковы ~ Басаевы"]);
+    expect(read("Версию родословной Бзыковых подтверждает то, что их ближайшие родственники — Агкацевы и Басаевы — жили в том же ауле.")).toEqual(["Бзыковы ~ Агкацевы", "Бзыковы ~ Басаевы"]);
+  });
+  it("takes a chapter title without parentheses as the article", () => {
+    expect(read("МАМСУРОВЫ Мамсуровы жили во Владикавказе. Между ними и Кесаевыми поддерживались родственные отношения.")).toEqual(["Мамсуровы ~ Кесаевы"]);
+  });
+});
+
 describe("lineage extraction", () => {
   it("reads a chain of branches through «от Загоя» and «от них»", () => {
     const text = "СУАНОВЫ (СУАНТÆ). Суанов Загой поселился в Кемульти. От Загоя пошла фамилия Дза-\nгоевых, а позже от них выделились Парастаевы.";
