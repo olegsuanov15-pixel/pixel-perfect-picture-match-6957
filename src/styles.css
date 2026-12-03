@@ -1617,3 +1617,8 @@ h1 {
  .map-bottom-sheet { max-height: 65%; }
  .sheet-heading { margin-top: 2px; margin-bottom: 12px; }
 }
+
+/* На компьютере все вкладки карты видны сразу, без прокрутки */
+@media (min-width: 900px) {
+  .map-app .map-search-panel .pill-tabs { overflow: visible; width: max-content; max-width: calc(100vw - 140px); flex-wrap: wrap; }
+}
