@@ -1,40 +1,34 @@
-<!-- LOVABLE:BEGIN -->
+## Hosting and database
+
 > [!IMPORTANT]
-> This project is connected to [Lovable](https://lovable.dev). Avoid rewriting
-> published git history — force pushing, or rebasing/amending/squashing commits
-> that are already pushed — as it rewrites history on Lovable's side and the
-> user will likely lose their project history.
->
-> Commits you push to the connected branch sync back to Lovable and show up in
-> the editor, so keep the branch in a working state.
+> Lovable is no longer used. The live site https://ossetia.live is deployed on
+> Vercel (project `ossetia/ironkarta`) from the `vercel-migration` branch and
+> uses the owner's own Supabase project `husdrllnbhvspxaaaorx` (eu-central-1).
+> Do not rewrite pushed git history (no force push, no amending or squashing
+> pushed commits).
 
-## What Lovable manages
-
-Rules outside this block are the project's own. Change the pieces below in
-Lovable, not by hand. With the [Lovable MCP](https://mcp.lovable.dev)
-connected, `send_message` asks Lovable to do it; otherwise ask the user to
-use the editor.
-
-- **Database.** Do not add or edit `supabase/migrations/` or `drizzle/`.
-  Ask Lovable to change the schema.
+- **Schema changes.** Change the database only through a migration file in
+  `supabase/migrations/` (`YYYYMMDDHHMMSS_name.sql`), applied after the owner
+  explicitly answers «да». Before any change, back up the affected tables to a
+  file outside the repo and show the SQL.
+- **Data edits.** Show the change and wait for the owner's «да» before writing
+  to production data.
 - **Generated files.** Do not edit a file whose header says it is automatically
-  generated.
-- **AI gateway.** Keep model calls on Lovable's gateway, and keep
-  `LOVABLE_API_KEY` out of browser code.
-- **Connectors.** Lovable provides native connectors. `list_connectors` shows
-  which are enabled; `add_connector` only returns the dashboard link. When a
-  connector is enabled, calls go through the connector gateway and need
-  `LOVABLE_API_KEY`. When Lovable does not provide one, users can bring their
-  own key and store it in Secrets.
-- **Secrets.** Lovable manages them. Do not put secret values in the repo.
-<!-- LOVABLE:END -->
+  generated; regenerate it from the database instead.
+- **Secrets.** Never commit secret values. `.env` holds only the public
+  Supabase URL and publishable key. The `service_role` key is never saved in the
+  repo or in files; server secrets live in Vercel environment variables.
+- **Leftovers from Lovable.** Some code still references Lovable
+  (`previewAuthStorage.ts`, `lovable-error-reporting.ts`, the
+  `LOVABLE_API_KEY` branch in `map-points.server.ts`); it is inactive on Vercel
+  and can be removed separately.
 <!-- AGENT-MEMORY:BEGIN -->
 - Resolve surname identity atomically through the database resolver and owner-profile trigger; keep browser comparison in sync with database keys, and merge all family references transactionally to prevent duplicate lineages and lost history.
 - Submit guest and authenticated map_points through validated server functions with pending status, explicit consents, a honeypot and an atomic database frequency gate; derive signed-in identity from the verified bearer.
 - Only admin roles in user_roles may moderate; validate has_role server-side before privileged reads or writes, never trust client role values.
 - Keep profiles and avatar storage owner-private; signed-in pages live under the client-only authenticated layout because browser sessions are unavailable during SSR.
 - Share the header, mountain artwork and footer in the root shell; use separate content routes with individual metadata for discoverable navigation.
-- Render maps from simplified Natural Earth geometry and coordinate-positioned approved markers, so no map credentials or tile requests are needed.
+- Render maps with MapLibre on free OpenFreeMap tiles (no keys or map credentials in the browser) and coordinate-positioned approved markers at city or country centres.
 - Public readers use the narrow public_map_points function, which exposes only approved city-level marks with consent and excludes hidden profiles; profile details and guest deletion capabilities remain private.
 - Geocode structured city/country components only through an authenticated admin action and cache centers; never accept participant coordinates or precise addresses.
 - Resolve moderation coordinates from city cache/geocoding, then bundled country centers, with validated admin-only manual city/country centers as a last resort; never cache a country fallback under a city key.

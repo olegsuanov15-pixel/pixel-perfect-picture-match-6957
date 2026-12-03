@@ -34,3 +34,6 @@ dist-ssr
 # Local-only files
 /Иронкарта_—_реализованный_функционал_для_разработчика.pdf
 .impeccable/config.local.json
+
+# Библиотека источников: книги с авторскими правами, не коммитить
+sources-library/

@@ -54,12 +54,9 @@ It joins two things in one place: a consent-based, moderated map of where Osseti
 3. **Mobile first.** The primary scene is a phone (390×844). Desktop (1280) must work well but comes second.
 4. **Two jobs, one map.** Finding your people today and understanding your roots carry equal weight. Neither should bury the other.
 5. **Honest emptiness.** When data is missing, say so plainly and invite a contribution (e.g. «Пока нет данных — дополните историю») instead of filling the gap.
-6. **Approved sources only.** Surname and history content may come only from these sources:
-   - Потерянная Осетия (lostosetia.ru)
-   - СОИГСИ (soigsi.com), including the series «Фамилии Осетии»
-   - Гутнов, «Осетинские фамилии» (2019), and the РГБ catalogue (search.rsl.ru)
-   - ЦГА РСО-А (cgarso.ru), including the 1886 family lists (посемейные списки)
-   - National Archives of Georgia (archive.gov.ge)
+6. **Approved sources only.** Surname and history content may come only from two kinds of sources:
+   - **Books in the source library.** Only books an admin has added to the private library (`source_documents` / `source_pages` in Supabase, prepared in `sources-library/` locally). Adding a book to the library is what approves it. Today: Гутнов «Осетинские фамилии» (2012; the 2019 edition counts as the same source), Гутнов «Века и люди» vol. 1 (2001) and vol. 2 (2004), Марзоев (сост.) «Фамилии Осетии», vol. 4 (СОИГСИ, 2024).
+   - **Allowed websites:** Потерянная Осетия (lostosetia.ru), СОИГСИ (soigsi.com), РГБ (search.rsl.ru), ЦГА РСО-А (cgarso.ru, including the 1886 family lists), National Archives of Georgia (archive.gov.ge). A new site is allowed only when the owner adds it to this list.
 
-   No Wikipedia and no other websites. This also applies to any future AI search for new surnames: it only drafts from these sources, and an editor reviews before publishing.
+   Everything else is out: no Wikipedia, no other websites, no books outside the library. Always cite the exact edition and printed page. This also applies to any future AI search for new surnames: it only drafts from these sources, and an editor reviews before publishing.
 7. **Never merge spelling variants by assumption.** Surname variants stay separate unless an approved source explicitly links them or the owner/moderator confirms it.
