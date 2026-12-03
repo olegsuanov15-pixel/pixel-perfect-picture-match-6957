@@ -40,6 +40,17 @@ describe("filtering rules from the review of 3 Dec 2026", () => {
   });
 });
 
+describe("alternative versions of descent", () => {
+  const fams: ScanFamily[] = ["Габуевы", "Кубатиевы", "Алборовы", "Тотровы", "Багаевы"].map((name, i) => ({ id: `g${i}`, name, aliases: [] }));
+  const read = (content: string) => extractBook([page(1, content, "124")], fams).map((c) => `${c.subject.name} ${c.relation === "branched_from" ? "←" : "~"} ${c.object.name}`);
+  it("gives each «от …» parent its own link instead of making one parent a branch of the other", () => {
+    expect(read("По одной из версий, Габуевы произошли от Кубатиевых, по другой — от Алборовых.")).toEqual(["Габуевы ← Кубатиевы", "Габуевы ← Алборовы"]);
+  });
+  it("keeps a single parent as before", () => {
+    expect(read("Так от Багаевых произошла фамилия Тотровых.")).toEqual(["Тотровы ← Багаевы"]);
+  });
+});
+
 describe("narrative village books («Века и люди»)", () => {
   const fams: ScanFamily[] = ["Кубатиевы", "Гатаговы", "Комеховы", "Бзыковы", "Агкацевы", "Басаевы", "Тхостовы", "Мамсуровы", "Кесаевы"].map((name, i) => ({ id: `v${i}`, name, aliases: [] }));
   const read = (content: string) =>

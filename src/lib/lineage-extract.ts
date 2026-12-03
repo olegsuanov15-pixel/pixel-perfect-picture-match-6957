@@ -245,7 +245,12 @@ export function extractPage(page: ScanPage, stems: ReturnType<typeof familyStems
           }
         }
         if (!object) continue;
-        for (const m of inClause) if (m.name !== object) push(m.name, "branched_from", object, rule, quoteStart);
+        // «По одной из версий, Габуевы произошли от Кубатиевых, по другой — от Алборовых»: every family right
+        // after «от» is a parent (one version each), and only the other families went from them.
+        const parents = hit ? inClause.filter((m) => /(?<!\p{L})от\s+$/iu.test(text.slice(Math.max(clause.start, m.start - 4), m.start))) : [];
+        const objects = parents.length > 1 ? [...new Set(parents.map((m) => m.name))] : [object];
+        if (objects.length > 1) rule = "ветвь: версии «X произошли от Y, по другой — от Z»";
+        for (const m of inClause) if (!objects.includes(m.name)) for (const parent of objects) push(m.name, "branched_from", parent, rule, quoteStart);
         matched = true;
       }
       if (matched) return;

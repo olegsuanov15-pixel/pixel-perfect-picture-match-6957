@@ -1599,6 +1599,10 @@ a.lineage-node:focus-visible { outline: 2px solid var(--ring); outline-offset: 2
 .lineage-node.is-current { background: var(--primary); border-color: var(--primary); color: var(--primary-foreground); font-weight: 800; }
 .lineage-node.is-current small { font-size: 12px; font-weight: 600; opacity: 0.85; }
 .lineage-related { margin-top: 18px; }
+.lineage-versions { display: grid; gap: 16px; }
+.lineage-versions-lede { font-size: 13px; color: var(--muted-foreground); }
+.lineage-version-title { margin: 0 0 6px; font-size: 13px; font-weight: 700; }
+.lineage-other { margin: 4px 0 0; font-size: 12px; color: var(--muted-foreground); }
 .lineage-related-title { font-size: 13px; font-weight: 700; margin-bottom: 8px; }
 .lineage-related-title span { font-weight: 500; color: var(--muted-foreground); }
 .lineage-related ul { display: grid; gap: 8px; }

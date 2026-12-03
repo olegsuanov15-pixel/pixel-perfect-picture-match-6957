@@ -77,6 +77,58 @@ describe("buildLineage", () => {
   });
 });
 
+describe("several «пошла от» parents", () => {
+  const fams = [
+    { id: "gabu", name: "Габуевы", slug: "gabuevy" },
+    { id: "kuba", name: "Кубатиевы", slug: "kubatievy" },
+    { id: "albo", name: "Алборовы", slug: "alborovy" },
+    { id: "legk", name: "Легкоевы", slug: "legkoevy" },
+  ];
+  // Гутнов, с. 124: «По одной из версий, Габуевы произошли от Кубатиевых, по другой — от Алборовых.»
+  const versions = [
+    claim("branched_from", ["f", "gabu"], ["f", "kuba"]),
+    claim("branched_from", ["f", "gabu"], ["f", "albo"]),
+    claim("branched_from", ["f", "legk"], ["f", "albo"]),
+  ];
+  const names = (node: { name: string; children: { name: string; children: unknown[] }[] }): unknown => [node.name, node.children.map((child) => names(child as never))];
+
+  it("shows each parent as its own version instead of nesting one parent in the other", () => {
+    const lineage = buildLineage("gabu", versions, [], fams, cards);
+    expect(lineage.versions.map((version) => [version.label, names(version.root)])).toEqual([
+      ["от Алборовых", ["Алборовы", [["Габуевы", []], ["Легкоевы", []]]]],
+      ["от Кубатиевых", ["Кубатиевы", [["Габуевы", []]]]],
+    ]);
+    expect(lineage.versions.every((version) => version.root.children.some((child) => child.current))).toBe(true);
+    expect(lineageNames(lineage)).toEqual(new Set(["Габуевы", "Кубатиевы", "Алборовы", "Легкоевы"]));
+  });
+
+  it("names the other version on the parent's page", () => {
+    const lineage = buildLineage("kuba", versions, [], fams, cards);
+    expect(lineage.versions).toEqual([]);
+    expect(names(lineage.root as never)).toEqual(["Кубатиевы", [["Габуевы", []]]]);
+    expect(lineage.root?.children[0]?.otherParents).toEqual(["Алборовы"]);
+  });
+
+  it("splits into versions when the fork is higher up the line", () => {
+    const lineage = buildLineage("legk", [...versions, claim("branched_from", ["f", "albo"], ["f", "kuba"]), claim("branched_from", ["f", "albo"], ["f", "gabu"])], [], fams, cards);
+    expect(lineage.versions.map((version) => version.label)).toEqual(["от Габуевых", "от Кубатиевых"]);
+  });
+});
+
+describe("several forefathers", () => {
+  it("shows one version per forefather of the same family", () => {
+    const people = [
+      { id: "a-kalok", name: "Калок", village: null },
+      { id: "a-tsakhil", name: "Цахил", village: null },
+    ];
+    const lineage = buildLineage("suan", [claim("descends_from", ["f", "suan"], ["a", "a-tsakhil"]), claim("descends_from", ["f", "suan"], ["a", "a-kalok"])], people, families, cards);
+    expect(lineage.versions.map((version) => [version.label, version.root.name, version.root.children[0]?.name])).toEqual([
+      ["предок — Калок", "Калок", "Суановы"],
+      ["предок — Цахил", "Цахил", "Суановы"],
+    ]);
+  });
+});
+
 describe("relatedFamilies", () => {
   it("lists only approved related links with a public source, one entry per family with all its sources", () => {
     const book = { ...claim("related_unspecified", ["f", "misik"], ["f", "suan"]), source_card_id: null, source_document_id: "book" };

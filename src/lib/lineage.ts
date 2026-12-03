@@ -28,13 +28,24 @@ export type LineageNode = {
   village?: string | null;
   stub?: boolean;
   current?: boolean;
+  /** Other families this one went from, by another sourced version (it is shown here under one of them). */
+  otherParents?: string[];
   /** Sources for the line that joins this node to its parent. */
   evidence: Evidence[];
   children: LineageNode[];
 };
-export type Lineage = { root: LineageNode | null };
+/** One reading of the line when the sources give this family several «пошла от» parents. */
+export type LineageVersion = { label: string; root: LineageNode };
+/** `root` is the tree, or the first version; `versions` lists every version when there are two or more. */
+export type Lineage = { root: LineageNode | null; versions: LineageVersion[] };
 
 const MAX_DEPTH = 8;
+const MAX_VERSIONS = 6;
+
+/** «от Кубатиевых»: genitive plural of a surname in the catalogue form «Кубатиевы». */
+export function fromFamily(name: string) {
+  return /ы$/.test(name) ? `от ${name.slice(0, -1)}ых` : `от фамилии ${name}`;
+}
 
 export function buildLineage(
   familyId: string,
@@ -52,7 +63,13 @@ export function buildLineage(
     list.map((claim) => ({ claimId: claim.id, quote: claim.quote, page: claim.page, card: cardById.get(sourceId(claim)) as LineageCard }));
 
   const branchedFrom = sourced.filter(
-    (claim) => claim.relation === "branched_from" && claim.subject_family_id && claim.object_family_id && familyById.has(claim.subject_family_id) && familyById.has(claim.object_family_id),
+    (claim) =>
+      claim.relation === "branched_from" &&
+      claim.subject_family_id &&
+      claim.object_family_id &&
+      claim.subject_family_id !== claim.object_family_id &&
+      familyById.has(claim.subject_family_id) &&
+      familyById.has(claim.object_family_id),
   );
   const descends = sourced.filter(
     (claim) => claim.relation === "descends_from" && claim.subject_family_id && claim.object_ancestor_id && familyById.has(claim.subject_family_id) && ancestorById.has(claim.object_ancestor_id),
@@ -66,95 +83,136 @@ export function buildLineage(
     for (const claim of list) map.set(key(claim), [...(map.get(key(claim)) ?? []), claim]);
     return map;
   };
-  const branchChildren = grouped(branchedFrom, (claim) => claim.object_family_id as string);
   const familiesOfAncestor = grouped(descends, (claim) => claim.object_ancestor_id as string);
   const byName = (a: { name: string }, b: { name: string }) => a.name.localeCompare(b.name, "ru");
+  const nameOf = (id: string) => (familyById.get(id) as LineageFamily).name;
+  const parentsOf = (id: string, list: LineageClaim[]) => [...new Set(list.filter((claim) => claim.subject_family_id === id).map((claim) => claim.object_family_id as string))];
 
-  const familyNode = (id: string, edge: LineageClaim[], depth: number, path: Set<string>): LineageNode => {
-    const family = familyById.get(id) as LineageFamily;
-    const children =
-      depth >= MAX_DEPTH
-        ? []
-        : [...grouped(branchChildren.get(id) ?? [], (claim) => claim.subject_family_id as string)]
-            .filter(([child]) => !path.has(child))
-            .map(([child, list]) => familyNode(child, list, depth + 1, new Set([...path, child])))
-            .sort(byName);
-    return { key: `family:${id}`, kind: "family", name: family.name, slug: family.slug, stub: Boolean(family.is_stub), current: id === familyId, evidence: evidence(edge), children };
-  };
+  /**
+   * One tree for one reading of the sources. A family with several parents keeps only the edge that this
+   * reading follows (`edges`); its other parents are named on the node instead of nesting one parent in another.
+   */
+  const tree = (top: string, edges: LineageClaim[], founder: string | undefined): LineageNode | null => {
+    const branchChildren = grouped(edges, (claim) => claim.object_family_id as string);
+    const familyNode = (id: string, edge: LineageClaim[], depth: number, path: Set<string>, parent: string | null): LineageNode => {
+      const family = familyById.get(id) as LineageFamily;
+      const children =
+        depth >= MAX_DEPTH
+          ? []
+          : [...grouped(branchChildren.get(id) ?? [], (claim) => claim.subject_family_id as string)]
+              .filter(([child]) => !path.has(child))
+              .map(([child, list]) => familyNode(child, list, depth + 1, new Set([...path, child]), id))
+              .sort(byName);
+      // The current family's other parents are shown as separate versions instead.
+      const others = parent && id !== familyId ? parentsOf(id, branchedFrom).filter((other) => other !== parent).map(nameOf).sort((a, b) => a.localeCompare(b, "ru")) : [];
+      return {
+        key: `family:${id}`,
+        kind: "family",
+        name: family.name,
+        slug: family.slug,
+        stub: Boolean(family.is_stub),
+        current: id === familyId,
+        ...(others.length ? { otherParents: others } : {}),
+        evidence: evidence(edge),
+        children,
+      };
+    };
 
-  const ancestorNode = (id: string, edge: LineageClaim[], path: Set<string>): LineageNode => {
-    const ancestor = ancestorById.get(id) as LineageAncestor;
-    const children = [...grouped(familiesOfAncestor.get(id) ?? [], (claim) => claim.subject_family_id as string)]
-      .filter(([child]) => !path.has(child))
-      .map(([child, list]) => familyNode(child, list, 1, new Set([...path, child])))
-      .sort(byName);
-    return { key: `ancestor:${id}`, kind: "ancestor", name: ancestor.name, village: ancestor.village, evidence: evidence(edge), children };
-  };
+    const ancestorNode = (id: string, edge: LineageClaim[], path: Set<string>): LineageNode => {
+      const ancestor = ancestorById.get(id) as LineageAncestor;
+      const children = [...grouped(familiesOfAncestor.get(id) ?? [], (claim) => claim.subject_family_id as string)]
+        .filter(([child]) => !path.has(child))
+        .map(([child, list]) => familyNode(child, list, 1, new Set([...path, child]), null))
+        .sort(byName);
+      return { key: `ancestor:${id}`, kind: "ancestor", name: ancestor.name, village: ancestor.village, evidence: evidence(edge), children };
+    };
 
-  if (!familyById.has(familyId)) return { root: null };
+    if (!founder) {
+      const node = familyNode(top, [], 0, new Set([top]), null);
+      return node.children.length || top !== familyId ? node : null;
+    }
 
-  // Climb "branched from" links to the oldest sourced family of this line.
-  let top = familyId;
-  const climbed = new Set([top]);
-  for (;;) {
-    const parent = branchedFrom.find((claim) => claim.subject_family_id === top)?.object_family_id;
-    if (!parent || climbed.has(parent)) break;
-    climbed.add(parent);
-    top = parent;
-  }
-
-  const founder = descends.find((claim) => claim.subject_family_id === top)?.object_ancestor_id;
-  if (!founder) {
-    const node = familyNode(top, [], 0, new Set([top]));
-    return { root: node.children.length || top !== familyId ? node : null };
-  }
-
-  // Brothers of the founder: every ancestor reachable through "sibling of" claims.
-  const brothers = new Set([founder]);
-  const queue = [founder];
-  while (queue.length) {
-    const current = queue.shift() as string;
-    for (const claim of siblings) {
-      const other = claim.subject_ancestor_id === current ? claim.object_ancestor_id : claim.object_ancestor_id === current ? claim.subject_ancestor_id : null;
-      if (other && !brothers.has(other)) {
-        brothers.add(other);
-        queue.push(other);
+    // Brothers of the founder: every ancestor reachable through "sibling of" claims.
+    const brothers = new Set([founder]);
+    const queue = [founder];
+    while (queue.length) {
+      const current = queue.shift() as string;
+      for (const claim of siblings) {
+        const other = claim.subject_ancestor_id === current ? claim.object_ancestor_id : claim.object_ancestor_id === current ? claim.subject_ancestor_id : null;
+        if (other && !brothers.has(other)) {
+          brothers.add(other);
+          queue.push(other);
+        }
       }
     }
-  }
-  // A brother's line shows the claims that tie him to the founder; if he is linked only through
-  // another brother, it shows the claims that tie him into the group.
-  const links = (a: string, b: string) =>
-    siblings.filter((claim) => (claim.subject_ancestor_id === a && claim.object_ancestor_id === b) || (claim.subject_ancestor_id === b && claim.object_ancestor_id === a));
-  const siblingEvidence = (id: string) => {
-    const direct = links(id, founder);
-    return direct.length ? direct : [...brothers].filter((other) => other !== id).flatMap((other) => links(id, other));
-  };
-  const path = new Set<string>();
-  const founderNode = ancestorNode(founder, [], path);
-  if (brothers.size === 1) return { root: founderNode };
+    // A brother's line shows the claims that tie him to the founder; if he is linked only through
+    // another brother, it shows the claims that tie him into the group.
+    const links = (a: string, b: string) =>
+      siblings.filter((claim) => (claim.subject_ancestor_id === a && claim.object_ancestor_id === b) || (claim.subject_ancestor_id === b && claim.object_ancestor_id === a));
+    const siblingEvidence = (id: string) => {
+      const direct = links(id, founder);
+      return direct.length ? direct : [...brothers].filter((other) => other !== id).flatMap((other) => links(id, other));
+    };
+    const path = new Set<string>();
+    const founderNode = ancestorNode(founder, [], path);
+    if (brothers.size === 1) return founderNode;
 
-  const others = [...brothers]
-    .filter((id) => id !== founder)
-    .map((id) =>
-      ancestorNode(
-        id,
-        siblingEvidence(id),
-        path,
-      ),
-    )
-    .sort(byName);
-  const villages = new Set([...brothers].map((id) => ancestorById.get(id)?.village ?? ""));
-  const village = villages.size === 1 ? [...villages][0] : "";
-  return {
-    root: {
+    const others = [...brothers]
+      .filter((id) => id !== founder)
+      .map((id) => ancestorNode(id, siblingEvidence(id), path))
+      .sort(byName);
+    const villages = new Set([...brothers].map((id) => ancestorById.get(id)?.village ?? ""));
+    const village = villages.size === 1 ? [...villages][0] : "";
+    return {
       key: `group:${founder}`,
       kind: "group",
       name: village ? `Братья из с. ${village}` : "Братья",
       evidence: [],
       children: [founderNode, ...others],
-    },
+    };
   };
+
+  if (!familyById.has(familyId)) return { root: null, versions: [] };
+
+  // Every way up through "branched from" links, from this family to the oldest sourced family of the line.
+  const climbs: string[][] = [];
+  const climb = (path: string[]) => {
+    if (climbs.length >= MAX_VERSIONS) return;
+    const last = path[path.length - 1] as string;
+    const parents = path.length > MAX_DEPTH ? [] : parentsOf(last, branchedFrom).filter((parent) => !path.includes(parent)).sort((a, b) => nameOf(a).localeCompare(nameOf(b), "ru"));
+    if (!parents.length) climbs.push(path);
+    for (const parent of parents) climb([...path, parent]);
+  };
+  climb([familyId]);
+
+  // Along one way up, each family keeps only the parent this way goes through.
+  const edgesFor = (path: string[]) => branchedFrom.filter((claim) => {
+    const at = path.indexOf(claim.subject_family_id as string);
+    return at < 0 || at === path.length - 1 || claim.object_family_id === path[at + 1];
+  });
+  // The oldest family of a way up may be said to come from several forefathers: one version for each.
+  const foundersOf = (top: string) =>
+    [...new Set(descends.filter((claim) => claim.subject_family_id === top).map((claim) => claim.object_ancestor_id as string))].sort((a, b) =>
+      (ancestorById.get(a)?.name ?? "").localeCompare(ancestorById.get(b)?.name ?? "", "ru"),
+    );
+  const built = climbs.flatMap((path) => {
+    const top = path[path.length - 1] as string;
+    const founders = foundersOf(top);
+    return (founders.length ? founders : [undefined]).map((founder) => ({ path, founder, root: tree(top, edgesFor(path), founder) }));
+  });
+  if (built.length < 2) return { root: built[0]?.root ?? null, versions: [] };
+
+  // A version is named after the first family where it parts from the others («от Кубатиевых», «от Алборовых»),
+  // or after its forefather when the ways up are the same («предок — Калок»).
+  const versions = built
+    .filter((item): item is { path: string[]; founder: string | undefined; root: LineageNode } => item.root !== null)
+    .map(({ path, founder, root }) => {
+      const at = path.findIndex((id, i) => i > 0 && !built.every((other) => other.path[i] === id));
+      if (at < 0 && founder) return { label: `предок — ${ancestorById.get(founder)?.name}`, root };
+      const parent = path[at > 0 ? at : 1] as string;
+      return { label: fromFamily(nameOf(parent)), root };
+    });
+  return { root: versions[0]?.root ?? null, versions: versions.length > 1 ? versions : [] };
 }
 
 /** Every family that already stands in the sourced tree. */
@@ -164,7 +222,8 @@ export function lineageNames(lineage: Lineage): Set<string> {
     if (node.kind === "family") names.add(node.name);
     node.children.forEach(walk);
   };
-  if (lineage.root) walk(lineage.root);
+  if (lineage.versions.length) lineage.versions.forEach((version) => walk(version.root));
+  else if (lineage.root) walk(lineage.root);
   return names;
 }
 

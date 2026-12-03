@@ -1,5 +1,5 @@
 import { Link } from "@tanstack/react-router";
-import type { Evidence, Lineage, LineageNode } from "@/lib/lineage";
+import { fromFamily, type Evidence, type Lineage, type LineageNode } from "@/lib/lineage";
 import { sourceKind } from "@/lib/surname-rules";
 
 type Branch = { name: string; slug?: string | undefined; stub?: boolean; evidence?: Evidence[] };
@@ -82,6 +82,7 @@ function Branches({ nodes }: { nodes: LineageNode[] }) {
       {nodes.map((node) => (
         <li key={node.key}>
           <NodeLabel node={node} />
+          {node.otherParents && <p className="lineage-other">По другой версии — {node.otherParents.map(fromFamily).join(", ")}</p>}
           <EvidenceList items={node.evidence} open={node.current} />
           <Branches nodes={node.children} />
         </li>
@@ -108,7 +109,25 @@ export function FamilyTree({
   const root = ancestor?.trim() ?? "";
   return (
     <div className="family-lineage">
-      {lineage.root ? (
+      {lineage.versions.length > 1 ? (
+        <div className="lineage-versions">
+          <p className="lineage-versions-lede">Источники называют {lineage.versions.length === 2 ? "две версии" : `${lineage.versions.length} версии`} происхождения фамилии.</p>
+          {lineage.versions.map((version, index) => (
+            <section key={index} className="lineage-version" aria-label={`Версия ${index + 1}: ${version.label}`}>
+              <h4 className="lineage-version-title">
+                Версия {index + 1}: {version.label}
+              </h4>
+              <ol className="lineage-tree">
+                <li>
+                  <NodeLabel node={version.root} />
+                  <EvidenceList items={version.root.evidence} open={version.root.current} />
+                  <Branches nodes={version.root.children} />
+                </li>
+              </ol>
+            </section>
+          ))}
+        </div>
+      ) : lineage.root ? (
         <ol className="lineage-tree" aria-label="Родословная по источникам">
           <li>
             <NodeLabel node={lineage.root} />
