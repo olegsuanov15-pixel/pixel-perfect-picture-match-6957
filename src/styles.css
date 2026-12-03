@@ -1378,6 +1378,11 @@ h1 {
 .app-search { background: var(--paper); border: 1px solid var(--border); border-radius: 24px; display: flex; gap: 10px; align-items: center; min-width: 0; padding: 5px 12px; height: 46px; box-shadow: var(--shadow-soft); }
 .app-search > svg { width: 18px; flex-shrink: 0; color: var(--muted-foreground); }
 .app-search input { width: 100%; min-width: 0; font-size: 12px; outline: none; background: transparent; }
+.surname-suggest { position: relative; }
+.surname-suggest-list { position: absolute; left: 0; right: 0; top: calc(100% + 6px); z-index: 40; margin: 0; padding: 6px; list-style: none; background: var(--paper); border: 1px solid var(--border); border-radius: 16px; box-shadow: var(--shadow-soft); max-height: 60vh; overflow-y: auto; }
+.surname-suggest-list li { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; min-height: 44px; padding: 10px 12px; border-radius: 10px; font-size: 15px; font-weight: 700; cursor: pointer; }
+.surname-suggest-list li small { font-size: 12px; font-weight: 500; color: var(--muted-foreground); }
+.surname-suggest-list li:hover, .surname-suggest-list li[aria-selected="true"] { background: var(--secondary); }
 .sort-control { display: flex; align-items: center; gap: 6px; font-size: 12px; }
 .sort-control select { background: var(--paper); padding: 10px; border-radius: 12px; max-width: 180px; }
 .story-grid { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 22px; }

@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { WorldMap, type MapPoint } from "@/components/ironkarta/world-map";
 import { AddPoint } from "@/components/ironkarta/add-point";
+import { SurnameSuggest } from "@/components/ironkarta/surname-suggest";
 import { WriteButton } from "@/components/messaging/write-button";
 import { catalogQuery } from "@/lib/catalog-query";
 import { DataError, DataNotFound } from "@/components/ironkarta/data-boundaries";
@@ -107,18 +108,19 @@ function MapHome() {
   return (
     <main className="map-app">
       <div className="map-search-panel">
-        <label className="app-search">
-          <Search />
-          <input
-            aria-label="Поиск селения или фамилии"
-            placeholder="Поиск селения или фамилии"
-            value={q}
-            onChange={(event) => void navigate({ search: (prev) => ({ ...prev, q: event.target.value, point: undefined }), replace: true })}
-          />
-          <Button variant="ghost" size="icon" aria-label="Фильтры карты" onClick={() => setFilters((value) => !value)}>
-            <SlidersHorizontal />
-          </Button>
-        </label>
+        <SurnameSuggest
+          label="Поиск селения или фамилии"
+          value={q}
+          families={data.allFamilies}
+          onChange={(value) => void navigate({ search: (prev) => ({ ...prev, q: value, point: undefined }), replace: true })}
+          trailing={
+            <Button variant="ghost" size="icon" aria-label="Фильтры карты" onClick={() => setFilters((value) => !value)}>
+              <SlidersHorizontal />
+            </Button>
+          }
+        >
+          <Search aria-hidden />
+        </SurnameSuggest>
         <div className="pill-tabs" role="tablist" aria-label="Фильтры карты">
           {tabs.map((tab) => (
             <Button

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { matchesSurname, publicMarks, sourcedHistories } from "@/lib/catalog-rules";
+import { matchesSurname, publicMarks, sourcedHistories, surnameSuggestions } from "@/lib/catalog-rules";
 describe("Catalog rules", () => {
   const family = { id: "1", name: "Суановы", slug: "suanovy", aliases: ["Суанов", "Суанова"] };
   it("finds Суановы by surname or alias without case sensitivity", () => {
@@ -44,5 +44,26 @@ describe("Catalog rules", () => {
         },
       ]).map((h) => h.id),
     ).toEqual(["sourced"]);
+  });
+});
+
+describe("surnameSuggestions", () => {
+  const list = [
+    { id: "1", name: "Суановы", slug: "suanovy", aliases: [] },
+    { id: "2", name: "Дзагоевы", slug: "dzagoevy", aliases: ["Загоевы"] },
+    { id: "3", name: "Суанаевы", slug: "suanaevy", aliases: [] },
+    { id: "4", name: "Бесуановы", slug: "besuanovy", aliases: [] },
+  ];
+  it("finds the surname from its short, lowercase or Latin form, exact match first", () => {
+    expect(surnameSuggestions(list, "Суанов").map((f) => f.name)).toEqual(["Суановы", "Бесуановы"]);
+    expect(surnameSuggestions(list, "суановы")[0]?.name).toBe("Суановы");
+    expect(surnameSuggestions(list, "Suanov")[0]?.name).toBe("Суановы");
+  });
+  it("puts names that start with the query before names that only contain it", () => {
+    expect(surnameSuggestions(list, "Суан").map((f) => f.name)).toEqual(["Суанаевы", "Суановы", "Бесуановы"]);
+  });
+  it("searches aliases and waits for two letters", () => {
+    expect(surnameSuggestions(list, "Загоев").map((f) => f.name)).toEqual(["Дзагоевы"]);
+    expect(surnameSuggestions(list, "С")).toEqual([]);
   });
 });
