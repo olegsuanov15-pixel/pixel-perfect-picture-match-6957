@@ -10,6 +10,33 @@ const page = (page_index: number, content: string, printed_page = "") => ({ page
 const pairs = (content: string) =>
   extractBook([page(1, content, "365")], families).map((c) => `${c.subject.name} ${c.relation === "branched_from" ? "←" : "~"} ${c.object.name}`);
 
+const reviewFamilies: ScanFamily[] = ["Кусовы", "Дзгоевы", "Елоевы", "Есеновы", "Фидаровы", "Козыревы", "Царуевы", "Хумаровы", "Габеевы", "Туриевы", "Бибоевы", "Бзыковы", "Бугаевы", "Циноевы", "Козаевы", "Карсановы", "Амбаловы", "Карацевы"].map((name, i) => ({ id: `r${i}`, name, aliases: [] }));
+const review = (content: string) =>
+  extractBook([page(1, content, "10")], reviewFamilies).map((c) => `${c.subject.name} ${c.relation === "branched_from" ? "←" : c.relation === "descends_from" ? "⇠" : "~"} ${c.object.name}`);
+
+describe("filtering rules from the review of 3 Dec 2026", () => {
+  it("skips sentences about particular people", () => {
+    expect(review("Опасную жизнь с Б. Кусовым разделили, прежде всего, его братья — Тего и Заурбек, а также ближайшие родственники, среди которых были Гуда и Кавдын Дзгоевы.")).toEqual([]);
+  });
+
+  it("does not treat moving together or shared land as kinship", () => {
+    expect(review("Поручик отмечал, что его родственники, наряду с Есеновыми и Кусовыми, имели в горах жительство на принадлежавших им собственно земле.")).toEqual([]);
+    expect(review("Фидаровы, Козыревы и Кусовы поселились на урочище Кардиусар, оставив свои участки в Санибе родственникам.")).toEqual([]);
+  });
+
+  it("pairs a list of relatives only with the family whose relatives they are", () => {
+    expect(review("ГАБЕЕВЫ (ГАБЕТÆ). Е. Г. Пчелина родственниками (аервадаелтае) Габеевых считает Туриевых и Кусовых.")).toEqual(["Габеевы ~ Туриевы", "Габеевы ~ Кусовы"]);
+    expect(review("Родственные связи (аервадаелтае) Карсановы поддерживают с Амбаловыми и Карацевыми.")).toEqual(["Карсановы ~ Амбаловы", "Карсановы ~ Карацевы"]);
+    // No family named as the owner of the list and no article: nothing, instead of pairing Царуевы with Елоевы.
+    expect(review("Родственные отношения (аервадаелтае) поддерживали с Царуевыми, Хумаровыми и Елоевыми.")).toEqual([]);
+  });
+
+  it("records families from one forefather as his descendants", () => {
+    expect(review("От Калока произошли следующие фамилии: Бибоевы, Бзыковы, Бугаевы.")).toEqual(["Бибоевы ⇠ Калок", "Бзыковы ⇠ Калок", "Бугаевы ⇠ Калок"]);
+    expect(review("Сыновья Будзи тоже основали свои фамилии: Циноевы, Елоевы, Козаевы.")).toEqual(["Циноевы ⇠ Будзи", "Елоевы ⇠ Будзи", "Козаевы ⇠ Будзи"]);
+  });
+});
+
 describe("lineage extraction", () => {
   it("reads a chain of branches through «от Загоя» and «от них»", () => {
     const text = "СУАНОВЫ (СУАНТÆ). Суанов Загой поселился в Кемульти. От Загоя пошла фамилия Дза-\nгоевых, а позже от них выделились Парастаевы.";

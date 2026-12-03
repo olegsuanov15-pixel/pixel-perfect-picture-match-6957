@@ -94,7 +94,7 @@ for (const book of await books()) {
     report.push({ ...candidate, document: book.slug, citation: book.citation, checks: checkCandidate(candidate, byIndex.get(candidate.pageIndex), true) });
   }
   if (write) {
-    const rows = report.filter((c) => c.document === book.slug).map((c) => ({
+    const rows = report.filter((c) => c.document === book.slug && c.relation !== "descends_from").map((c) => ({
       subject_family_id: c.subject.familyId,
       subject_name: c.subject.name,
       relation: c.relation,
@@ -118,15 +118,20 @@ for (const book of await books()) {
 
 // --sql <файл>: те же черновики одним SQL-файлом (для запуска через консоль Supabase, без ключа service_role).
 // Книга находится по названию и году; автопроверку всё равно считает триггер в базе.
+// «Потомки предка» (descends_from) база пока принимает только со ссылкой на запись в ancestors,
+// поэтому такие кандидаты остаются в отчёте и в базу не пишутся.
+const ancestorOnly = report.filter((c) => c.relation === "descends_from");
+if (ancestorOnly.length) console.log(`Потомки предка: ${ancestorOnly.length} кандидатов только в отчёте (${[...new Set(ancestorOnly.map((c) => c.object.name))].join(", ")})`);
 const sqlOut = option("--sql");
 if (sqlOut) {
   const lit = (value: string | number | null) => (value === null ? "null" : typeof value === "number" ? String(value) : `'${value.replace(/'/g, "''")}'`);
   const docs = new Map<string, { title: string; year: number | null }>();
   for (const book of await books()) docs.set(book.slug, { title: book.title, year: book.year });
   // Цитаты и книги перечислены один раз, строки черновиков ссылаются на них по номеру.
-  const quotes = [...new Set(report.map((c) => c.quote))];
-  const books_ = [...new Set(report.map((c) => c.document))];
-  const rows = report.map((c) => {
+  const dbReport = report.filter((c) => c.relation !== "descends_from");
+  const quotes = [...new Set(dbReport.map((c) => c.quote))];
+  const books_ = [...new Set(dbReport.map((c) => c.document))];
+  const rows = dbReport.map((c) => {
     const reason = `Правило: ${c.rule}${c.printedPageInferred && c.printedPage ? "; страница вычислена по соседним" : ""}`;
     return `(${lit(c.subject.familyId)}::uuid,${lit(c.subject.name)},${lit(c.relation)},${lit(c.object.familyId)}::uuid,${lit(c.object.name)},${books_.indexOf(c.document)},${c.pageIndex},${lit(c.printedPage || null)},${quotes.indexOf(c.quote)},${lit(reason)})`;
   });

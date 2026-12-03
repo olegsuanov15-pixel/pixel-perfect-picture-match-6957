@@ -7,14 +7,14 @@
 
 export type ScanFamily = { id: string; name: string; aliases: string[] };
 export type ScanPage = { page_index: number; printed_page: string; content: string };
-export type ExtractRelation = "branched_from" | "related_unspecified";
+export type ExtractRelation = "branched_from" | "related_unspecified" | "descends_from";
 
 export type Candidate = {
   /** Family the claim is about; for branched_from the newer family. */
   subject: { name: string; familyId: string | null };
   relation: ExtractRelation;
-  /** For branched_from the family it came from. */
-  object: { name: string; familyId: string | null };
+  /** For branched_from the family it came from; for descends_from the forefather (ancestor: true). */
+  object: { name: string; familyId: string | null; ancestor?: boolean };
   /** Exact substring of the page's normalized text. */
   quote: string;
   pageIndex: number;
@@ -102,7 +102,20 @@ function headings(text: string, stems: ReturnType<typeof familyStems>) {
 }
 
 const BRANCH = /(пош(?:ла|ли|ло|ел)|произош(?:ла|ли|ел)|выделил(?:ась|ись|ся)|отделил(?:ась|ись|ся)|ответвил(?:ась|ись)|отпочковал(?:ась|ись)|ведут\s+сво[её]\s+происхождение|берут\s+начало)/iu;
-const RELATED = /(родствен|родня|[æӕ]рвад|одного\s+(?:рода|корня|происхождения)|общего\s+(?:предка|происхождения|корня)|считают\s+(?:ещ[её]\s+)?и\s|однофамил|основали\s+свои\s+фамилии)/iu;
+const RELATED = /(родствен|родня|[æӕ]рвад|аервад|одного\s+(?:рода|корня|происхождения)|общего\s+(?:предка|происхождения|корня)|считают\s+(?:ещ[её]\s+)?и\s|однофамил|основали\s+свои\s+фамилии)/iu;
+// Living together, moving together or sharing land is not kinship of surnames (review of 3 Dec 2026).
+const COHABIT = /(пересел|поселил|переехал|жительств|владел|владени|земл[еияюё]|участк|урочищ|наравне)/iu;
+const STRONG_KIN = /(родственн\p{L}*\s+(?:фамили|связ|отношени)|[æӕ]рвад|аервад|одного\s+(?:рода|корня))/iu;
+// «родственниками (æрвадæлтæ) Габеевых», «Родственные связи (…) Карсановы»: the family named right after the kin word.
+const KIN_WORD = /(?<!\p{L})(?:близкими\s+)?(?:родственн\p{L}*|родн[яиюе]|[æӕ]рвад\p{L}*|аервад\p{L}*)(?:\s+(?:связи|связей|отношения|отношений))?(?:\s+\([^)]{1,40}\))?\s+/iu;
+
+/** Nominative of a forefather's name from «от Калока», «от Загоя»; marked for the moderator to check. */
+function forefather(genitive: string) {
+  if (/я$/u.test(genitive)) return genitive.replace(/я$/u, "й");
+  if (/[^аеиоуыэюя]а$/u.test(genitive)) return genitive.slice(0, -1);
+  return genitive;
+}
+
 const FROM_PRONOUN = /от\s+(?:него|неё|нее|них|этой\s+фамилии|этого\s+рода)/iu;
 
 /**
@@ -130,9 +143,20 @@ export function extractPage(page: ScanPage, stems: ReturnType<typeof familyStems
   spans.forEach((span, index) => {
     const sentence = text.slice(span.start, span.end);
     const entry = entryAt(span.start);
-    const found = mentions(sentence, stems).map((m) => ({ ...m, start: m.start + span.start, end: m.end + span.start }));
+    const all = mentions(sentence, stems).map((m) => ({ ...m, start: m.start + span.start, end: m.end + span.start }));
+    // A surname right after an initial («Б. Кусовым») or a given name («Кавдын Дзгоевы») is about a person,
+    // not a family: such mentions never form links.
+    const isPerson = (m: Mention) => {
+      const before = text.slice(Math.max(span.start, m.start - 40), m.start);
+      if (/(?<!\p{L})\p{Lu}\.\s*$/u.test(before)) return true;
+      const word = before.match(/(?<![\p{L}.])(\p{Lu}\p{Ll}+)\s+$/u);
+      if (!word || word.index === undefined) return false;
+      const wordStart = m.start - before.length + word.index;
+      if (wordStart <= span.start) return false;
+      return !all.some((o) => o.start === wordStart);
+    };
+    const found = all.filter((m) => !isPerson(m));
     const names = [...new Set(found.map((m) => m.name))];
-    const others = names.filter((name) => name !== entry);
     const push = (subject: string, relation: ExtractRelation, object: string, rule: string, quoteStart = span.start) => {
       if (subject === object) return;
       const quote = text.slice(quoteStart, span.end).trim();
@@ -203,12 +227,11 @@ export function extractPage(page: ScanPage, stems: ReturnType<typeof familyStems
             quoteStart = previous.start;
             rule = `ветвь: «от ${person} пошли Y», а ${person} — из фамилии ${named.name} (предыдущая фраза)`;
           } else {
+            // «От Калока произошли фамилии A, B, C»: each family descends from the forefather, not from each other.
             const listed = [...new Set(inClause.map((m) => m.name))];
-            const anchor = entry && listed.includes(entry) ? entry : listed[0];
-            if (anchor && listed.length > 1) {
-              for (const name of listed) if (name !== anchor) push(anchor, "related_unspecified", name, `родственные: общий предок («от ${person}»)`);
-              matched = true;
-            }
+            const name = forefather(person);
+            for (const family of listed) push(family, "descends_from", name, `потомки предка: «от ${person} произошли …» (имя предка ${name} восстановлено, проверить)`);
+            if (listed.length) matched = true;
             continue;
           }
         }
@@ -217,6 +240,14 @@ export function extractPage(page: ScanPage, stems: ReturnType<typeof familyStems
         matched = true;
       }
       if (matched) return;
+    }
+
+    // «Сыновья Будзи основали свои фамилии: A, B»: the families descend from that forefather.
+    const sons = sentence.match(/(?<!\p{L})сыновья\s+(\p{Lu}\p{Ll}+)[^.]*?основали/iu);
+    if (sons?.[1]) {
+      const listed = [...new Set(found.map((m) => m.name))];
+      for (const family of listed) push(family, "descends_from", sons[1], `потомки предка: «сыновья ${sons[1]} основали фамилии …»`);
+      if (listed.length) return;
     }
 
     // «Предками Бугаевых были Цагараевы»: the first family after «предками» comes from the ones named after the verb.
@@ -235,10 +266,21 @@ export function extractPage(page: ScanPage, stems: ReturnType<typeof familyStems
 
     // Very long sentences are mostly quoted archive documents and lists; a short statement is what we want.
     if (RELATED.test(sentence) && names.length && sentence.length <= 400) {
-      const anchor = entry && (names.includes(entry) || /(?<!\p{L})(их|они|эта фамилия|фамилия)(?!\p{L})/iu.test(sentence)) ? entry : names[0];
+      if (COHABIT.test(sentence) && !STRONG_KIN.test(sentence)) return;
+      // Pairs only with the family whose relatives are listed, never between the listed ones.
+      const kin = sentence.match(KIN_WORD);
+      const kinAt = kin?.index === undefined ? -1 : span.start + kin.index;
+      const explicit = kin && kinAt >= 0 ? found.find((m) => m.start === kinAt + kin[0].length) : undefined;
+      const owner = kinAt >= 0 ? found.find((m) => m.end < kinAt && /(?<!\p{L})у\s+$/u.test(text.slice(Math.max(span.start, m.start - 3), m.start))) : undefined;
+      const first = found[0];
+      const opensWithKin = kinAt === span.start;
+      const anchor =
+        explicit?.name ??
+        owner?.name ??
+        (entry && (names.includes(entry) || opensWithKin || /(?<!\p{L})(их|они|эта фамилия|фамилия)(?!\p{L})/iu.test(sentence)) ? entry : undefined) ??
+        (first && first.start === span.start ? first.name : undefined);
       if (!anchor) return;
-      for (const name of (anchor === entry ? others : names.slice(1)).filter((name) => name !== anchor))
-        push(anchor, "related_unspecified", name, "родственные: слово-признак родства");
+      for (const name of names.filter((name) => name !== anchor)) push(anchor, "related_unspecified", name, "родственные: слово-признак родства");
     }
   });
 
