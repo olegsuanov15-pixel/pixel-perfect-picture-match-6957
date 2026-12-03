@@ -53,7 +53,7 @@ async function all(p: string) {
 }
 
 const startedAt = new Date().toISOString();
-type Book = { id: string; slug: string; citation: string; pages: ScanPage[]; scannedAt: string | null };
+type Book = { id: string; slug: string; title: string; year: number | null; citation: string; pages: ScanPage[]; scannedAt: string | null };
 
 const families: (ScanFamily & { created_at: string })[] = await (async () => {
   const list = (await all("families?select=id,name,created_at&order=name")) as { id: string; name: string; created_at: string }[];
@@ -67,14 +67,14 @@ async function books(): Promise<Book[]> {
     return fs.readdirSync(dir).filter((d) => fs.existsSync(path.join(dir, d, "pages.jsonl"))).map((d) => {
       const info = JSON.parse(fs.readFileSync(path.join(dir, d, "info.json"), "utf8"));
       const pages = fs.readFileSync(path.join(dir, d, "pages.jsonl"), "utf8").trim().split("\n").map((line) => JSON.parse(line) as ScanPage);
-      return { id: d, slug: d, citation: info.citation, pages, scannedAt: null };
+      return { id: d, slug: d, title: info.title, year: info.publication_year, citation: info.citation, pages, scannedAt: null };
     });
   }
-  const documents = (await all("source_documents?select=id,title,citation,status,lineage_scanned_at&status=eq.ready")) as { id: string; title: string; citation: string; lineage_scanned_at: string | null }[];
+  const documents = (await all("source_documents?select=id,title,publication_year,citation,status,lineage_scanned_at&status=eq.ready")) as { id: string; title: string; publication_year: number | null; citation: string; lineage_scanned_at: string | null }[];
   const result: Book[] = [];
   for (const doc of documents) {
     const pages = (await all(`source_pages?select=page_index,printed_page,content&document_id=eq.${doc.id}&order=page_index`)) as ScanPage[];
-    result.push({ id: doc.id, slug: doc.title, citation: doc.citation, pages, scannedAt: doc.lineage_scanned_at });
+    result.push({ id: doc.id, slug: doc.title, title: doc.title, year: doc.publication_year, citation: doc.citation, pages, scannedAt: doc.lineage_scanned_at });
   }
   return result;
 }
@@ -114,6 +114,40 @@ for (const book of await books()) {
     if (!only) await api("PATCH", `source_documents?id=eq.${book.id}`, { lineage_scanned_at: startedAt });
     console.log(`${book.slug}: предложено ${rows.length} (уже известные и отклонённые пропущены базой)`);
   }
+}
+
+// --sql <файл>: те же черновики одним SQL-файлом (для запуска через консоль Supabase, без ключа service_role).
+// Книга находится по названию и году; автопроверку всё равно считает триггер в базе.
+const sqlOut = option("--sql");
+if (sqlOut) {
+  const lit = (value: string | number | null) => (value === null ? "null" : typeof value === "number" ? String(value) : `'${value.replace(/'/g, "''")}'`);
+  const docs = new Map<string, { title: string; year: number | null }>();
+  for (const book of await books()) docs.set(book.slug, { title: book.title, year: book.year });
+  // Цитаты и книги перечислены один раз, строки черновиков ссылаются на них по номеру.
+  const quotes = [...new Set(report.map((c) => c.quote))];
+  const books_ = [...new Set(report.map((c) => c.document))];
+  const rows = report.map((c) => {
+    const reason = `Правило: ${c.rule}${c.printedPageInferred && c.printedPage ? "; страница вычислена по соседним" : ""}`;
+    return `(${lit(c.subject.familyId)}::uuid,${lit(c.subject.name)},${lit(c.relation)},${lit(c.object.familyId)}::uuid,${lit(c.object.name)},${books_.indexOf(c.document)},${c.pageIndex},${lit(c.printedPage || null)},${quotes.indexOf(c.quote)},${lit(reason)})`;
+  });
+  const docRows = books_.map((slug, i) => {
+    const doc = docs.get(slug) as { title: string; year: number | null };
+    return `(${i},(select id from public.source_documents where title=${lit(doc.title)} and publication_year ${doc.year === null ? "is null" : `=${doc.year}`}))`;
+  });
+  fs.writeFileSync(
+    sqlOut,
+    rows.length
+      ? [
+          "with b(n,id) as (values " + docRows.join(",") + "),",
+          "q(n,quote) as (values\n" + quotes.map((q, i) => `(${i},${lit(q)})`).join(",\n") + "),",
+          "r(sf,sn,rel,ofam,oname,bn,pi,pg,qn,reason) as (values\n" + rows.join(",\n") + ")",
+          "insert into public.lineage_claims (subject_family_id,subject_name,relation,object_family_id,object_name,source_document_id,source_page_index,page,quote,reason,origin,status)",
+          "select r.sf,r.sn,r.rel,r.ofam,r.oname,b.id,r.pi,r.pg,q.quote,r.reason,'ai','draft' from r join b on b.n=r.bn join q on q.n=r.qn",
+          "on conflict (draft_key) do nothing;",
+        ].join("\n") + "\n"
+      : "-- нет черновиков\n",
+  );
+  console.log(`SQL: ${sqlOut}`);
 }
 
 const out = option("--out") ?? path.join(root, "sources-library", "lineage-scan-report.json");
