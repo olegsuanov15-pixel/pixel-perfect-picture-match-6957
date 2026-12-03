@@ -113,6 +113,58 @@ function applyIronkartaStyle(map: MapLibreMap) {
   }
 }
 
+const CLUSTER_RADIUS = 46;
+
+function makePin(point: MapPoint, selectedId: string, onSelect: ((point: MapPoint) => void) | undefined) {
+  const el = document.createElement("div");
+  el.className = `ik-pin${point.id === selectedId ? " is-selected" : ""}`;
+  el.setAttribute("role", "button");
+  el.tabIndex = 0;
+  el.setAttribute("aria-label", point.note ? `${point.city || point.family}, ${point.note}` : point.city || point.family);
+  const choose = () => onSelect?.(point);
+  el.addEventListener("click", (event) => {
+    event.stopPropagation();
+    choose();
+  });
+  el.addEventListener("keydown", (event) => {
+    if (event.key !== "Enter" && event.key !== " ") return;
+    event.preventDefault();
+    choose();
+  });
+  return el;
+}
+
+function makeCluster(map: MapLibreMap, maplibre: typeof import("maplibre-gl"), group: MapPoint[]) {
+  const el = document.createElement("div");
+  const count = group.length;
+  el.className = `ik-cluster${count >= 100 ? " is-xl" : count >= 20 ? " is-lg" : ""}`;
+  el.textContent = String(count);
+  el.setAttribute("role", "button");
+  el.tabIndex = 0;
+  el.setAttribute("aria-label", `${count} точек, приблизить`);
+  const open = () => {
+    const bounds = new maplibre.LngLatBounds();
+    for (const point of group) bounds.extend([point.longitude as number, point.latitude as number]);
+    const sw = bounds.getSouthWest();
+    const ne = bounds.getNorthEast();
+    if (Math.abs(ne.lng - sw.lng) < 1e-4 && Math.abs(ne.lat - sw.lat) < 1e-4) {
+      map.flyTo({ center: bounds.getCenter(), zoom: Math.min(map.getZoom() + 3, 16) });
+    } else {
+      map.fitBounds(bounds, { padding: 80, maxZoom: 15, duration: 700 });
+    }
+  };
+  el.addEventListener("click", (event) => {
+    event.stopPropagation();
+    open();
+  });
+  el.addEventListener("keydown", (event) => {
+    if (event.key !== "Enter" && event.key !== " ") return;
+    event.preventDefault();
+    open();
+  });
+  return el;
+}
+
 function placeMarkers(
   map: MapLibreMap,
   maplibre: typeof import("maplibre-gl"),
@@ -124,27 +176,44 @@ function placeMarkers(
 ) {
   for (const entry of store.values()) entry.marker.remove();
   store.clear();
+  const seen = new Set<string>();
+  const items: { point: MapPoint; x: number; y: number }[] = [];
   for (const point of points) {
-    if (point.latitude === null || point.longitude === null || store.has(point.id)) continue;
-    const el = document.createElement("div");
-    el.className = `ik-pin${point.id === selectedId ? " is-selected" : ""}`;
-    el.setAttribute("role", "button");
-    el.tabIndex = 0;
-    el.setAttribute("aria-label", point.note ? `${point.city || point.family}, ${point.note}` : point.city || point.family);
-    const choose = () => onSelect?.(point);
-    el.addEventListener("click", (event) => {
-      event.stopPropagation();
-      choose();
-    });
-    el.addEventListener("keydown", (event) => {
-      if (event.key !== "Enter" && event.key !== " ") return;
-      event.preventDefault();
-      choose();
-    });
-    const marker = new maplibre.Marker({ element: el, anchor: "bottom" }).setLngLat([point.longitude, point.latitude]);
-    if (showPopup) marker.setPopup(new maplibre.Popup({ offset: 22, closeButton: false, className: "ik-popup" }).setHTML(cardHtml(point)));
+    if (point.latitude === null || point.longitude === null || seen.has(point.id)) continue;
+    seen.add(point.id);
+    const pixel = map.project([point.longitude, point.latitude]);
+    items.push({ point, x: pixel.x, y: pixel.y });
+  }
+  const groups: { x: number; y: number; first: MapPoint; members: MapPoint[] }[] = [];
+  for (const item of items) {
+    if (item.point.id === selectedId) {
+      groups.push({ x: item.x, y: item.y, first: item.point, members: [item.point] });
+      continue;
+    }
+    const near = groups.find((group) => group.first.id !== selectedId && Math.hypot(group.x - item.x, group.y - item.y) < CLUSTER_RADIUS);
+    if (near) near.members.push(item.point);
+    else groups.push({ x: item.x, y: item.y, first: item.point, members: [item.point] });
+  }
+  for (const group of groups) {
+    if (group.members.length === 1) {
+      const point = group.first;
+      const el = makePin(point, selectedId, onSelect);
+      const marker = new maplibre.Marker({ element: el, anchor: "center" }).setLngLat([point.longitude as number, point.latitude as number]);
+      if (showPopup) marker.setPopup(new maplibre.Popup({ offset: 14, closeButton: false, className: "ik-popup" }).setHTML(cardHtml(point)));
+      marker.addTo(map);
+      store.set(point.id, { marker, el });
+      continue;
+    }
+    let lng = 0;
+    let lat = 0;
+    for (const point of group.members) {
+      lng += point.longitude as number;
+      lat += point.latitude as number;
+    }
+    const el = makeCluster(map, maplibre, group.members);
+    const marker = new maplibre.Marker({ element: el, anchor: "center" }).setLngLat([lng / group.members.length, lat / group.members.length]);
     marker.addTo(map);
-    store.set(point.id, { marker, el });
+    store.set(`cluster:${group.first.id}`, { marker, el });
   }
 }
 
@@ -257,6 +326,10 @@ export function WorldMap({
           console.error(error);
         }
         placeMarkers(map, maplibre, pointsRef.current, selectedRef.current, showPopupRef.current, onSelectRef.current, markersRef.current);
+        map.on("zoomend", () => {
+          if (!map) return;
+          placeMarkers(map, maplibre, pointsRef.current, selectedRef.current, showPopupRef.current, onSelectRef.current, markersRef.current);
+        });
         setReady(true);
       });
     });
