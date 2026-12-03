@@ -13,6 +13,7 @@ import { pageHead } from "@/data/demo";
 import { matchesSurname } from "@/lib/catalog-rules";
 import { collectVillages, placeKey, type VillageRecord } from "@/lib/villages";
 import { inAbkhazia, ossetiaFocus, placeFocus, villageCenter } from "@/data/village-places";
+import { boundsFocus, marksFocus } from "@/lib/map-geo";
 
 type MapMode = "settlements" | "families" | "history" | "monuments";
 
@@ -92,10 +93,10 @@ function MapHome() {
     mode === "settlements" || mode === "monuments"
       ? selectedCenter
         ? placeFocus(selectedCenter.latitude, selectedCenter.longitude)
-        : ossetiaFocus
+        : (mode === "settlements" ? boundsFocus(villagePins, 1.2, 1.6) : null) ?? ossetiaFocus
       : selectedCenter
         ? placeFocus(selectedCenter.latitude, selectedCenter.longitude)
-        : null;
+        : marksFocus(points);
   const tabs = [
     { id: "families", label: "Фамилии", icon: Library },
     { id: "settlements", label: "Селения", icon: MapPin },

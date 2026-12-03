@@ -57,7 +57,7 @@ export function villageCenter(name: string) {
   return place ? { latitude: place.latitude, longitude: place.longitude } : null;
 }
 
-export const ossetiaFocus: MapFocus = { latitude: 43.02, longitude: 42.9, spanLat: 2.55, spanLon: 6.3 };
+export const ossetiaFocus: MapFocus = { latitude: 42.95, longitude: 44.0, spanLat: 2.2, spanLon: 2.6 };
 
 export function placeFocus(latitude: number, longitude: number): MapFocus {
   return { latitude, longitude, spanLat: 0.36, spanLon: 0.48 };

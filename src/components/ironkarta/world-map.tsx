@@ -40,14 +40,35 @@ function escapeHtml(value: string) {
   return value.replace(/[&<>"']/g, (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[char] ?? char);
 }
 
-function viewFor(focus: MapFocus | null, viewWidth: number) {
+/** Zoom that fits the focus span into the visible part of the map (MapLibre uses 512px tiles). */
+function viewFor(focus: MapFocus | null, viewWidth: number, viewHeight: number) {
   if (!focus) return { center: [30, 40] as [number, number], zoom: 2.3 };
-  const width = Math.max(viewWidth, 320);
-  const lonZoom = Math.log2((360 / Math.max(focus.spanLon, 0.02)) * (512 / width));
-  const latZoom = Math.log2((170 / Math.max(focus.spanLat, 0.02)) * (512 / width));
+  const width = Math.max(viewWidth, 240);
+  const height = Math.max(viewHeight, 200);
+  const stretch = 1 / Math.cos((Math.min(Math.abs(focus.latitude), 80) * Math.PI) / 180);
+  const lonZoom = Math.log2((width * 360) / (512 * Math.max(focus.spanLon, 0.02)));
+  const latZoom = Math.log2((height * 360) / (512 * Math.max(focus.spanLat, 0.02) * stretch));
   let zoom = Math.min(lonZoom, latZoom);
   if (focus.spanLat <= 0.5) zoom = Math.max(zoom, 12.5);
   return { center: [focus.longitude, focus.latitude] as [number, number], zoom: Math.max(1.4, Math.min(16, zoom)) };
+}
+
+/** On the map home the search panel and bottom sheet float over the map: keep the focus clear of them. */
+function overlayPadding(container: HTMLElement) {
+  const app = container.closest(".map-app");
+  const none = { top: 0, bottom: 0, left: 0, right: 0 };
+  if (!app) return none;
+  const box = container.getBoundingClientRect();
+  const panel = app.querySelector(".map-search-panel")?.getBoundingClientRect();
+  const sheet = app.querySelector(".map-bottom-sheet")?.getBoundingClientRect();
+  const top = panel ? Math.max(0, panel.bottom - box.top) + 12 : 0;
+  const bottom = sheet ? Math.max(0, box.bottom - sheet.top) + 12 : 0;
+  return top + bottom < box.height - 160 ? { ...none, top, bottom } : none;
+}
+
+function viewInside(focus: MapFocus | null, container: HTMLElement) {
+  const padding = overlayPadding(container);
+  return { ...viewFor(focus, container.clientWidth, container.clientHeight - padding.top - padding.bottom), padding };
 }
 
 function cardHtml(point: MapPoint) {
@@ -292,7 +313,7 @@ export function WorldMap({
     void import("maplibre-gl").then((maplibre) => {
       if (cancelled || !containerRef.current) return;
       libRef.current = maplibre;
-      const start = viewFor(focusRef.current, container.clientWidth);
+      const start = viewInside(focusRef.current, container);
       map = new maplibre.Map({
         container,
         style: STYLE,
@@ -308,6 +329,7 @@ export function WorldMap({
           "AttributionControl.ToggleAttribution": "Атрибуция карты",
         },
       });
+      map.setPadding(start.padding);
       map.touchZoomRotate.disableRotation();
       map.addControl(new maplibre.NavigationControl({ showCompass: false }), "top-right");
       map.addControl(new maplibre.AttributionControl({ compact: false }), "bottom-right");
@@ -349,10 +371,10 @@ export function WorldMap({
     if (appliedFocus.current === focusKey) return;
     const first = appliedFocus.current === null;
     appliedFocus.current = focusKey;
-    const next = viewFor(focusRef.current, map.getContainer().clientWidth);
+    const next = viewInside(focusRef.current, map.getContainer());
     const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     map.stop();
-    map.flyTo({ center: next.center, zoom: next.zoom, essential: true, duration: first || reduce ? 0 : 800 });
+    map.flyTo({ center: next.center, zoom: next.zoom, padding: next.padding, essential: true, duration: first || reduce ? 0 : 800 });
   }, [focusKey, ready]);
 
   useEffect(() => {

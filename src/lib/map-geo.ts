@@ -61,3 +61,33 @@ export function focusScale(focus: MapFocus, viewWidth: number, viewHeight: numbe
   if (bboxWidth <= 0 || bboxHeight <= 0) return 1;
   return Math.max(1, Math.min(160, Math.min(viewWidth / bboxWidth, viewHeight / bboxHeight) * 0.82));
 }
+
+/** Ossetia, the anchor every overview keeps in frame. */
+export const OSSETIA_CENTER = { latitude: 43.0, longitude: 44.4 };
+
+type Located = { latitude: number | null; longitude: number | null };
+
+/** Frame points with a margin, never tighter than the minimum span. */
+export function boundsFocus(points: ReadonlyArray<Located>, minSpanLat: number, minSpanLon: number, anchor?: { latitude: number; longitude: number }): MapFocus | null {
+  const located = points.filter((point): point is { latitude: number; longitude: number } => point.latitude != null && point.longitude != null);
+  const all = anchor ? [...located, anchor] : located;
+  if (!all.length) return null;
+  const lats = all.map((point) => point.latitude);
+  const lons = all.map((point) => point.longitude);
+  const [minLat, maxLat, minLon, maxLon] = [Math.min(...lats), Math.max(...lats), Math.min(...lons), Math.max(...lons)];
+  return {
+    latitude: (minLat + maxLat) / 2,
+    longitude: (minLon + maxLon) / 2,
+    spanLat: Math.max((maxLat - minLat) * 1.6, minSpanLat),
+    spanLon: Math.max((maxLon - minLon) * 1.6, minSpanLon),
+  };
+}
+
+/**
+ * Opening view for the family map: frame every visible mark together with Ossetia,
+ * so the homeland is never cropped and a lone diaspora mark is still in view.
+ * Without marks it frames the Caucasus.
+ */
+export function marksFocus(points: ReadonlyArray<Located>): MapFocus {
+  return boundsFocus(points, 9, 14, OSSETIA_CENTER) as MapFocus;
+}
