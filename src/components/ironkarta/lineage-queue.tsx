@@ -25,8 +25,10 @@ const CHECK_LABEL: Record<string, string> = {
 };
 const STATUS: Record<string, string> = { draft: "Черновик", approved: "Одобрено", rejected: "Отклонено" };
 
+/** «Потомки предка» whose forefather is not yet in the ancestors table. */
+const missingAncestor = (claim: Claim) => (claim.relation === "descends_from" && !claim.object_ancestor_id ? claim.object_name : null);
 const missingName = (claim: Claim) =>
-  [claim.subject_family_id ? null : claim.subject_name, claim.object_family_id ? null : claim.object_name].filter((name): name is string => Boolean(name));
+  [claim.subject_family_id ? null : claim.subject_name, claim.object_family_id || claim.relation === "descends_from" ? null : claim.object_name].filter((name): name is string => Boolean(name));
 
 /** Surnames in a quote, highlighted by stem so declined forms (Елоевых) are found too. */
 function Quote({ text, names }: { text: string; names: string[] }) {
@@ -66,7 +68,7 @@ export function LineageQueue() {
   const [documentId, setDocumentId] = useState("all");
   const [query, setQuery] = useState("");
   const [onlyFailed, setOnlyFailed] = useState(false);
-  const [view, setView] = useState<"ready" | "missing">("ready");
+  const [view, setView] = useState<"ready" | "missing" | "ancestors">("ready");
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [reason, setReason] = useState("");
 
@@ -94,8 +96,16 @@ export function LineageQueue() {
     if (needle && ![nameOf(claim.subject_family_id, claim.subject_name), nameOf(claim.object_family_id, claim.object_name)].some((n) => n.toLowerCase().includes(needle))) return false;
     return true;
   });
-  const ready = filtered.filter((claim) => !missingName(claim).length);
+  const ready = filtered.filter((claim) => !missingName(claim).length && !missingAncestor(claim));
   const missing = filtered.filter((claim) => missingName(claim).length);
+  const ancestorGroups = useMemo(() => {
+    const map = new Map<string, Claim[]>();
+    for (const claim of filtered) {
+      const name = missingAncestor(claim);
+      if (name && !missingName(claim).length) map.set(name, [...(map.get(name) ?? []), claim]);
+    }
+    return [...map.entries()].sort((a, b) => b[1].length - a[1].length || a[0].localeCompare(b[0], "ru"));
+  }, [filtered]);
 
   // Ready links grouped by the sentence they come from, so one statement is reviewed once.
   const groups = useMemo(() => {
@@ -174,9 +184,52 @@ export function LineageQueue() {
         <Button role="tab" aria-selected={view === "missing"} variant={view === "missing" ? "default" : "outline"} onClick={() => setView("missing")}>
           Фамилии нет в базе · {missingGroups.length}
         </Button>
+        <Button role="tab" aria-selected={view === "ancestors"} variant={view === "ancestors" ? "default" : "outline"} onClick={() => setView("ancestors")}>
+          Предка нет в базе · {ancestorGroups.length}
+        </Button>
       </div>
 
-      {view === "ready" ? (
+      {view === "ancestors" ? (
+        <>
+          <p className="lineage-queue-lede">
+            Фамилии, которые по источнику пошли от предка, которого ещё нет в базе. Имя предка сканер восстановил из косвенного падежа («от Калока»): проверьте его по цитате, прежде чем создавать. Если предок с таким именем уже есть, черновики свяжутся с ним.
+          </p>
+          {!ancestorGroups.length && <p className="empty-copy">Таких предков по выбранным условиям нет</p>}
+          {ancestorGroups.map(([name, claims]) => (
+            <details key={name} className="lineage-queue-item lineage-queue-missing">
+              <summary>
+                <strong>{name}</strong>
+                <span>
+                  {claims.length} {claims.length === 1 ? "фамилия" : claims.length < 5 ? "фамилии" : "фамилий"}: {[...new Set(claims.map((c) => nameOf(c.subject_family_id, c.subject_name)))].slice(0, 6).join(", ")}
+                  {claims.length > 6 ? " …" : ""}
+                </span>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  disabled={mutation.isPending || !claims.some((c) => c.status === "draft")}
+                  onClick={(event) => {
+                    event.preventDefault();
+                    if (window.confirm(`Создать предка «${name}» и связать с ним ${claims.length} черновиков?`)) mutation.mutate({ data: { action: "ancestor", name } });
+                  }}
+                >
+                  Создать предка
+                </Button>
+              </summary>
+              <ul className="lineage-queue-links">
+                {claims.map((claim) => (
+                  <li key={claim.id}>
+                    <span className="lineage-queue-pair">
+                      {nameOf(claim.subject_family_id, claim.subject_name)} <em>{RELATION[claim.relation] ?? claim.relation}</em> {name}
+                    </span>
+                    <span className="lineage-queue-source">{sourceLine(claim)}</span>
+                    <Quote text={claim.quote} names={[nameOf(claim.subject_family_id, claim.subject_name)]} />
+                  </li>
+                ))}
+              </ul>
+            </details>
+          ))}
+        </>
+      ) : view === "ready" ? (
         <>
           <div className="lineage-queue-batch" aria-live="polite">
             <span>Отмечено: {selected.size}</span>

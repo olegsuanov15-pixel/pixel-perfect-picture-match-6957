@@ -47,6 +47,7 @@ const lineageInput = z.discriminatedUnion("action", [
     page: z.string().trim().regex(/^\d{1,4}$/).nullable(),
   }),
   z.object({ action: z.literal("stub"), name: z.string().trim().min(3).max(100).regex(/^[\p{L}-]+$/u) }),
+  z.object({ action: z.literal("ancestor"), name: z.string().trim().min(2).max(100).regex(/^[\p{L}' -]+$/u) }),
 ]);
 
 export const editLineage = createServerFn({ method: "POST" })
@@ -88,6 +89,33 @@ export const editLineage = createServerFn({ method: "POST" })
       const result = await db.from("lineage_claims").update(patch).eq("id", data.id);
       if (result.error) throw new Error(result.error.code === "23505" ? "Такая связь из этого места источника уже есть" : result.error.message);
       return { done: 1, failed: [] };
+    }
+
+    if (data.action === "ancestor") {
+      // Forefather named in «потомки предка» drafts: created only by this explicit action and linked to
+      // every draft that names him; an existing ancestor with the same name is reused, not duplicated.
+      const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+      const drafts = await supabaseAdmin
+        .from("lineage_claims")
+        .select("id")
+        .eq("status", "draft")
+        .eq("relation", "descends_from")
+        .is("object_ancestor_id", null)
+        .eq("object_name", data.name);
+      if (drafts.error) throw new Error(drafts.error.message);
+      if (!drafts.data.length) throw new Error("Нет черновиков с этим предком");
+      const same = await supabaseAdmin.from("ancestors").select("id").ilike("name", data.name);
+      if (same.error) throw new Error(same.error.message);
+      if (same.data.length > 1) throw new Error("В базе несколько предков с этим именем: свяжите черновики вручную");
+      let ancestorId = same.data[0]?.id;
+      if (!ancestorId) {
+        const created = await supabaseAdmin.from("ancestors").insert({ name: data.name, created_from_claim_id: drafts.data[0]!.id }).select("id").single();
+        if (created.error) throw new Error(created.error.message);
+        ancestorId = created.data.id;
+      }
+      const linked = await supabaseAdmin.from("lineage_claims").update({ object_ancestor_id: ancestorId }).in("id", drafts.data.map((d) => d.id));
+      if (linked.error) throw new Error(linked.error.message);
+      return { done: drafts.data.length, failed: [], created: same.data.length === 0 };
     }
 
     // Stub: a surname the source names but the catalogue lacks. Created only by this explicit action,

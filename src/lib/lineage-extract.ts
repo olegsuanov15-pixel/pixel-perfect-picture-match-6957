@@ -214,7 +214,7 @@ export function extractPage(page: ScanPage, stems: ReturnType<typeof familyStems
         } else if (/^\p{Lu}/u.test(text.slice(at, at + 1))) {
           // «От Загоя пошла фамилия Дзагоевых» is a branch only when the previous sentence names this man
           // together with his surname («Суанов Загой»). Otherwise the listed families share a forefather.
-          const person = text.slice(at).match(/^\p{Lu}\p{Ll}+/u)?.[0] ?? "";
+          const person = text.slice(at).match(/^\p{Lu}\p{Ll}+(?:-\p{Lu}\p{Ll}+)?/u)?.[0] ?? "";
           const root = person.slice(0, Math.max(3, person.length - 2)).toLowerCase();
           const named = previous
             ? previousFamilies.find((m) => {
@@ -228,10 +228,16 @@ export function extractPage(page: ScanPage, stems: ReturnType<typeof familyStems
             rule = `ветвь: «от ${person} пошли Y», а ${person} — из фамилии ${named.name} (предыдущая фраза)`;
           } else {
             // «От Калока произошли фамилии A, B, C»: each family descends from the forefather, not from each other.
-            const listed = [...new Set(inClause.map((m) => m.name))];
-            const name = forefather(person);
-            for (const family of listed) push(family, "descends_from", name, `потомки предка: «от ${person} произошли …» (имя предка ${name} восстановлено, проверить)`);
-            if (listed.length) matched = true;
+            // «от Лола произошли Лолаевы, от Хаца — Хадаевы»: each family goes to the nearest «от <имя>» before it.
+            const froms = [...part.matchAll(/(?<!\p{L})[Оо]т\s+(\p{Lu}\p{Ll}+(?:-\p{Lu}\p{Ll}+)?)/gu)].map((m) => ({ at: clause.start + (m.index ?? 0), person: m[1] as string }));
+            for (const m of inClause) {
+              // «Галаовы произошли от Ос-Багатара»: with a single forefather the family may stand before «от».
+              const source = froms.filter((f) => f.at < m.start).at(-1) ?? (froms.length === 1 ? froms[0] : undefined);
+              if (!source || found.some((f) => f.start === source.at + source.person.length)) continue;
+              const name = forefather(source.person);
+              push(m.name, "descends_from", name, `потомки предка: «от ${source.person} произошли …» (имя предка ${name} восстановлено, проверить)`);
+              matched = true;
+            }
             continue;
           }
         }
@@ -243,7 +249,7 @@ export function extractPage(page: ScanPage, stems: ReturnType<typeof familyStems
     }
 
     // «Сыновья Будзи основали свои фамилии: A, B»: the families descend from that forefather.
-    const sons = sentence.match(/(?<!\p{L})сыновья\s+(\p{Lu}\p{Ll}+)[^.]*?основали/iu);
+    const sons = sentence.match(/(?<!\p{L})[Сс]ыновья\s+(\p{Lu}\p{Ll}+(?:-\p{Lu}\p{Ll}+)?)[^.]*?основали/u);
     if (sons?.[1]) {
       const listed = [...new Set(found.map((m) => m.name))];
       for (const family of listed) push(family, "descends_from", sons[1], `потомки предка: «сыновья ${sons[1]} основали фамилии …»`);

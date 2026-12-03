@@ -1601,7 +1601,10 @@ a.lineage-node:focus-visible { outline: 2px solid var(--ring); outline-offset: 2
 .lineage-related { margin-top: 18px; }
 .lineage-related-title { font-size: 13px; font-weight: 700; margin-bottom: 8px; }
 .lineage-related-title span { font-weight: 500; color: var(--muted-foreground); }
-.lineage-related ul { display: flex; flex-wrap: wrap; gap: 8px; }
+.lineage-related ul { display: grid; gap: 8px; }
+.lineage-related li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; }
+.lineage-related li > .lineage-evidence { flex: 0 1 auto; margin: 0; }
+.lineage-related li > .lineage-evidence[open] { flex-basis: 100%; }
 .lineage-related .lineage-node { font-weight: 600; font-size: 13px; }
 .story-feed { display: grid; gap: 14px; }
 .story-post { background: var(--paper); border: 1px solid var(--border); border-radius: 18px; padding: 18px 20px; box-shadow: var(--shadow-soft); }

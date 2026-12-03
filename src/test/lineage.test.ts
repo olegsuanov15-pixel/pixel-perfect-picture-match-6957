@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildLineage, lineageNames, type LineageClaim } from "@/lib/lineage";
+import { buildLineage, lineageNames, relatedFamilies, type LineageClaim } from "@/lib/lineage";
 
 const families = [
   { id: "suan", name: "Суановы", slug: "suanovy" },
@@ -74,5 +74,23 @@ describe("buildLineage", () => {
   it("survives a cycle in the data", () => {
     const loop = [claim("branched_from", ["f", "dzag"], ["f", "suan"]), claim("branched_from", ["f", "suan"], ["f", "dzag"])];
     expect(() => buildLineage("suan", loop, ancestors, families, cards)).not.toThrow();
+  });
+});
+
+describe("relatedFamilies", () => {
+  it("lists only approved related links with a public source, one entry per family with all its sources", () => {
+    const book = { ...claim("related_unspecified", ["f", "misik"], ["f", "suan"]), source_card_id: null, source_document_id: "book" };
+    const list = relatedFamilies(
+      "suan",
+      [
+        claim("related_unspecified", ["f", "suan"], ["f", "misik"]),
+        book,
+        claim("related_unspecified", ["f", "suan"], ["f", "para"], "hidden"),
+        claim("branched_from", ["f", "dzag"], ["f", "suan"]),
+      ],
+      families,
+      [...cards, { id: "book", type: "book", source_title: "Гутнов, 2012", source_url: "" }],
+    );
+    expect(list.map((item) => [item.name, item.evidence.length, item.evidence.map((e) => e.card.type).join(",")])).toEqual([["Мисиковы", 2, "version,book"]]);
   });
 });

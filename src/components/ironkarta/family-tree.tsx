@@ -2,7 +2,7 @@ import { Link } from "@tanstack/react-router";
 import type { Evidence, Lineage, LineageNode } from "@/lib/lineage";
 import { sourceKind } from "@/lib/surname-rules";
 
-type Branch = { name: string; slug?: string | undefined };
+type Branch = { name: string; slug?: string | undefined; stub?: boolean; evidence?: Evidence[] };
 
 function FamilyName({ name, slug }: Branch) {
   return slug ? (
@@ -143,12 +143,13 @@ export function FamilyTree({
       {related.length > 0 && (
         <div className="lineage-related">
           <p className="lineage-related-title">
-            Родственные фамилии (æрвадæлтæ) <span>· место в родословной пока не уточнено</span>
+            Родственные фамилии (æрвадæлтæ) <span>· по источникам, место в родословной пока не уточнено</span>
           </p>
           <ul>
             {related.map((branch) => (
               <li key={branch.name}>
                 <FamilyName {...branch} />
+                {branch.evidence && <EvidenceList items={branch.evidence} />}
               </li>
             ))}
           </ul>

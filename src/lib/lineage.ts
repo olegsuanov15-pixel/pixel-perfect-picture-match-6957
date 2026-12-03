@@ -167,3 +167,30 @@ export function lineageNames(lineage: Lineage): Set<string> {
   if (lineage.root) walk(lineage.root);
   return names;
 }
+
+export type RelatedFamily = { name: string; slug: string; stub: boolean; evidence: Evidence[] };
+
+/**
+ * «Родственные фамилии» of one family: only approved related_unspecified claims whose source is public,
+ * one entry per related family with every source that names the pair. Old free-text related names
+ * in family_details are not used here; they stay in the database as hints for the scanner.
+ */
+export function relatedFamilies(familyId: string, claims: LineageClaim[], families: LineageFamily[], cards: LineageCard[]): RelatedFamily[] {
+  const cardById = new Map(cards.map((card) => [card.id, card]));
+  const familyById = new Map(families.map((family) => [family.id, family]));
+  const byFamily = new Map<string, Evidence[]>();
+  for (const claim of claims) {
+    if (claim.relation !== "related_unspecified" || !claim.subject_family_id || !claim.object_family_id) continue;
+    const card = cardById.get(claim.source_card_id ?? claim.source_document_id ?? "");
+    if (!card) continue;
+    const other = claim.subject_family_id === familyId ? claim.object_family_id : claim.object_family_id === familyId ? claim.subject_family_id : null;
+    if (!other || other === familyId || !familyById.has(other)) continue;
+    byFamily.set(other, [...(byFamily.get(other) ?? []), { claimId: claim.id, quote: claim.quote, page: claim.page, card }]);
+  }
+  return [...byFamily]
+    .map(([id, evidence]) => {
+      const family = familyById.get(id) as LineageFamily;
+      return { name: family.name, slug: family.slug, stub: Boolean(family.is_stub), evidence };
+    })
+    .sort((a, b) => a.name.localeCompare(b.name, "ru"));
+}

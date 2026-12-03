@@ -1,7 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { matchesSurname, publicMarks, sourcedHistories } from "./catalog-rules";
-import { buildLineage } from "./lineage";
+import { buildLineage, relatedFamilies } from "./lineage";
 
 export const getCatalog = createServerFn({ method: "GET" })
   .inputValidator((input: unknown) => z.object({ q: z.string().max(150).default("") }).parse(input))
@@ -92,5 +92,6 @@ export const getFamily = createServerFn({ method: "GET" })
     if(claimCards.error||books.error)throw new Error('Не удалось загрузить источники');
     const bookSources=(books.data??[]).map(b=>({id:b.id,type:'book',source_title:b.citation,source_url:b.url}));
     const lineage=buildLineage(family.id,claims.data,ancestors.data,related.data,[...(claimCards.data??[]),...bookSources]);
-    return {family,cards:cards.data,details:details.data,related:related.data,lineage,histories:sourcedHistories(historyResponse.data),marks:publicMarks(response.data).filter(m=>m.family_id===family.id)};
+    const relatedLinks=relatedFamilies(family.id,claims.data,related.data,[...(claimCards.data??[]),...bookSources]);
+    return {family,cards:cards.data,details:details.data,related:related.data,lineage,relatedLinks,histories:sourcedHistories(historyResponse.data),marks:publicMarks(response.data).filter(m=>m.family_id===family.id)};
   });

@@ -31,16 +31,9 @@ export function SurnamePage({
   const catalog = useSuspenseQuery(catalogQuery());
   const [selected, setSelected] = useState("");
   const { family, cards, details, marks, histories } = data;
-  const relatedNames = [
-    ...new Set([
-      ...(details?.related_family_names ?? []),
-      ...data.related.filter((item) => details?.related_family_ids?.includes(item.id)).map((item) => item.name),
-    ]),
-  ];
+  // Only approved links with a source; free-text related names in family_details are scanner hints, not shown.
   const inTree = lineageNames(data.lineage);
-  const branches = relatedNames
-    .filter((name) => name !== family.name && !inTree.has(name))
-    .map((name) => ({ name, slug: data.related.find((item) => item.name === name)?.slug }));
+  const branches = data.relatedLinks.filter((item) => item.name !== family.name && !inTree.has(item.name));
   const villages = collectVillages(catalog.data.allFamilies, catalog.data.details);
   const choose = (value: SurnameTab) => onTab?.(value);
   const documents = cards.filter((card) => card.type === "document");
