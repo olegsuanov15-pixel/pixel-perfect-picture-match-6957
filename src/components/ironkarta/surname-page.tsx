@@ -13,6 +13,7 @@ import { SourceCard } from "./source-card";
 import { StorySubmission } from "./story-submission";
 import { WorldMap } from "./world-map";
 import { FamilyTree } from "./family-tree";
+import { lineageNames } from "@/lib/lineage";
 import { BookmarkButton } from "./bookmark-button";
 
 export type SurnameTab = "overview" | "tree" | "villages" | "sources";
@@ -36,8 +37,9 @@ export function SurnamePage({
       ...data.related.filter((item) => details?.related_family_ids?.includes(item.id)).map((item) => item.name),
     ]),
   ];
+  const inTree = lineageNames(data.lineage);
   const branches = relatedNames
-    .filter((name) => name !== family.name)
+    .filter((name) => name !== family.name && !inTree.has(name))
     .map((name) => ({ name, slug: data.related.find((item) => item.name === name)?.slug }));
   const villages = collectVillages(catalog.data.allFamilies, catalog.data.details);
   const choose = (value: SurnameTab) => onTab?.(value);
@@ -142,7 +144,7 @@ export function SurnamePage({
                 </span>
                 <ChevronRight />
               </Button>
-              <FamilyTree ancestor={details?.progenitor} trunk={family.name} branches={branches} />
+              <FamilyTree ancestor={details?.progenitor} trunk={family.name} lineage={data.lineage} related={branches} />
             </div>
             <Button variant="ghost" className="app-list-row" onClick={() => choose("villages")}>
               <MapPin />
@@ -197,9 +199,8 @@ export function SurnamePage({
       {tab === "tree" && (
         <section className="surname-section">
           <h2 className="section-title">Родословная</h2>
-          <FamilyTree ancestor={details?.progenitor} trunk={family.name} branches={branches} />
-          {!details?.progenitor && !branches.length && empty}
-          <p className="text-sm text-muted-foreground mt-6">Ветви: родственные фамилии (æрвадæлтæ)</p>
+          <FamilyTree ancestor={details?.progenitor} trunk={family.name} lineage={data.lineage} related={branches} />
+          {!details?.progenitor && !branches.length && !inTree.size && empty}
         </section>
       )}
       {tab === "villages" && (

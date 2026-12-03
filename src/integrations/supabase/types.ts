@@ -222,6 +222,8 @@ export type Database = {
         Row: {
           family_id: string
           home_villages: string[]
+          parent_family_id: string | null
+          parent_source_card_id: string | null
           progenitor: string
           region: string
           related_family_ids: string[]
@@ -231,6 +233,8 @@ export type Database = {
         Insert: {
           family_id: string
           home_villages?: string[]
+          parent_family_id?: string | null
+          parent_source_card_id?: string | null
           progenitor?: string
           region?: string
           related_family_ids?: string[]
@@ -240,6 +244,8 @@ export type Database = {
         Update: {
           family_id?: string
           home_villages?: string[]
+          parent_family_id?: string | null
+          parent_source_card_id?: string | null
           progenitor?: string
           region?: string
           related_family_ids?: string[]
@@ -252,6 +258,20 @@ export type Database = {
             columns: ["family_id"]
             isOneToOne: true
             referencedRelation: "families"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "family_details_parent_family_id_fkey"
+            columns: ["parent_family_id"]
+            isOneToOne: false
+            referencedRelation: "families"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "family_details_parent_source_card_id_fkey"
+            columns: ["parent_source_card_id"]
+            isOneToOne: false
+            referencedRelation: "surname_cards"
             referencedColumns: ["id"]
           },
         ]

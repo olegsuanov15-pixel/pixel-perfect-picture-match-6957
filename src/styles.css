@@ -1583,13 +1583,26 @@ h1 {
 .tree-branches { gap: 9px; padding-top: 26px; }
 .tree-branches::before { height: 26px; }
 .tree-branch { padding: 8px 13px; border-radius: 12px; position: relative; }
-.lineage { display: grid; justify-items: center; gap: 0; margin: 8px auto 4px; max-width: 520px; }
-.lineage-node { border-radius: 16px; padding: 8px 18px; font-size: 14px; font-weight: 700; }
-.lineage-node.is-ancestor { background: var(--primary); color: var(--primary-foreground); }
-.lineage-node.is-trunk { background: var(--secondary); border: 1px solid var(--border); }
-.lineage-stem { width: 1px; height: 16px; background: var(--input); }
-.lineage-branches { width: min(100%, 420px); display: grid; gap: 8px; margin: 0; padding: 2px 0 2px 16px; border-left: 1px solid var(--input); list-style: none; }
-.lineage-branch { display: inline-flex; border-radius: 12px; background: var(--paper); border: 1px solid var(--border); padding: 8px 12px; font-size: 13px; }
+/* Sourced lineage as an outline tree: connectors are drawn per row, so wrapping never detaches them. */
+.family-lineage { margin: 6px 0 4px; }
+.overview-tree .family-lineage { padding: 0 18px 16px; }
+.lineage-tree, .lineage-tree ol, .lineage-related ul { list-style: none; margin: 0; padding: 0; }
+.lineage-tree ol { margin-left: 16px; }
+.lineage-tree ol > li { position: relative; padding: 6px 0 0 20px; }
+.lineage-tree ol > li::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; border-left: 1px solid var(--input); }
+.lineage-tree ol > li:last-child::before { bottom: auto; height: 26px; }
+.lineage-tree ol > li::after { content: ""; position: absolute; left: 0; top: 26px; width: 14px; border-top: 1px solid var(--input); }
+.lineage-node { display: inline-flex; align-items: baseline; gap: 8px; min-height: 40px; align-content: center; padding: 9px 14px; border-radius: 12px; border: 1px solid var(--border); background: var(--paper); color: var(--foreground); font-size: 14px; font-weight: 700; line-height: 1.5; }
+a.lineage-node:hover { border-color: var(--input); background: var(--secondary); }
+a.lineage-node:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+.lineage-node.is-root { background: var(--secondary); font-weight: 600; }
+.lineage-node.is-current { background: var(--primary); border-color: var(--primary); color: var(--primary-foreground); font-weight: 800; }
+.lineage-node.is-current small { font-size: 12px; font-weight: 600; opacity: 0.85; }
+.lineage-related { margin-top: 18px; }
+.lineage-related-title { font-size: 13px; font-weight: 700; margin-bottom: 8px; }
+.lineage-related-title span { font-weight: 500; color: var(--muted-foreground); }
+.lineage-related ul { display: flex; flex-wrap: wrap; gap: 8px; }
+.lineage-related .lineage-node { font-weight: 600; font-size: 13px; }
 .story-feed { display: grid; gap: 14px; }
 .story-post { background: var(--paper); border: 1px solid var(--border); border-radius: 18px; padding: 18px 20px; box-shadow: var(--shadow-soft); }
 .story-post h2 { font-size: 22px; font-weight: 800; margin: 4px 0 8px; }
@@ -1602,7 +1615,7 @@ h1 {
 .similar-village small { color: var(--muted-foreground); }
 .hero-bookmark.is-saved { background: var(--primary); color: var(--primary-foreground); }
 @media (max-width: 700px) { .similar-villages { grid-template-columns: 1fr; } }
-.tree-disclaimer { margin-top: 10px; font-size: 10px; color: var(--muted-foreground); }
+.tree-disclaimer { margin-top: 14px; font-size: 12px; line-height: 1.6; color: var(--muted-foreground); }
 .profile-page .prose-page { max-width: 850px; }
 .profile-page [aria-label="Карточка профиля"] { border-radius: 18px; box-shadow: var(--shadow-soft); }
 .profile-page .prose-page > div:first-child { display: flex; justify-content: flex-end; }

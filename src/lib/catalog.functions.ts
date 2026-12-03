@@ -1,6 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { matchesSurname, publicMarks, sourcedHistories } from "./catalog-rules";
+import { buildLineage } from "./lineage";
 
 export const getCatalog = createServerFn({ method: "GET" })
   .inputValidator((input: unknown) => z.object({ q: z.string().max(150).default("") }).parse(input))
@@ -74,11 +75,16 @@ export const getFamily = createServerFn({ method: "GET" })
     if (historyResponse.error) throw new Error(historyResponse.error.message);
     const response=await db.rpc("public_map_points");
     if(response.error)throw new Error(response.error.message);
-    const [cards,details,related]=await Promise.all([
+    const [cards,details,related,links]=await Promise.all([
       db.from('surname_cards').select('id,family_id,type,title,summary,source_title,source_url,sort_order,status,origin').eq('family_id',family.id).eq('status','published').order('sort_order').order('created_at'),
       db.from('family_details').select('home_villages,region,related_family_ids,related_family_names,progenitor').eq('family_id',family.id).maybeSingle(),
       db.from('families').select('id,name,slug,aliases').order('name'),
+      db.from('family_details').select('family_id,parent_family_id,parent_source_card_id').not('parent_family_id','is',null),
     ]);
-    if(cards.error||details.error||related.error)throw new Error('Не удалось загрузить источники');
-    return {family,cards:cards.data,details:details.data,related:related.data,histories:sourcedHistories(historyResponse.data),marks:publicMarks(response.data).filter(m=>m.family_id===family.id)};
+    if(cards.error||details.error||related.error||links.error)throw new Error('Не удалось загрузить источники');
+    const linkCardIds=[...new Set(links.data.map(l=>l.parent_source_card_id).filter((id):id is string=>Boolean(id)))];
+    const linkCards=linkCardIds.length?await db.from('surname_cards').select('id').in('id',linkCardIds).eq('status','published'):{data:[],error:null};
+    if(linkCards.error)throw new Error('Не удалось загрузить источники');
+    const lineage=buildLineage(family.id,links.data,related.data,new Set(linkCards.data.map(c=>c.id)));
+    return {family,cards:cards.data,details:details.data,related:related.data,lineage,histories:sourcedHistories(historyResponse.data),marks:publicMarks(response.data).filter(m=>m.family_id===family.id)};
   });

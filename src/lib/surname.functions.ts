@@ -46,7 +46,7 @@ const adminInput = z.discriminatedUnion('action',[
   z.object({action:z.literal('merge'),source:z.string().uuid(),target:z.string().uuid()}),
   z.object({action:z.literal('card'),card:cardInput}),
   z.object({action:z.literal('delete'),id:z.string().uuid()}),
-  z.object({action:z.literal('details'),family_id:z.string().uuid(),home_villages:z.array(z.string().trim().max(200)).max(30),region:z.string().trim().max(300),progenitor:z.string().trim().max(200),related_family_ids:z.array(z.string().uuid()).max(50),related_family_names:z.array(z.string().trim().min(1).max(100)).max(50)}),
+  z.object({action:z.literal('details'),family_id:z.string().uuid(),home_villages:z.array(z.string().trim().max(200)).max(30),region:z.string().trim().max(300),progenitor:z.string().trim().max(200),related_family_ids:z.array(z.string().uuid()).max(50),related_family_names:z.array(z.string().trim().min(1).max(100)).max(50),parent_family_id:z.string().uuid().nullable(),parent_source_card_id:z.string().uuid().nullable()}),
   z.object({action:z.literal('order'),cards:z.array(cardInput.extend({id:z.string().uuid()})).max(100)}),
   z.object({action:z.literal('submission'),id:z.string().uuid(),status:z.enum(['accepted','rejected'])}),
   z.object({action:z.literal('alias'),familyId:z.string().uuid(),alias:z.string().trim().min(1).max(150)}),
@@ -61,7 +61,7 @@ export const editSurname = createServerFn({method:'POST'}).middleware([requireSu
     const {id,...card}=data.card;
     const result = id ? await db.from('surname_cards').update(card).eq('id',id) : await db.from('surname_cards').insert({...card,created_by:context.userId}); error=result.error;
   } else if(data.action==='delete') { error=(await db.from('surname_cards').delete().eq('id',data.id)).error; }
-  else if(data.action==='details') { const {action,...details}=data; error=(await db.from('family_details').upsert(details)).error; }
+  else if(data.action==='details') { const {action,...details}=data; if(details.parent_family_id&&(!details.parent_source_card_id||details.parent_family_id===details.family_id)) throw new Error('Для связи поколений нужна опубликованная карточка источника'); error=(await db.from('family_details').upsert(details)).error; }
   else if(data.action==='order') { if(data.cards.length) error=(await db.from('surname_cards').upsert(data.cards)).error; }
   else if(data.action==='alias') {
     const {supabaseAdmin}=await import('@/integrations/supabase/client.server');
