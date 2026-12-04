@@ -1,5 +1,6 @@
 import type { Map as MapLibreMap, PaddingOptions } from "maplibre-gl";
 import { plural } from "@/lib/family-normalization";
+import { drawArcs, uniquePlaces, type ArcSet } from "./map-arcs";
 
 /**
  * Интро главной карты (~9 с): глобус медленно поворачивается, камера плавно летит к Владикавказу, точка один раз
@@ -29,6 +30,7 @@ const BANDS = 16;
 const BAND_FADE_MS = 520;
 const COUNTER_HOLD_MS = 2000;
 const HANDOFF_MS = 500;
+const ARCS_FADE_MS = 1500;
 
 const SOURCE = "ik-intro-points";
 const layerId = (band: number) => `ik-intro-band-${band}`;
@@ -187,7 +189,34 @@ export function runIntro({
       });
     }
   };
+  // Тонкие полупрозрачные дуги от Владикавказа к местам отметок разлетаются вместе с волной и потом гаснут.
+  let arcs: ArcSet | null = null;
+  const ARC_GROUPS = 6;
+  const ARC_MS = 1000;
+  const startArcs = () => {
+    const origin = { longitude: VLADIKAVKAZ[0], latitude: VLADIKAVKAZ[1] };
+    try {
+      arcs = drawArcs(map, {
+        id: "ik-intro-arcs",
+        origin,
+        destinations: uniquePlaces(points, origin),
+        color: accent,
+        width: 1,
+        opacity: 0.35,
+        duration: ARC_MS,
+        stagger: (WAVE_MS - ARC_MS) / (ARC_GROUPS - 1),
+        groups: ARC_GROUPS,
+        before: layerId(0),
+        autostart: false,
+        hiddenUntilStart: true,
+        maxzoom: 4,
+      });
+    } catch {
+      arcs = null;
+    }
+  };
   const startWave = () => {
+    arcs?.start();
     for (let band = 0; band < BANDS; band++) {
       const id = layerId(band);
       if (!map.getLayer(id)) continue;
@@ -240,6 +269,9 @@ export function runIntro({
     container.classList.add("is-revealing");
     container.classList.remove("is-intro");
     fadeWave(HANDOFF_MS);
+    const fading = arcs;
+    fading?.fadeOut(ARCS_FADE_MS);
+    window.setTimeout(() => fading?.remove(), ARCS_FADE_MS + 100);
     window.setTimeout(() => {
       container.classList.remove("is-revealing");
       try {
@@ -265,6 +297,7 @@ export function runIntro({
       timers.length = 0;
       map.stop();
       flash.remove();
+      arcs?.remove();
       removeWave();
       map.setProjection({ type: "mercator" });
       const end = finalView();
@@ -289,6 +322,7 @@ export function runIntro({
   performance.mark("ik-intro-start");
   void (async () => {
     addWaveLayers();
+    startArcs();
     // 1. Глобус медленно поворачивается к Кавказу.
     map.easeTo({ center: [introStart.center[0] + 22, introStart.center[1] + 8], zoom: introStart.zoom, duration: ROTATE_MS, easing: easeInOutSine, essential: true });
     await moved();

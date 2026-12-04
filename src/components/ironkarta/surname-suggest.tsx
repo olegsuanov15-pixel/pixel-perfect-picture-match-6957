@@ -13,6 +13,8 @@ export function SurnameSuggest({
   label,
   children,
   trailing,
+  onPick,
+  pickHint = "страница фамилии",
 }: {
   value: string;
   onChange: (value: string) => void;
@@ -21,6 +23,10 @@ export function SurnameSuggest({
   children?: ReactNode;
   /** Buttons after the input, such as the map filters. */
   trailing?: ReactNode;
+  /** Вместо перехода на страницу фамилии (на главной — путь фамилии на карте). */
+  onPick?: (family: FamilyRecord) => void;
+  /** Подпись справа у подсказки. */
+  pickHint?: string;
 }) {
   const navigate = useNavigate();
   const listId = useId();
@@ -31,6 +37,7 @@ export function SurnameSuggest({
 
   const go = (family: FamilyRecord) => {
     setOpen(false);
+    if (onPick) return onPick(family);
     void navigate({ to: "/surname/$slug", params: { slug: family.name.toLocaleLowerCase("ru") } });
   };
   const onKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
@@ -92,7 +99,7 @@ export function SurnameSuggest({
               onClick={() => go(family)}
             >
               <span>{family.name}</span>
-              <small>страница фамилии</small>
+              <small>{pickHint}</small>
             </li>
           ))}
         </ul>

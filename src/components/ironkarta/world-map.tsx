@@ -5,6 +5,8 @@ import borders from "@/data/ossetia-borders.json";
 import type { MapFocus } from "@/lib/map-geo";
 import { plural } from "@/lib/family-normalization";
 import { introAllowed, introStart, runIntro, type IntroStats } from "./map-intro";
+import { runFamilyPath } from "./family-path-map";
+import type { FamilyPath } from "@/lib/family-path";
 
 /* Палитра Иронкарты. Меняется здесь, остальной код карты трогать не нужно. */
 const IK = {
@@ -414,6 +416,7 @@ export function WorldMap({
   focus = null,
   intro = null,
   introReplay = false,
+  path = null,
 }: {
   selected?: string;
   onSelect?: (point: MapPoint) => void;
@@ -424,6 +427,8 @@ export function WorldMap({
   intro?: IntroStats | null;
   /** ?intro=1: показать интро ещё раз, даже если оно уже было. */
   introReplay?: boolean;
+  /** «Путь фамилии»: дуги из родового селения к местам отметок; пока он есть, камерой управляет он. */
+  path?: FamilyPath | null;
 }) {
   const containerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<MapLibreMap | null>(null);
@@ -446,6 +451,9 @@ export function WorldMap({
   showPopupRef.current = showPopup;
   selectedRef.current = selected;
   pointsRef.current = points;
+  const pathRef = useRef(path);
+  pathRef.current = path;
+  const pathKey = path?.key ?? "";
   const focusKey = focus ? `${focus.latitude},${focus.longitude},${focus.spanLat},${focus.spanLon}` : "";
   const pointsKey = points.map((point) => `${point.id}:${point.latitude}:${point.longitude}:${point.family}:${point.note ?? ""}`).join("|");
 
@@ -541,6 +549,25 @@ export function WorldMap({
     };
   }, []);
 
+  // Путь фамилии объявлен раньше фокуса: он сам ведёт камеру, и фокус этой отрисовки уже считается применённым.
+  useEffect(() => {
+    const map = mapRef.current;
+    const maplibre = libRef.current;
+    const current = pathRef.current;
+    if (!ready || !map || !maplibre || !current) return;
+    appliedFocus.current = focusKey;
+    const container = map.getContainer();
+    return runFamilyPath({
+      map,
+      maplibre,
+      path: current,
+      accent: IK.accent,
+      padding: () => viewInside(null, container).padding,
+      reduce: window.matchMedia("(prefers-reduced-motion: reduce)").matches,
+    });
+    // focusKey читается только в момент запуска пути.
+  }, [pathKey, ready]);
+
   useEffect(() => {
     const map = mapRef.current;
     if (!ready || !map) return;
@@ -555,7 +582,7 @@ export function WorldMap({
     const next = viewInside(focusRef.current, map.getContainer());
     const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     map.stop();
-    map.flyTo({ center: next.center, zoom: next.zoom, padding: next.padding, essential: true, duration: first || reduce ? 0 : 800 });
+    map.flyTo({ center: next.center, zoom: next.zoom, padding: next.padding, essential: true, duration: first || reduce ? 0 : 1200 });
   }, [focusKey, ready]);
 
   useEffect(() => {

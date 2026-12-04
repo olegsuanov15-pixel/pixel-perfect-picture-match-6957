@@ -15,6 +15,7 @@ import { matchesSurname } from "@/lib/catalog-rules";
 import { collectVillages, placeKey, type VillageRecord } from "@/lib/villages";
 import { inAbkhazia, ossetiaFocus, placeFocus, villageCenter } from "@/data/village-places";
 import { boundsFocus, marksFocus } from "@/lib/map-geo";
+import { familyPath } from "@/lib/family-path";
 
 type MapMode = "settlements" | "families" | "history" | "monuments";
 
@@ -27,8 +28,9 @@ function mapMode(value: unknown): MapMode {
 }
 
 export const Route = createFileRoute("/")({
-  validateSearch: (search: Record<string, unknown>): { point?: string | undefined; q?: string; mode?: MapMode; intro?: 1 | undefined } => ({
+  validateSearch: (search: Record<string, unknown>): { point?: string | undefined; q?: string; mode?: MapMode; intro?: 1 | undefined; family?: string | undefined } => ({
     point: typeof search["point"] === "string" ? search["point"] : undefined,
+    family: typeof search["family"] === "string" && search["family"].trim() ? search["family"].trim().toLocaleLowerCase("ru").slice(0, 120) : undefined,
     intro: search["intro"] === 1 || search["intro"] === "1" ? 1 : undefined,
     q: typeof search["q"] === "string" ? search["q"] : "",
     mode: mapMode(search["mode"]),
@@ -53,7 +55,10 @@ function matchesVillage(village: VillageRecord, query: string) {
 
 function MapHome() {
   const { data } = useSuspenseQuery(catalogQuery());
-  const { point, q = "", mode = "families", intro } = Route.useSearch();
+  const { point, q: query = "", mode = "families", intro, family: familySlug } = Route.useSearch();
+  // ?family=<slug>: путь фамилии. Slug из ссылки сверяется с каталогом (латиница или кириллица).
+  const pathFamily = familySlug ? (data.allFamilies.find((item) => item.slug === familySlug || item.name.toLocaleLowerCase("ru") === familySlug) ?? null) : null;
+  const q = pathFamily && !query ? pathFamily.name : query;
   const navigate = Route.useNavigate();
   const [add, setAdd] = useState(false);
   const [filters, setFilters] = useState(false);
@@ -78,8 +83,10 @@ function MapHome() {
       const family = data.allFamilies.find((item) => item.id === mark.family_id);
       return family ? [{ ...mark, family: family.name, slug: family.slug }] : [];
     })
+    .filter((mark) => !pathFamily || mark.family_id === pathFamily.id)
     .filter(
       (mark) =>
+        pathFamily ? !country || mark.country === country :
         (!country || mark.country === country) &&
         (matchesSurname(data.allFamilies.find((item) => item.id === mark.family_id) ?? { id: mark.family_id, name: mark.family, slug: mark.slug, aliases: [] }, q) ||
           [mark.city ?? "", mark.country].some((value) => value.toLowerCase().includes(q.toLowerCase()))) &&
@@ -93,6 +100,8 @@ function MapHome() {
   const familiesCount = new Set(marks.map((mark) => mark.family_id)).size;
   const countries = [...new Set(data.marks.map((mark) => mark.country))].sort();
   const selectedCenter = selectedVillage ? villageCenter(selectedVillage.name) : selectedMark?.latitude != null && selectedMark.longitude != null ? { latitude: selectedMark.latitude, longitude: selectedMark.longitude } : null;
+  const path = pathFamily && mode === "families" ? familyPath(pathFamily, data.details.find((row) => row.family_id === pathFamily.id)?.home_villages, points.filter((item) => item.latitude != null && item.longitude != null).map((item) => ({ country: item.country, city: item.city, latitude: item.latitude, longitude: item.longitude }))) : null;
+  const closePath = () => void navigate({ search: (prev) => ({ ...prev, q: "", family: undefined, point: undefined }), replace: true });
   const focus =
     mode === "settlements" || mode === "monuments"
       ? selectedCenter
@@ -115,7 +124,9 @@ function MapHome() {
           label="Поиск селения или фамилии"
           value={q}
           families={data.allFamilies}
-          onChange={(value) => void navigate({ search: (prev) => ({ ...prev, q: value, point: undefined }), replace: true })}
+          onChange={(value) => void navigate({ search: (prev) => ({ ...prev, q: value, family: undefined, point: undefined }), replace: true })}
+          onPick={(family) => void navigate({ search: (prev) => ({ ...prev, q: family.name, family: family.slug, mode: "families", point: undefined }) })}
+          pickHint="путь на карте"
           trailing={
             <Button variant="ghost" size="icon" aria-label="Фильтры карты" onClick={() => setFilters((value) => !value)}>
               <SlidersHorizontal />
@@ -156,7 +167,8 @@ function MapHome() {
         showPopup={false}
         focus={focus}
         // Интро только на общем виде фамилий: не при переходе по ссылке на точку, фамилию или селение.
-        intro={mode === "families" && !point && !q && !country ? { marks: marks.length, countries: countriesCount } : null}
+        path={path}
+        intro={mode === "families" && !point && !q && !country && !pathFamily ? { marks: marks.length, countries: countriesCount } : null}
         introReplay={intro === 1}
         onSelect={(item) => {
           setExpanded(false);
@@ -220,6 +232,33 @@ function MapHome() {
             </div>
             <div className="sheet-actions">
               <WriteButton pointId={selectedMark.id} />
+            </div>
+          </>
+        ) : path ? (
+          <>
+            <div className="selected-point-row family-path-card" role="status">
+              <span className="min-w-0">
+                <strong>
+                  {path.family}
+                  {path.villages.length ? <span className="family-path-from"> · родом из {path.villages.map((village) => village.name).join(", ")}</span> : null}
+                </strong>
+                {!path.villages.length ? (
+                  <small>Родовое селение пока не указано</small>
+                ) : path.fromVladikavkaz ? (
+                  <small>Селения пока нет на карте, дуги идут из Владикавказа</small>
+                ) : null}
+                <small className="family-path-stats">
+                  <MapPin />
+                  {path.cities} {plural(path.cities, "город", "города", "городов")} · {path.countries} {plural(path.countries, "страна", "страны", "стран")}
+                </small>
+                <Link className="family-path-link" to="/surname/$slug" params={{ slug: path.slug }}>
+                  История фамилии
+                  <ChevronRight />
+                </Link>
+              </span>
+              <Button variant="ghost" size="icon" aria-label="Закрыть путь фамилии" onClick={closePath}>
+                <X />
+              </Button>
             </div>
           </>
         ) : (
