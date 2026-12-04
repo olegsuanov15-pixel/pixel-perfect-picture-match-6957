@@ -3,6 +3,7 @@ import type { Map as MapLibreMap, Marker } from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
 import borders from "@/data/ossetia-borders.json";
 import type { MapFocus } from "@/lib/map-geo";
+import { plural } from "@/lib/family-normalization";
 
 /* Палитра Иронкарты. Меняется здесь, остальной код карты трогать не нужно. */
 const IK = {
@@ -71,10 +72,15 @@ function viewInside(focus: MapFocus | null, container: HTMLElement) {
   return { ...viewFor(focus, container.clientWidth, container.clientHeight - padding.top - padding.bottom), padding };
 }
 
+function pointHref(point: MapPoint) {
+  if (!point.slug) return "";
+  return point.id.startsWith("village:") ? `/village/${encodeURIComponent(point.slug)}` : `/surname/${encodeURIComponent(point.slug)}`;
+}
+
 function cardHtml(point: MapPoint) {
   const title = point.city || point.family;
   const place = [point.country, point.city && point.city !== title ? point.city : ""].filter(Boolean).join(" · ");
-  const href = point.id.startsWith("village:") && point.slug ? `/village/${encodeURIComponent(point.slug)}` : point.slug ? `/surname/${encodeURIComponent(point.slug)}` : "";
+  const href = pointHref(point);
   const heading = href ? `<a href="${escapeHtml(href)}">${escapeHtml(title)}</a>` : escapeHtml(title);
   return `<div class="ik-card"><h3>${heading}</h3>${place ? `<p>${escapeHtml(place)}</p>` : ""}${point.note ? `<p>${escapeHtml(point.note)}</p>` : ""}</div>`;
 }
@@ -155,24 +161,148 @@ function makePin(point: MapPoint, selectedId: string, onSelect: ((point: MapPoin
   return el;
 }
 
-function makeCluster(map: MapLibreMap, maplibre: typeof import("maplibre-gl"), group: MapPoint[]) {
+/** Zoom the cluster button flies to; beyond it a cluster is shown as a list. */
+const LIST_ZOOM = 15;
+
+/** Pixel size of the group's bounding box at a zoom level (MapLibre world is 512px at zoom 0). */
+function spreadAt(maplibre: typeof import("maplibre-gl"), group: MapPoint[], zoom: number) {
+  let minX = Infinity;
+  let minY = Infinity;
+  let maxX = -Infinity;
+  let maxY = -Infinity;
+  for (const point of group) {
+    const m = maplibre.MercatorCoordinate.fromLngLat([point.longitude as number, point.latitude as number]);
+    minX = Math.min(minX, m.x);
+    maxX = Math.max(maxX, m.x);
+    minY = Math.min(minY, m.y);
+    maxY = Math.max(maxY, m.y);
+  }
+  const world = 512 * 2 ** zoom;
+  return Math.hypot((maxX - minX) * world, (maxY - minY) * world);
+}
+
+/**
+ * A cluster opens as a list when zooming in would not split it: all points share one place,
+ * the map is already as close as the cluster button goes, or the points stay within one cluster there.
+ */
+export function clusterOpensAsList(maplibre: typeof import("maplibre-gl"), group: MapPoint[], zoom: number, maxZoom: number) {
+  const target = Math.min(maxZoom, LIST_ZOOM);
+  if (zoom >= target - 0.01) return true;
+  return spreadAt(maplibre, group, target) < CLUSTER_RADIUS;
+}
+
+/** Surnames of a cluster: alphabetical, repeats merged into a count. */
+export function clusterEntries(group: MapPoint[]) {
+  const byName = new globalThis.Map<string, { name: string; href: string; count: number }>();
+  for (const point of group) {
+    const name = point.family || point.city || point.country;
+    const href = pointHref(point);
+    const key = `${name}|${href}`;
+    const entry = byName.get(key);
+    if (entry) entry.count++;
+    else byName.set(key, { name, href, count: 1 });
+  }
+  return [...byName.values()].sort((a, b) => a.name.localeCompare(b.name, "ru"));
+}
+
+/** «Барселона · 70 отметок»; the place is named only when every point is in it. */
+export function clusterTitle(group: MapPoint[]) {
+  const places = new Set(group.map((point) => point.city || point.country));
+  const count = `${group.length} ${plural(group.length, "отметка", "отметки", "отметок")}`;
+  return places.size === 1 ? `${[...places][0]} · ${count}` : count;
+}
+
+function clusterListElement(group: MapPoint[], close: () => void) {
+  const root = document.createElement("div");
+  root.className = "ik-list";
+  root.setAttribute("role", "dialog");
+  root.setAttribute("aria-label", clusterTitle(group));
+  const head = document.createElement("div");
+  head.className = "ik-list-head";
+  const title = document.createElement("h3");
+  title.textContent = clusterTitle(group);
+  const button = document.createElement("button");
+  button.type = "button";
+  button.className = "ik-list-close";
+  button.setAttribute("aria-label", "Закрыть список");
+  button.textContent = "×";
+  button.addEventListener("click", close);
+  head.append(title, button);
+  const list = document.createElement("ul");
+  for (const entry of clusterEntries(group)) {
+    const item = document.createElement("li");
+    const label = document.createElement(entry.href ? "a" : "span");
+    label.textContent = entry.name;
+    if (entry.href) (label as HTMLAnchorElement).href = entry.href;
+    item.append(label);
+    if (entry.count > 1) {
+      const count = document.createElement("small");
+      count.textContent = `×${entry.count}`;
+      item.append(count);
+    }
+    list.append(item);
+  }
+  root.append(head, list);
+  root.addEventListener("keydown", (event) => {
+    if (event.key === "Escape") close();
+  });
+  return root;
+}
+
+/** One open cluster list per map: a popup on wide screens, a bottom sheet on phones. */
+const openLists = new WeakMap<MapLibreMap, () => void>();
+
+function showClusterList(map: MapLibreMap, maplibre: typeof import("maplibre-gl"), group: MapPoint[], center: [number, number], opener: HTMLElement, fromKeyboard: boolean) {
+  openLists.get(map)?.();
+  let closed = false;
+  let cleanup = () => {};
+  const close = () => {
+    if (closed) return;
+    closed = true;
+    openLists.delete(map);
+    cleanup();
+    if (fromKeyboard && opener.isConnected) opener.focus();
+  };
+  const content = clusterListElement(group, close);
+  if (window.matchMedia("(max-width: 640px)").matches) {
+    const backdrop = document.createElement("div");
+    backdrop.className = "ik-list-backdrop";
+    backdrop.addEventListener("click", close);
+    content.classList.add("is-sheet");
+    content.setAttribute("aria-modal", "true");
+    document.body.append(backdrop, content);
+    cleanup = () => {
+      backdrop.remove();
+      content.remove();
+    };
+  } else {
+    const popup = new maplibre.Popup({ offset: 30, closeButton: false, maxWidth: "320px", className: "ik-popup ik-popup-list" }).setLngLat(center).setDOMContent(content).addTo(map);
+    popup.on("close", close);
+    cleanup = () => popup.remove();
+  }
+  openLists.set(map, close);
+  // С клавиатуры фокус переходит в список; после клика мышью кольцо фокуса не нужно.
+  if (fromKeyboard) content.querySelector<HTMLElement>(".ik-list-close")?.focus();
+}
+
+function makeCluster(map: MapLibreMap, maplibre: typeof import("maplibre-gl"), group: MapPoint[], center: [number, number]) {
   const el = document.createElement("div");
   const count = group.length;
+  const asList = clusterOpensAsList(maplibre, group, map.getZoom(), map.getMaxZoom());
   el.className = `ik-cluster${count >= 100 ? " is-xl" : count >= 20 ? " is-lg" : ""}`;
   el.textContent = String(count);
   el.setAttribute("role", "button");
   el.tabIndex = 0;
-  el.setAttribute("aria-label", `${count} точек, приблизить`);
-  const open = () => {
+  el.setAttribute("aria-label", asList ? `${clusterTitle(group)}, показать список` : `${count} ${plural(count, "отметка", "отметки", "отметок")}, приблизить`);
+  if (asList) el.setAttribute("aria-haspopup", "dialog");
+  const open = (fromKeyboard = false) => {
+    if (asList) {
+      showClusterList(map, maplibre, group, center, el, fromKeyboard);
+      return;
+    }
     const bounds = new maplibre.LngLatBounds();
     for (const point of group) bounds.extend([point.longitude as number, point.latitude as number]);
-    const sw = bounds.getSouthWest();
-    const ne = bounds.getNorthEast();
-    if (Math.abs(ne.lng - sw.lng) < 1e-4 && Math.abs(ne.lat - sw.lat) < 1e-4) {
-      map.flyTo({ center: bounds.getCenter(), zoom: Math.min(map.getZoom() + 3, 16) });
-    } else {
-      map.fitBounds(bounds, { padding: 80, maxZoom: 15, duration: 700 });
-    }
+    map.fitBounds(bounds, { padding: 80, maxZoom: LIST_ZOOM, duration: 700 });
   };
   el.addEventListener("click", (event) => {
     event.stopPropagation();
@@ -181,7 +311,7 @@ function makeCluster(map: MapLibreMap, maplibre: typeof import("maplibre-gl"), g
   el.addEventListener("keydown", (event) => {
     if (event.key !== "Enter" && event.key !== " ") return;
     event.preventDefault();
-    open();
+    open(true);
   });
   return el;
 }
@@ -231,8 +361,9 @@ function placeMarkers(
       lng += point.longitude as number;
       lat += point.latitude as number;
     }
-    const el = makeCluster(map, maplibre, group.members);
-    const marker = new maplibre.Marker({ element: el, anchor: "center" }).setLngLat([lng / group.members.length, lat / group.members.length]);
+    const center: [number, number] = [lng / group.members.length, lat / group.members.length];
+    const el = makeCluster(map, maplibre, group.members, center);
+    const marker = new maplibre.Marker({ element: el, anchor: "center" }).setLngLat(center);
     marker.addTo(map);
     store.set(`cluster:${group.first.id}`, { marker, el });
   }
@@ -365,6 +496,7 @@ export function WorldMap({
       setReady(false);
       mapRef.current = null;
       appliedFocus.current = null;
+      if (map) openLists.get(map)?.();
       map?.remove();
     };
   }, []);

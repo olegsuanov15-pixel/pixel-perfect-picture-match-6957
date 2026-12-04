@@ -430,6 +430,23 @@ h1 {
   color: var(--ik-ink, #2b2118);
 }
 .ik-popup .maplibregl-popup-tip { border-top-color: var(--ik-paper, #fbf6ee); border-bottom-color: var(--ik-paper, #fbf6ee); }
+.ik-popup-list .maplibregl-popup-content { padding: 0; overflow: hidden; }
+.ik-list { color: var(--ik-ink, #3e3024); background: var(--ik-paper, #fbf6ee); }
+.ik-list-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 10px 10px 18px; border-bottom: 1px solid rgba(62, 48, 36, 0.12); }
+.ik-list-head h3 { margin: 0; font-size: 17px; font-weight: 800; line-height: 1.25; }
+.ik-list-close { flex: none; width: 36px; height: 36px; border-radius: 999px; font-size: 22px; line-height: 1; color: var(--ik-muted, #6b5b4a); }
+.ik-list-close:hover { background: rgba(62, 48, 36, 0.08); }
+.ik-list-close:focus-visible { outline: 2px solid var(--ik-accent, #8b1e24); outline-offset: 2px; }
+.ik-list ul { margin: 0; padding: 6px 0 10px; list-style: none; max-height: 340px; overflow-y: auto; overscroll-behavior: contain; }
+.ik-list li { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding: 0 18px; }
+.ik-list li a, .ik-list li span { display: block; padding: 7px 0; font-size: 15px; font-weight: 600; color: var(--ik-accent, #8b1e24); }
+.ik-list li a:hover { text-decoration: underline; text-underline-offset: 3px; }
+.ik-list li small { font-size: 13px; color: var(--ik-muted, #6b5b4a); font-variant-numeric: tabular-nums; }
+.ik-list-backdrop { position: fixed; inset: 0; z-index: 70; background: rgba(43, 33, 24, 0.32); }
+.ik-list.is-sheet { position: fixed; z-index: 71; left: 0; right: 0; bottom: 0; max-height: 70dvh; display: flex; flex-direction: column; border-radius: 22px 22px 0 0; box-shadow: 0 -8px 30px rgba(60, 40, 20, 0.22); padding-bottom: env(safe-area-inset-bottom); }
+.ik-list.is-sheet::before { content: ""; align-self: center; width: 40px; height: 4px; margin-top: 8px; border-radius: 999px; background: rgba(62, 48, 36, 0.2); }
+.ik-list.is-sheet ul { max-height: none; flex: 1; }
+.ik-list.is-sheet li a, .ik-list.is-sheet li span { padding: 11px 0; font-size: 16px; }
 .ik-card h3 { margin: 0 0 4px; font-size: 18px; }
 .ik-card h3 a { color: var(--ik-accent, #8b1e24); font-weight: 800; }
 .ik-card p { margin: 2px 0; font-size: 13px; color: var(--ik-muted, #6b5b4a); }

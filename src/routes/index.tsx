@@ -88,6 +88,8 @@ function MapHome() {
   const selectedMark = marks.find((mark) => mark.id === point);
   const selectedVillage = villages.find((village) => `village:${village.slug}` === point);
   const countriesCount = new Set(marks.map((mark) => mark.country)).size;
+  // Отметки переписи без аккаунтов, поэтому счётчик показывает фамилии на карте, а не зарегистрированных участников.
+  const familiesCount = new Set(marks.map((mark) => mark.family_id)).size;
   const countries = [...new Set(data.marks.map((mark) => mark.country))].sort();
   const selectedCenter = selectedVillage ? villageCenter(selectedVillage.name) : selectedMark?.latitude != null && selectedMark.longitude != null ? { latitude: selectedMark.latitude, longitude: selectedMark.longitude } : null;
   const focus =
@@ -228,7 +230,7 @@ function MapHome() {
                   <span>·</span>
                   <span>
                     <Users />
-                    {data.participantCount} {plural(data.participantCount, "участник", "участника", "участников")}
+                    {familiesCount} {plural(familiesCount, "фамилия", "фамилии", "фамилий")}
                   </span>
                 </>
               ) : mode === "monuments" ? (
@@ -250,7 +252,7 @@ function MapHome() {
                   <span>·</span>
                   <span>
                     <Users />
-                    {data.participantCount} {plural(data.participantCount, "участник", "участника", "участников")}
+                    {familiesCount} {plural(familiesCount, "фамилия", "фамилии", "фамилий")}
                   </span>
                 </>
               )}
