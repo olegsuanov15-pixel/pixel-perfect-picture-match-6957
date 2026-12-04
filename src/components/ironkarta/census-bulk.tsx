@@ -3,6 +3,7 @@ import { useQueryClient, useSuspenseQuery, queryOptions } from "@tanstack/react-
 import { useServerFn } from "@tanstack/react-start";
 import { Button } from "@/components/ui/button";
 import { approveCensusPoint, getCensusStatus } from "@/lib/marks.functions";
+import { NOMINATIM_INTERVAL_MS } from "@/lib/nominatim";
 
 const censusQuery = () => queryOptions({ queryKey: ["moderation", "census"], queryFn: () => getCensusStatus() });
 
@@ -23,9 +24,11 @@ export function CensusBulk() {
     for (const id of ids) {
       if (stop.current) break;
       try {
-        const { result } = await approve({ data: { id } });
-        if (result === "approved") state.approved++;
-        if (result === "manual") state.manual++;
+        const outcome = await approve({ data: { id } });
+        if (outcome.result === "approved") state.approved++;
+        if (outcome.result === "manual") state.manual++;
+        // Nominatim разрешает не больше запроса в секунду; точки из кэша идут без паузы.
+        if ("network" in outcome && outcome.network) await new Promise((resolve) => setTimeout(resolve, NOMINATIM_INTERVAL_MS));
       } catch (error) {
         setRun({ ...state, running: false, error: error instanceof Error ? error.message : "Ошибка" });
         await qc.invalidateQueries({ queryKey: ["moderation"] });
@@ -44,9 +47,7 @@ export function CensusBulk() {
       <p>
         Ждут одобрения: {data.queue.length} · нужны координаты вручную: {data.manual.length} · уже одобрено: {data.approved}
       </p>
-      <p className={data.geocodingKey ? "text-muted-foreground" : "text-destructive"}>
-        Ключ Google для координат на сервере: {data.geocodingKey ? "подключён" : "не найден, одобрение не запустится"}
-      </p>
+      <p className="text-muted-foreground">Координаты: OpenStreetMap</p>
       {run && (
         <div className="census-progress">
           <progress max={run.total || 1} value={run.done} />
@@ -58,7 +59,7 @@ export function CensusBulk() {
         </div>
       )}
       <div className="flex flex-wrap gap-3">
-        <Button disabled={run?.running || !data.queue.length || !data.geocodingKey} onClick={() => void start()}>
+        <Button disabled={run?.running || !data.queue.length} onClick={() => void start()}>
           Одобрить все из переписи ({data.queue.length})
         </Button>
         {run?.running && (

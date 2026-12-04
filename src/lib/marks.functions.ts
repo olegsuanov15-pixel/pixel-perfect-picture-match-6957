@@ -49,25 +49,28 @@ export const deleteGuestPoint=createServerFn({method:'POST'}).inputValidator((v:
 // без найденного места или с одной страной она остаётся в очереди с пометкой «нужны координаты вручную».
 const CENSUS='Перепись осетин';
 const MANUAL=' · нужны координаты вручную';
+// Названия, которые Nominatim находит, но не там: «Крым» — регион, а не город (находится село в Ростовской обл.),
+// «Неаполи» на Крите путается с Неаполисом в Лаконии. Их координаты ставятся вручную.
+const AMBIGUOUS_CITIES=new Set(['крым','неаполи']);
 async function requireAdmin(context:{supabase:{rpc:(fn:'has_role',args:{_user_id:string;_role:'admin'})=>PromiseLike<{data:unknown}>};userId:string}){const role=await context.supabase.rpc('has_role',{_user_id:context.userId,_role:'admin'});if(role.data!==true)throw new Error('Нет прав администратора');}
 export const getCensusStatus=createServerFn({method:'GET'}).middleware([requireSupabaseAuth]).handler(async({context})=>{
  await requireAdmin(context);const {supabaseAdmin:db}=await import('@/integrations/supabase/client.server');
  const {data,error}=await db.from('map_points').select('id,country,city,status,moderation_note,families(name)').like('moderation_note',`${CENSUS}%`).limit(5000);if(error)throw new Error('Не удалось загрузить точки переписи');
- const pending=data.filter(p=>p.status==='pending');const manual=pending.filter(p=>!p.city?.trim()||p.moderation_note?.endsWith(MANUAL));
- return {geocodingKey:Boolean(process.env['GOOGLE_MAPS_API_KEY']),approved:data.filter(p=>p.status==='approved').length,queue:pending.filter(p=>!manual.includes(p)).map(p=>p.id),manual:manual.map(p=>({id:p.id,country:p.country,city:p.city,family:p.families?.name??''}))};
+ const pending=data.filter(p=>p.status==='pending');const manual=pending.filter(p=>!p.city?.trim()||AMBIGUOUS_CITIES.has(p.city.trim().toLowerCase())||p.moderation_note?.endsWith(MANUAL));
+ return {geocoder:'openstreetmap' as const,googleFallback:Boolean(process.env['GOOGLE_MAPS_API_KEY']),approved:data.filter(p=>p.status==='approved').length,queue:pending.filter(p=>!manual.includes(p)).map(p=>p.id),manual:manual.map(p=>({id:p.id,country:p.country,city:p.city,family:p.families?.name??''}))};
 });
 export const approveCensusPoint=createServerFn({method:'POST'}).middleware([requireSupabaseAuth]).inputValidator((v:unknown)=>z.object({id:z.string().uuid()}).parse(v)).handler(async({data,context})=>{
  await requireAdmin(context);const {supabaseAdmin:db}=await import('@/integrations/supabase/client.server');
  const row=await db.from('map_points').select('country,city,status,consent_to_publish,moderation_note').eq('id',data.id).single();
  if(!row.data||row.data.status!=='pending'||!row.data.moderation_note?.startsWith(CENSUS))return {result:'skipped' as const};
  const markManual=async()=>{if(!row.data.moderation_note?.endsWith(MANUAL))await db.from('map_points').update({moderation_note:`${row.data.moderation_note}${MANUAL}`}).eq('id',data.id).eq('status','pending');return {result:'manual' as const};};
- if(!row.data.consent_to_publish||!row.data.city?.trim())return markManual();
- const {cityCoordinates}=await import('./map-points.server');let coords:{latitude:number;longitude:number}|null=null;
- try{coords=await cityCoordinates(row.data.country,row.data.city);}catch(e){const message=e instanceof Error?e.message:'';
-  // В ручной список идёт только «место не найдено». Сбой Google, таймаут или отсутствие ключа останавливают
+ if(!row.data.consent_to_publish||!row.data.city?.trim()||AMBIGUOUS_CITIES.has(row.data.city.trim().toLowerCase()))return markManual();
+ const {cityCoordinatesWithSource}=await import('./map-points.server');let coords:{latitude:number;longitude:number}|null=null;let network=false;
+ try{const found=await cityCoordinatesWithSource(row.data.country,row.data.city);coords=found.coords;network=!found.cached;}catch(e){const message=e instanceof Error?e.message:'';network=true;
+  // В ручной список идёт только «место не найдено». Сбой сервиса координат или таймаут останавливают
   // прогон: иначе все точки ушли бы в ручной список.
   if(!message.startsWith('Не найден'))throw new Error(message.startsWith('Определение')||message.startsWith('Сервис')?message:'Сервис координат не ответил, попробуйте снова');}
- if(!coords)return markManual();
+ if(!coords)return {...await markManual(),network};
  const {data:rows,error}=await db.from('map_points').update({status:'approved',latitude:coords.latitude,longitude:coords.longitude,reviewed_at:new Date().toISOString(),reviewed_by:context.userId}).eq('id',data.id).eq('status','pending').select('id');
- if(error||!rows?.length)throw new Error('Решение не сохранено');return {result:'approved' as const};
+ if(error||!rows?.length)throw new Error('Решение не сохранено');return {result:'approved' as const,network};
 });
