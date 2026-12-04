@@ -74,7 +74,7 @@ function MapHome() {
       .join(", ");
   const villagePins: MapPoint[] = villages.flatMap((village) => {
     if (placeKey(village.region).includes("абхаз")) return [];
-    const center = villageCenter(village.name);
+    const center = villageCenter(village.name, village.region);
     if (!center || inAbkhazia(center.latitude, center.longitude)) return [];
     return [{ id: `village:${village.slug}`, family: village.name, slug: village.slug, country: village.region || "Осетия", city: village.name, latitude: center.latitude, longitude: center.longitude, note: surnamesAt(village.name) }];
   });
@@ -99,8 +99,8 @@ function MapHome() {
   // Отметки переписи без аккаунтов, поэтому счётчик показывает фамилии на карте, а не зарегистрированных участников.
   const familiesCount = new Set(marks.map((mark) => mark.family_id)).size;
   const countries = [...new Set(data.marks.map((mark) => mark.country))].sort();
-  const selectedCenter = selectedVillage ? villageCenter(selectedVillage.name) : selectedMark?.latitude != null && selectedMark.longitude != null ? { latitude: selectedMark.latitude, longitude: selectedMark.longitude } : null;
-  const path = pathFamily && mode === "families" ? familyPath(pathFamily, data.details.find((row) => row.family_id === pathFamily.id)?.home_villages, points.filter((item) => item.latitude != null && item.longitude != null).map((item) => ({ country: item.country, city: item.city, latitude: item.latitude, longitude: item.longitude }))) : null;
+  const selectedCenter = selectedVillage ? villageCenter(selectedVillage.name, selectedVillage.region) : selectedMark?.latitude != null && selectedMark.longitude != null ? { latitude: selectedMark.latitude, longitude: selectedMark.longitude } : null;
+  const path = pathFamily && mode === "families" ? familyPath(pathFamily, data.details.find((row) => row.family_id === pathFamily.id), points.filter((item) => item.latitude != null && item.longitude != null).map((item) => ({ country: item.country, city: item.city, latitude: item.latitude, longitude: item.longitude }))) : null;
   const closePath = () => void navigate({ search: (prev) => ({ ...prev, q: "", family: undefined, point: undefined }), replace: true });
   const focus =
     mode === "settlements" || mode === "monuments"
@@ -246,6 +246,8 @@ function MapHome() {
                   <small>Родовое селение пока не указано</small>
                 ) : path.fromVladikavkaz ? (
                   <small>Селения пока нет на карте, дуги идут из Владикавказа</small>
+                ) : path.villages.some((village) => village.approx) ? (
+                  <small>Точка селения приблизительная</small>
                 ) : null}
                 <small className="family-path-stats">
                   <MapPin />

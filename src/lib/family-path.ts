@@ -1,8 +1,8 @@
-import { villageCenter } from "@/data/village-places";
+import { homePlaces } from "@/data/village-places";
 import { placeKey } from "@/lib/villages";
 
 export type PathPlace = { latitude: number; longitude: number };
-export type PathVillage = { name: string; center: PathPlace | null };
+export type PathVillage = { name: string; center: PathPlace | null; approx: boolean };
 
 export type FamilyPath = {
   /** Меняется вместе с фамилией и её отметками: по нему карта решает, рисовать ли путь заново. */
@@ -24,16 +24,15 @@ export type FamilyPath = {
 
 export const VLADIKAVKAZ: PathPlace = { latitude: 43.02, longitude: 44.68 };
 
-/** «Тли (Мамисонское ущелье) — где жили Суановы» → «Тли»; «Стур-Дигора» остаётся как есть. */
-export function villageLabel(raw: string) {
-  return raw.split(/\s*\(|\s+[—–-]\s+|,\s*/)[0]?.trim() ?? "";
-}
-
 type Mark = { country: string; city: string | null; latitude: number | null; longitude: number | null };
 
-export function familyPath(family: { name: string; slug: string }, homeVillages: ReadonlyArray<string> | null | undefined, marks: ReadonlyArray<Mark>): FamilyPath {
-  const names = [...new Map((homeVillages ?? []).map(villageLabel).filter(Boolean).map((name) => [placeKey(name), name])).values()];
-  const villages = names.map((name) => ({ name, center: villageCenter(name) }));
+export function familyPath(
+  family: { name: string; slug: string },
+  details: { home_villages: ReadonlyArray<string> | null; region?: string | null } | null | undefined,
+  marks: ReadonlyArray<Mark>,
+): FamilyPath {
+  const all = (details?.home_villages ?? []).flatMap((raw) => homePlaces(raw, details?.region ?? ""));
+  const villages = [...new Map(all.map((village) => [placeKey(village.name), village])).values()];
   const origins = villages.flatMap((village) => (village.center ? [village.center] : []));
   const origin = origins[0] ?? VLADIKAVKAZ;
   const near = (a: PathPlace, b: PathPlace) => Math.abs(a.latitude - b.latitude) < 5e-4 && Math.abs(a.longitude - b.longitude) < 5e-4;

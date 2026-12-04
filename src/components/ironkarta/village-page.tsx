@@ -38,7 +38,7 @@ export function VillagePage({
   const about = ownCards.find((card) => card.type === "village");
   const history = ownCards.filter((card) => card.type === "legend" || card.type === "version");
   const sources = ownCards.filter((card) => card.source_title || card.type === "document");
-  const place = villageCenter(village.name);
+  const place = villageCenter(village.name, village.region);
   const point: MapPoint | null = place
     ? {
         id: village.slug,

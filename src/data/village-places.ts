@@ -2,33 +2,147 @@ import borders from "@/data/ossetia-borders.json";
 import { placeKey } from "@/lib/villages";
 import type { MapFocus } from "@/lib/map-geo";
 
-type Place = { name: string; latitude: number; longitude: number };
+type Place = {
+  name: string;
+  latitude: number;
+  longitude: number;
+  /** Одноимённые селения в разных ущельях: точка подходит, только если регион фамилии содержит одно из слов. */
+  regions?: string[];
+  /** «Верхний X» поставлен в точку X: самого селения в OSM нет. */
+  approx?: boolean;
+};
 
 // Settlement centers used to place pins. Names match catalog spellings.
 const places: Place[] = [
-  { name: "Владикавказ", latitude: 43.0367, longitude: 44.6678 },
-  { name: "Беслан", latitude: 43.1917, longitude: 44.5436 },
-  { name: "Алагир", latitude: 43.0417, longitude: 44.2222 },
-  { name: "Ардон", latitude: 43.1758, longitude: 44.2953 },
-  { name: "Дигора", latitude: 43.1567, longitude: 44.155 },
   { name: "Моздок", latitude: 43.7436, longitude: 44.6519 },
-  { name: "Чикола", latitude: 43.191, longitude: 43.921 },
-  { name: "Гизель", latitude: 43.048, longitude: 44.568 },
+  { name: "Дигора", latitude: 43.16, longitude: 44.15847 },
   { name: "Ногир", latitude: 43.078, longitude: 44.633 },
   { name: "Михайловское", latitude: 43.098, longitude: 44.612 },
   { name: "Октябрьское", latitude: 43.062, longitude: 44.742 },
-  { name: "Архон", latitude: 43.116, longitude: 44.37 },
-  { name: "Дзуарикау", latitude: 42.97, longitude: 44.4 },
   { name: "Фиагдон", latitude: 42.833, longitude: 44.306 },
   { name: "Кармадон", latitude: 42.835, longitude: 44.487 },
-  { name: "Мизур", latitude: 42.852, longitude: 43.996 },
   { name: "Бурон", latitude: 42.793, longitude: 43.938 },
-  { name: "Зарамаг", latitude: 42.694, longitude: 43.96 },
-  { name: "Тли", latitude: 42.6658, longitude: 43.8919 },
   { name: "Цхинвал", latitude: 42.2257, longitude: 43.9701 },
   { name: "Цхинвали", latitude: 42.2257, longitude: 43.9701 },
   { name: "Дзау", latitude: 42.399, longitude: 43.924 },
   { name: "Квайса", latitude: 42.532, longitude: 43.638 },
+  // Родовые селения из family_details.home_villages: Nominatim (OSM), только в границах Осетии, проверено вручную.
+  { name: "Абана", latitude: 42.60452, longitude: 44.38887, regions: ["тырсыгом", "трусов"] }, // აბანო — place/isolated_dwelling, ирон.: Абана (Казбегский муниципалитет, Мцхета-Мтианети)
+  { name: "Алагир", latitude: 43.03984, longitude: 44.22045 }, // place/town, ирон.: Алагир (Алагирское городское поселение, Алагирский район)
+  { name: "Ардон", latitude: 43.17581, longitude: 44.30555 }, // place/town, ирон.: Æрыдон (Ардонское городское поселение, Ардонский район)
+  { name: "Архон", latitude: 42.82659, longitude: 44.11684 }, // place/hamlet, ирон.: Æрхон (Мизурское сельское поселение, Алагирский район)
+  { name: "Ахсау", latitude: 42.95498, longitude: 43.72266 }, // place/hamlet, ирон.: Æхсæу (Гуларское сельское поселение, Ирафский район)
+  { name: "Бад", latitude: 42.82168, longitude: 44.05113 }, // place/hamlet, ирон.: Бад (Мизурское сельское поселение, Алагирский район)
+  { name: "Барзикау", latitude: 42.84176, longitude: 44.31044 }, // place/hamlet, ирон.: Барзыхъæу (Фиагдонское сельское поселение, Алагирский район)
+  { name: "Батако", latitude: 43.37956, longitude: 44.53803 }, // place/village, ирон.: Батæхъо (Батакоевское сельское поселение, Правобережный район)
+  { name: "Беслан", latitude: 43.1918, longitude: 44.54396 }, // place/town, ирон.: Беслæн (Бесланское городское поселение, Правобережный район)
+  { name: "Брут", latitude: 43.2674, longitude: 44.44406 }, // place/village, ирон.: Брут (Брутское сельское поселение, Правобережный район)
+  { name: "Верхний Згид", latitude: 42.86958, longitude: 43.95969 }, // place/hamlet, ирон.: Уæллаг Зджыд (Мизурское сельское поселение, Алагирский район)
+  { name: "Верхний Кусджыта", latitude: 42.46721, longitude: 44.05362, approx: true }, // приблизительно: Кусджыта
+  { name: "Верхний Мизур", latitude: 42.86571, longitude: 44.07879 }, // place/locality (Гусойта, Мизурское сельское поселение)
+  { name: "Верхний Суадаг", latitude: 43.04585, longitude: 44.27812, approx: true }, // приблизительно: Суадаг
+  { name: "Верхний Фаснал", latitude: 42.93642, longitude: 43.81831, approx: true }, // приблизительно: Фаснал
+  { name: "Верхняя Саниба", latitude: 43.01025, longitude: 44.55984 }, // place/village, ирон.: Уæллаг Саниба (Верхнесанибанское сельское поселение, Пригородный район)
+  { name: "Владикавказ", latitude: 43.02459, longitude: 44.68211 }, // place/city, ирон.: Дзæуджыхъæу (городской округ Владикавказ, Северная Осетия — Алания)
+  { name: "Галиат", latitude: 42.92157, longitude: 43.84777 }, // place/hamlet (Галиатское сельское поселение, Ирафский район)
+  { name: "Гизель", latitude: 43.04353, longitude: 44.56781 }, // place/village, ирон.: Джызæл (Гизельское сельское поселение, Пригородный район)
+  { name: "Горный Карца", latitude: 42.92301, longitude: 44.2924 }, // Карца — place/hamlet (Алагирский район, Северная Осетия — Алания)
+  { name: "Гули", latitude: 42.85991, longitude: 44.3025 }, // Гули — place/hamlet (Фиагдонское сельское поселение, Алагирский район)
+  { name: "Гуркумта", latitude: 42.68118, longitude: 44.05211 }, // place/locality, ирон.: Гуыркъуымтæ (Елгона, Нарское сельское поселение)
+  { name: "Гусара", latitude: 42.9305, longitude: 44.36367 }, // Гусыра — place/hamlet, ирон.: Гуысыра (Алагирский район, Северная Осетия — Алания)
+  { name: "Гыццыл Гуфта", latitude: 42.34598, longitude: 43.91027 }, // place/hamlet, ирон.: Гыццыл Гуфта (Кодибин, Дзауский район)
+  { name: "Дагом", latitude: 42.86132, longitude: 44.18578, regions: ["алагир"] }, // Дагом — place/hamlet, ирон.: Дагом (Унальское сельское поселение, Алагирский район)
+  { name: "Даллагкау", latitude: 42.85048, longitude: 44.31035 }, // place/hamlet, ирон.: Дæллагхъæу (Фиагдонское сельское поселение, Алагирский район)
+  { name: "Дарг-Кох", latitude: 43.26741, longitude: 44.35987 }, // place/village, ирон.: Хъахъхъæдур (Дарг-Кохское сельское поселение, Кировский район)
+  { name: "Даргавс", latitude: 42.83688, longitude: 44.43866 }, // place/village, ирон.: Дæргъæвс (Даргавское сельское поселение, Пригородный район)
+  { name: "Джимара", latitude: 42.6393, longitude: 44.33268, regions: ["трусов"] }, // ჯიმარა — place/hamlet, ирон.: Джимара (Казбегский муниципалитет, Мцхета-Мтианети)
+  { name: "Джими", latitude: 42.83094, longitude: 44.1777 }, // place/locality (Алагирский район, Северная Осетия — Алания)
+  { name: "Дзивгис", latitude: 42.87717, longitude: 44.31371 }, // place/hamlet, ирон.: Дзывгъис (Фиагдонское сельское поселение, Алагирский район)
+  { name: "Дзимыр", latitude: 42.1561, longitude: 44.32435 }, // Ног Дзимыр — place/hamlet, ирон.: Ног Дзимыр (Цолд, Ленингор)
+  { name: "Дзинага", latitude: 42.89864, longitude: 43.70397 }, // place/village, ирон.: Дзынагъа (Гуларское сельское поселение, Ирафский район)
+  { name: "Дзомаг", latitude: 42.56606, longitude: 44.04581 }, // Уæллаг Дзомагъ — place/locality, ирон.: Уæллаг Дзомагъ (Дзауский район, Южная Осетия)
+  { name: "Дзуарикау", latitude: 42.84474, longitude: 44.33056, regions: ["куртатин"] }, // Дзуарикау — place/hamlet (Фиагдонское сельское поселение, Алагирский район)
+  { name: "Донисар", latitude: 42.86224, longitude: 44.19868 }, // place/locality, ирон.: Донысæр (Унальское сельское поселение, Алагирский район)
+  { name: "Донифарс", latitude: 43.00097, longitude: 43.76511 }, // place/hamlet (Задалеское сельское поселение, Ирафский район)
+  { name: "Дунта", latitude: 42.90147, longitude: 43.84973, regions: ["дигор", "уаллагком"] }, // Дунта — place/hamlet, ирон.: Дымтæ (Галиатское сельское поселение, Ирафский район)
+  { name: "Дур-Дур", latitude: 43.12613, longitude: 44.02972 }, // place/village, ирон.: Дур-Дур (Дур-Дурское сельское поселение, Дигорский район)
+  { name: "Задалеск", latitude: 43.01077, longitude: 43.7995 }, // Нижний Задалеск — place/hamlet, ирон.: Дæллаг Задæлеск (Задалеское сельское поселение, Ирафский район)
+  { name: "Заманкул", latitude: 43.34679, longitude: 44.40363 }, // place/village, ирон.: Заманхъул (Заманкульское сельское поселение, Правобережный район)
+  { name: "Зарамаг", latitude: 42.69408, longitude: 43.96804 }, // Нижний Зарамаг — place/hamlet, Зарамагское с. п.
+  { name: "Згид", latitude: 42.86958, longitude: 43.95969 }, // Верхний Згид — place/hamlet, ирон.: Уæллаг Зджыд (Мизурское сельское поселение, Алагирский район)
+  { name: "Згил", latitude: 42.65739, longitude: 43.82715 }, // place/hamlet, ирон.: Згъил (Зарамагское сельское поселение, Алагирский район)
+  { name: "Зильги", latitude: 43.23325, longitude: 44.52482 }, // Зильга — place/village, ирон.: Зилгæ (Зильгинское сельское поселение, Правобережный район)
+  { name: "Кадат", latitude: 42.83939, longitude: 44.27712 }, // place/locality (Фиагдонское сельское поселение, Алагирский район)
+  { name: "Кадгарон", latitude: 43.12991, longitude: 44.33067 }, // place/village, ирон.: Хъæдгæрон (Кадгаронское сельское поселение, Ардонский район)
+  { name: "Какадур", latitude: 42.83029, longitude: 44.39827 }, // place/hamlet, ирон.: Хъахъхъæдур (Даргавское сельское поселение, Пригородный район)
+  { name: "Калак", latitude: 42.66176, longitude: 43.83153 }, // place/hamlet, ирон.: Калак (Зарамагское сельское поселение, Алагирский район)
+  { name: "Камата", latitude: 42.95422, longitude: 43.79019 }, // place/hamlet, ирон.: Къаматæ (Махческое сельское поселение, Ирафский район)
+  { name: "Камунта", latitude: 42.90901, longitude: 43.85251 }, // place/hamlet, ирон.: Къæмынтæ (Галиатское сельское поселение, Ирафский район)
+  { name: "Кани", latitude: 42.84485, longitude: 44.50971 }, // place/village, ирон.: Хъæни (Кармадонское сельское поселение, Пригородный район)
+  { name: "Каратикау", latitude: 42.62415, longitude: 44.34987 }, // კართსოფელი — place/hamlet, ирон.: Хъаратыхъæу (Казбегский муниципалитет, Мцхета-Мтианети)
+  { name: "Карца", latitude: 42.92301, longitude: 44.2924, regions: ["куртатин"] }, // Карца — place/hamlet (Алагирский район, Северная Осетия — Алания)
+  { name: "Кахтисар", latitude: 42.87973, longitude: 44.45153 }, // place/hamlet, ирон.: Къæхтысæр (Пригородный район, Северная Осетия — Алания)
+  { name: "Кесатикау", latitude: 42.64419, longitude: 44.11781 }, // place/hamlet, ирон.: Козатыхъæу (Нарское сельское поселение, Алагирский район)
+  { name: "Кобан", latitude: 42.9147, longitude: 44.47819 }, // place/village, ирон.: Хъобан (Кобанское сельское поселение, Пригородный район)
+  { name: "Кола", latitude: 42.47301, longitude: 43.9076 }, // Хъола — place/isolated_dwelling, ирон.: Хъола (Дзауский район, Южная Осетия)
+  { name: "Кора", latitude: 42.82489, longitude: 44.22937, regions: ["куртатин"] }, // Кора — place/locality (Алагирский район, Северная Осетия — Алания)
+  { name: "Кора-Урсдон", latitude: 43.08536, longitude: 44.06949 }, // place/village, ирон.: Урсдон (Кора-Урсдонское сельское поселение, Дигорский район)
+  { name: "Кусджыта", latitude: 42.46721, longitude: 44.05362 }, // Къусджытæ — place/hamlet, ирон.: Къусджытæ (Дзауский район, Южная Осетия)
+  { name: "Ламардон", latitude: 42.83837, longitude: 44.41132 }, // place/hamlet, ирон.: Ламардон (Даргавское сельское поселение, Пригородный район)
+  { name: "Лац", latitude: 42.82539, longitude: 44.29568 }, // place/hamlet (Фиагдонское сельское поселение, Алагирский район)
+  { name: "Лезгор", latitude: 43.01509, longitude: 43.77003 }, // place/hamlet (Задалеское сельское поселение, Ирафский район)
+  { name: "Лесор", latitude: 42.53401, longitude: 43.67937 }, // place/village, ирон.: Лесор (Дзауский район, Южная Осетия)
+  { name: "Лисри", latitude: 42.66927, longitude: 43.8577 }, // place/hamlet, ирон.: Лисри (Зарамагское сельское поселение, Алагирский район)
+  { name: "Луар", latitude: 42.8496, longitude: 44.13311 }, // place/locality (Унальское сельское поселение, Алагирский район)
+  { name: "Малая Гуфта", latitude: 42.34598, longitude: 43.91027 }, // Гыццыл Гуфта — place/hamlet, ирон.: Гыццыл Гуфта (Кодибин, Дзауский район)
+  { name: "Махческ", latitude: 42.96239, longitude: 43.7864 }, // place/village, ирон.: Мæхческ (Махческое сельское поселение, Ирафский район)
+  { name: "Мизур", latitude: 42.85068, longitude: 44.05513 }, // place/village, ирон.: Мызур (Мизурское сельское поселение, Алагирский район)
+  { name: "Моска", latitude: 42.91523, longitude: 43.68206 }, // place/hamlet, ирон.: Москъа (Стур-Дигорское сельское поселение, Ирафский район)
+  { name: "Мсхлеби", latitude: 42.37965, longitude: 43.91131 }, // Хслеб — place/village, ирон.: Хслеб (Дзауский район, Южная Осетия)
+  { name: "Назиджин", latitude: 42.83094, longitude: 44.01487 }, // place/locality (Мизурское сельское поселение, Алагирский район)
+  { name: "Нар", latitude: 42.67988, longitude: 44.02137 }, // place/village, ирон.: Нар (Нарское сельское поселение, Алагирский район)
+  { name: "Нижний Кани", latitude: 42.85111, longitude: 44.51627 }, // place/hamlet (Кармадонское сельское поселение, Пригородный район)
+  { name: "Нижний Нар", latitude: 42.98533, longitude: 43.78389 }, // place/hamlet (Задалеское сельское поселение, Ирафский район)
+  { name: "Ольгинское", latitude: 43.15702, longitude: 44.68913 }, // place/village, ирон.: Уæтæртæ (Ольгинское сельское поселение, Правобережный район)
+  { name: "Ортеви", latitude: 42.29627, longitude: 44.04167 }, // Ортъеу — place/village, ирон.: Ортъеу (Цхинвальский район, Южная Осетия)
+  { name: "Регах", latitude: 42.66354, longitude: 44.03789 }, // place/locality (Нарское сельское поселение, Алагирский район)
+  { name: "Саниба", latitude: 42.8363, longitude: 44.52856 }, // Старая Саниба — place/village, Кармадонское с. п.
+  { name: "Сатат", latitude: 42.68648, longitude: 43.94639 }, // place/hamlet, ирон.: Сатъат (Зарамагское сельское поселение, Алагирский район)
+  { name: "Синдзикау", latitude: 43.10858, longitude: 44.10679 }, // Карман-Синдзикау — place/village, ирон.: Хъарман-Сындзыхъæу (Карман-Синдзикауское сельское поселение, Дигорский район)
+  { name: "Стур-Дигора", latitude: 42.90303, longitude: 43.6536 }, // place/village, ирон.: Стыр Дыгур (Стур-Дигорское сельское поселение, Ирафский район)
+  { name: "Стыр Мизур", latitude: 42.85068, longitude: 44.05513 }, // = Мизур
+  { name: "Суадаг", latitude: 43.04585, longitude: 44.27812 }, // place/village, ирон.: Суадаг (Суадагское сельское поселение, Алагирский район)
+  { name: "Суатиси", latitude: 42.63064, longitude: 44.38216 }, // სუათისი — place/hamlet, ирон.: Суатъис (Казбегский муниципалитет, Мцхета-Мтианети)
+  { name: "Теп", latitude: 42.66075, longitude: 44.31845 }, // ტეფი — place/hamlet, ирон.: Тъеп (Казбегский муниципалитет, Мцхета-Мтианети)
+  { name: "Тиб", latitude: 42.67091, longitude: 43.91062 }, // place/hamlet, ирон.: Тиб (Зарамагское сельское поселение, Алагирский район)
+  { name: "Тибсли", latitude: 42.68865, longitude: 43.98961 }, // place/isolated_dwelling, ирон.: Тибсыли (Зарамагское сельское поселение, Алагирский район)
+  { name: "Тли", latitude: 42.66609, longitude: 43.89311 }, // Тли — place/locality (Зарамагское сельское поселение, Алагирский район)
+  { name: "Тменикау", latitude: 42.82898, longitude: 44.494 }, // place/hamlet, ирон.: Тменыхъæу (Кармадонское сельское поселение, Пригородный район)
+  { name: "Унал", latitude: 42.8615, longitude: 44.14891 }, // Нижний Унал — place/village, Унальское с. п.
+  { name: "Урикау", latitude: 42.82947, longitude: 44.28601 }, // place/hamlet, ирон.: Уырыхъæу (Фиагдонское сельское поселение, Алагирский район)
+  { name: "Урсдон", latitude: 42.87243, longitude: 44.19647, regions: ["алагир"] }, // Урсдон — place/hamlet, ирон.: Урсдон (Унальское сельское поселение, Алагирский район)
+  { name: "Фазикау", latitude: 42.52459, longitude: 43.64319, regions: ["джоджор"] }, // Фæзыхъæу — place/village, ирон.: Фæзыхъæу (Дзауский район, Южная Осетия)
+  { name: "Фаснал", latitude: 42.93642, longitude: 43.81831 }, // place/hamlet, ирон.: Фæснæл (Махческое сельское поселение, Ирафский район)
+  { name: "Ханаз", latitude: 42.99768, longitude: 43.80765 }, // place/locality (Задалеское сельское поселение, Ирафский район)
+  { name: "Харисджин", latitude: 42.8164, longitude: 44.24964 }, // place/hamlet, ирон.: Хæрисджын (Фиагдонское сельское поселение, Алагирский район)
+  { name: "Хидикус", latitude: 42.82307, longitude: 44.27966 }, // place/hamlet, ирон.: Хидыхъус (Фиагдонское сельское поселение, Алагирский район)
+  { name: "Хинцаг", latitude: 42.86221, longitude: 44.4514 }, // Цагат Хинцаг — landuse/residential, ирон.: Цæгат Хынцæг (Пригородный район, Северная Осетия — Алания)
+  { name: "Холст", latitude: 42.82836, longitude: 44.1497 }, // place/hamlet, ирон.: Холыст (Унальское сельское поселение, Алагирский район)
+  { name: "Хонсар", latitude: 42.90504, longitude: 43.84328 }, // historic/ruins (90Н-009, Камунта)
+  { name: "Христиановское", latitude: 43.16, longitude: 44.15847 }, // Дигора — place/town (бывшее Христиановское)
+  { name: "Хумалаг", latitude: 43.2412, longitude: 44.47214 }, // place/village, ирон.: Хуымæллæг (Хумалагское сельское поселение, Правобережный район)
+  { name: "Хумалак", latitude: 43.2412, longitude: 44.47214 }, // = Хумалаг
+  { name: "Хуце", latitude: 42.41253, longitude: 43.95717 }, // Хуыцъе — place/village, ирон.: Хуыцъе (Дзауский район, Южная Осетия)
+  { name: "Цамад", latitude: 42.86244, longitude: 44.17503, regions: ["алагир"] }, // Цамад — place/hamlet, ирон.: Цъамад (Унальское сельское поселение, Алагирский район)
+  { name: "Цамад", latitude: 42.45667, longitude: 43.90258, regions: ["южная осетия"] }, // Цъамад — place/isolated_dwelling, ирон.: Цъамад (Дзауский район, Южная Осетия)
+  { name: "Цей", latitude: 42.80541, longitude: 43.94746 }, // Нижний Цей — place/hamlet, Цейское с. п.
+  { name: "Цимити", latitude: 42.8336, longitude: 44.29248 }, // Цмити — place/hamlet (Фиагдонское сельское поселение, Алагирский район)
+  { name: "Цми", latitude: 42.69438, longitude: 43.98204, regions: ["нарск", "туал"] }, // Цми — place/hamlet, ирон.: Цыми (Зарамагское сельское поселение, Алагирский район)
+  { name: "Цмити", latitude: 42.8336, longitude: 44.29248, regions: ["куртатин"] }, // Цмити — place/hamlet (Фиагдонское сельское поселение, Алагирский район)
+  { name: "Чесельт", latitude: 42.47587, longitude: 43.92548 }, // Чеселт — place/hamlet, ирон.: Чеселт (Дзауский район, Южная Осетия)
+  { name: "Чикола", latitude: 43.19814, longitude: 43.9233 }, // place/village, ирон.: Цыкола (Чиколинское сельское поселение, Ирафский район)
+  { name: "Чми", latitude: 42.85161, longitude: 44.63785 }, // place/village, ирон.: Цыми (Затеречный район, городской округ Владикавказ)
+  { name: "Эльхот", latitude: 43.34418, longitude: 44.20113 }, // Эльхотово — place/village, ирон.: Елхот (Эльхотовское сельское поселение, Кировский район)
 ];
 
 const abkhaziaRing = borders.features.find((feature) => feature.properties.name === "Абхазия")?.geometry.coordinates[0] ?? [];
@@ -50,11 +164,59 @@ export function inAbkhazia(latitude: number, longitude: number) {
   return inside;
 }
 
-const byName = new Map(places.map((place) => [placeKey(place.name), place]));
+const byName = new Map<string, Place[]>();
+for (const place of places) byName.set(placeKey(place.name), [...(byName.get(placeKey(place.name)) ?? []), place]);
 
-export function villageCenter(name: string) {
-  const place = byName.get(placeKey(name));
-  return place ? { latitude: place.latitude, longitude: place.longitude } : null;
+function findPlace(name: string, context: string) {
+  const candidates = byName.get(placeKey(name)) ?? [];
+  const where = placeKey(context);
+  return candidates.find((place) => !place.regions) ?? candidates.find((place) => place.regions?.some((word) => where.includes(word))) ?? null;
+}
+
+export type HomePlace = { name: string; center: { latitude: number; longitude: number } | null; approx: boolean };
+
+/**
+ * Одна запись home_villages → отдельные селения: «Брут, Даргавс, Хумалаг», «Луар (Алагирское ущелье) → Тли»,
+ * «Верхний и Нижний Сба», «Тли (Мамисонское ущелье) — где жили Суановы». Скобки и пояснения после тире
+ * не входят в название, но вместе с регионом фамилии помогают выбрать одноимённое селение нужного ущелья.
+ */
+export function splitHomeVillages(raw: string) {
+  const notes = [...raw.matchAll(/\(([^)]*)\)/g)].map((match) => match[1] ?? "");
+  const tail = raw.match(/\s[—–-]\s(.*)$/)?.[1] ?? "";
+  const names = raw
+    .replace(/\([^)]*\)/g, " ")
+    .split(/\s*(?:→|,|;)\s*/)
+    .flatMap((part) => {
+      const clean = part.split(/\s[—–-]\s/)[0]!.replace(/\s+/g, " ").replace(/^(?:позже|ранее)\s+/i, "").trim();
+      const pair = clean.match(/^(Верхн\S+)\s+и\s+(Нижн\S+)\s+(.+)$/);
+      return pair ? [`${pair[1]} ${pair[3]}`, `${pair[2]} ${pair[3]}`] : clean.split(/\s+и\s+/);
+    })
+    .map((name) => name.trim())
+    .filter(Boolean);
+  return { names: [...new Map(names.map((name) => [placeKey(name), name])).values()], context: [...notes, tail].join(" ") };
+}
+
+/** Селения записи с координатами (если есть). region — «ущелье / общество» фамилии. */
+export function homePlaces(raw: string, region = ""): HomePlace[] {
+  const split = splitHomeVillages(raw);
+  const { context } = split;
+  // «Закинское ущелье (Кесатикау)»: вместо ущелья селение в скобках.
+  const names = split.names.flatMap((name) => (/ущелье$/i.test(name) ? [...raw.matchAll(/\(([^)]*)\)/g)].map((match) => (match[1] ?? "").trim()).filter((inner) => byName.has(placeKey(inner))) : [name]));
+  return names.map((name) => {
+    let place = findPlace(name, `${region} ${context}`);
+    // «Верхний X» без своей точки: ставим в X и помечаем как приблизительное.
+    const upper = name.match(/^Верхн\S+\s+(.+)$/);
+    if (!place && upper) {
+      const base = findPlace(upper[1]!, `${region} ${context}`);
+      if (base) place = { ...base, approx: true };
+    }
+    return { name, center: place ? { latitude: place.latitude, longitude: place.longitude } : null, approx: Boolean(place?.approx) };
+  });
+}
+
+/** Точка записи home_villages (первое селение с координатами). */
+export function villageCenter(raw: string, region = "") {
+  return homePlaces(raw, region).find((place) => place.center)?.center ?? null;
 }
 
 export const ossetiaFocus: MapFocus = { latitude: 42.95, longitude: 44.0, spanLat: 2.2, spanLon: 2.6 };

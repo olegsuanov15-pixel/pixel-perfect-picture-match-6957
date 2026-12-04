@@ -1,18 +1,35 @@
 import { describe, expect, it } from "vitest";
-import { familyPath, villageLabel, VLADIKAVKAZ } from "@/lib/family-path";
+import { familyPath, VLADIKAVKAZ } from "@/lib/family-path";
+import { homePlaces, splitHomeVillages, villageCenter } from "@/data/village-places";
 import { arcGroups, arcsBounds, greatCircle } from "@/components/ironkarta/map-arcs";
 
 const mark = (country: string, city: string | null, latitude: number, longitude: number) => ({ country, city, latitude, longitude });
 
 describe("family path", () => {
-  it("cleans village notes", () => {
-    expect(villageLabel("Тли (Мамисонское ущелье) — где жили Суановы")).toBe("Тли");
-    expect(villageLabel("Ксурт — село четырёх братьев-предков")).toBe("Ксурт");
-    expect(villageLabel("Стур-Дигора")).toBe("Стур-Дигора");
+  it("splits village records and drops notes", () => {
+    expect(splitHomeVillages("Тли (Мамисонское ущелье) — где жили Суановы").names).toEqual(["Тли"]);
+    expect(splitHomeVillages("Ксурт — село четырёх братьев-предков").names).toEqual(["Ксурт"]);
+    expect(splitHomeVillages("Стур-Дигора").names).toEqual(["Стур-Дигора"]);
+    expect(splitHomeVillages("Брут, Даргавс, Хумалаг").names).toEqual(["Брут", "Даргавс", "Хумалаг"]);
+    expect(splitHomeVillages("Луар (Алагирское ущелье) → Тли").names).toEqual(["Луар", "Тли"]);
+    expect(splitHomeVillages("Верхний и Нижний Сба").names).toEqual(["Верхний Сба", "Нижний Сба"]);
+    expect(splitHomeVillages("Дагом и Цамад").names).toEqual(["Дагом", "Цамад"]);
+  });
+
+  it("picks a same-name village by the family's gorge", () => {
+    expect(villageCenter("Дагом", "Алагирское ущелье")).not.toBeNull();
+    expect(villageCenter("Дагом", "Трусовское ущелье")).toBeNull();
+    expect(villageCenter("Джимара", "")).toBeNull();
+    expect(villageCenter("Джимара", "Трусовское ущелье")?.latitude).toBeCloseTo(42.6393, 3);
+    expect(villageCenter("Абана (Тырсыгом)")?.longitude).toBeCloseTo(44.38887, 3);
+    expect(villageCenter("Кола и Цамад (Южная Осетия)", "Урсдонское ущелье")?.latitude).toBeCloseTo(42.47301, 3);
+    expect(homePlaces("Кола и Цамад (Южная Осетия)", "Урсдонское ущелье")[1]?.center?.latitude).toBeCloseTo(42.45667, 3);
+    expect(homePlaces("Верхний Фаснал (ранее Дагом)", "Дигорское ущелье")[0]?.approx).toBe(true);
+    expect(villageCenter("Мамисон")).toBeNull();
   });
 
   it("starts from the first located village and counts unique places", () => {
-    const path = familyPath({ name: "Суановы", slug: "suanovy" }, ["Ксурт — село", "Тли (Мамисонское ущелье)"], [
+    const path = familyPath({ name: "Суановы", slug: "suanovy" }, { home_villages: ["Ксурт — село", "Тли (Мамисонское ущелье)"] }, [
       mark("Испания", "Барселона", 41.38, 2.17),
       mark("Испания", "Барселона", 41.38, 2.17),
       mark("Франция", "Париж", 48.85, 2.35),
