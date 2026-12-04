@@ -31,3 +31,4 @@ export function plural(n:number,one:string,few:string,many:string) {
   return a>10&&a<20?many:b===1?one:b>1&&b<5?few:many;
 }
 export function participantLabel(n:number) { return `${n} ${plural(n,'участник','участника','участников')}`; }
+export function marksLabel(n:number) { return `${n} ${plural(n,'отметка','отметки','отметок')}`; }
