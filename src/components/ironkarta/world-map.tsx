@@ -4,6 +4,7 @@ import "maplibre-gl/dist/maplibre-gl.css";
 import borders from "@/data/ossetia-borders.json";
 import type { MapFocus } from "@/lib/map-geo";
 import { plural } from "@/lib/family-normalization";
+import { introAllowed, introProjection, introStart, runIntro, type IntroStats } from "./map-intro";
 
 /* Палитра Иронкарты. Меняется здесь, остальной код карты трогать не нужно. */
 const IK = {
@@ -408,12 +409,18 @@ export function WorldMap({
   points = [],
   showPopup = true,
   focus = null,
+  intro = null,
+  introReplay = false,
 }: {
   selected?: string;
   onSelect?: (point: MapPoint) => void;
   points?: MapPoint[];
   showPopup?: boolean;
   focus?: MapFocus | null;
+  /** Числа для интро главной; null — интро на этой карте не бывает. */
+  intro?: IntroStats | null;
+  /** ?intro=1: показать интро ещё раз, даже если оно уже было. */
+  introReplay?: boolean;
 }) {
   const containerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<MapLibreMap | null>(null);
@@ -425,6 +432,11 @@ export function WorldMap({
   const selectedRef = useRef(selected);
   const pointsRef = useRef(points);
   const appliedFocus = useRef<string | null>(null);
+  const introRef = useRef(intro);
+  const introReplayRef = useRef(introReplay);
+  const introActive = useRef(false);
+  introRef.current = intro;
+  introReplayRef.current = introReplay;
   const [ready, setReady] = useState(false);
   focusRef.current = focus;
   onSelectRef.current = onSelect;
@@ -439,17 +451,22 @@ export function WorldMap({
     if (!container) return;
     let map: MapLibreMap | null = null;
     let cancelled = false;
+    let stopIntro: (() => void) | null = null;
     const observer = new ResizeObserver(() => map?.resize());
     observer.observe(container);
     void import("maplibre-gl").then((maplibre) => {
       if (cancelled || !containerRef.current) return;
       libRef.current = maplibre;
       const start = viewInside(focusRef.current, container);
+      const stats = introRef.current;
+      const playIntro = Boolean(stats) && introAllowed(introReplayRef.current);
+      introActive.current = playIntro;
+      if (playIntro) container.classList.add("is-intro");
       map = new maplibre.Map({
         container,
         style: STYLE,
-        center: start.center,
-        zoom: start.zoom,
+        center: playIntro ? introStart.center : start.center,
+        zoom: playIntro ? introStart.zoom : start.zoom,
         attributionControl: false,
         dragRotate: false,
         pitchWithRotate: false,
@@ -469,6 +486,7 @@ export function WorldMap({
       map.addControl(new maplibre.NavigationControl({ showCompass: false }), "top-right");
       map.addControl(new maplibre.AttributionControl({ compact: false }), "bottom-right");
       mapRef.current = map;
+      if (playIntro) map.once("style.load", () => map?.setProjection(introProjection(container.clientWidth) as never));
       try {
         placeMarkers(map, maplibre, pointsRef.current, selectedRef.current, showPopupRef.current, onSelectRef.current, markersRef.current);
       } catch (error) {
@@ -487,11 +505,27 @@ export function WorldMap({
           if (!map) return;
           placeMarkers(map, maplibre, pointsRef.current, selectedRef.current, showPopupRef.current, onSelectRef.current, markersRef.current);
         });
+        if (playIntro && stats) {
+          const current = map;
+          stopIntro = runIntro({
+            map: current,
+            maplibre,
+            container,
+            stats,
+            finalView: () => viewInside(focusRef.current, container),
+            placeMarkers: () => placeMarkers(current, maplibre, pointsRef.current, selectedRef.current, showPopupRef.current, onSelectRef.current, markersRef.current),
+            markers: () => markersRef.current.values(),
+            onFinish: () => {
+              introActive.current = false;
+            },
+          });
+        }
         setReady(true);
       });
     });
     return () => {
       cancelled = true;
+      stopIntro?.();
       observer.disconnect();
       setReady(false);
       mapRef.current = null;
@@ -505,6 +539,11 @@ export function WorldMap({
     const map = mapRef.current;
     if (!ready || !map) return;
     if (appliedFocus.current === focusKey) return;
+    // Интро само заканчивается на этом виде; первый перелёт не нужен.
+    if (introActive.current && appliedFocus.current === null) {
+      appliedFocus.current = focusKey;
+      return;
+    }
     const first = appliedFocus.current === null;
     appliedFocus.current = focusKey;
     const next = viewInside(focusRef.current, map.getContainer());

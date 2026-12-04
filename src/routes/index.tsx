@@ -27,8 +27,9 @@ function mapMode(value: unknown): MapMode {
 }
 
 export const Route = createFileRoute("/")({
-  validateSearch: (search: Record<string, unknown>): { point?: string | undefined; q?: string; mode?: MapMode } => ({
+  validateSearch: (search: Record<string, unknown>): { point?: string | undefined; q?: string; mode?: MapMode; intro?: 1 | undefined } => ({
     point: typeof search["point"] === "string" ? search["point"] : undefined,
+    intro: search["intro"] === 1 || search["intro"] === "1" ? 1 : undefined,
     q: typeof search["q"] === "string" ? search["q"] : "",
     mode: mapMode(search["mode"]),
   }),
@@ -52,7 +53,7 @@ function matchesVillage(village: VillageRecord, query: string) {
 
 function MapHome() {
   const { data } = useSuspenseQuery(catalogQuery());
-  const { point, q = "", mode = "families" } = Route.useSearch();
+  const { point, q = "", mode = "families", intro } = Route.useSearch();
   const navigate = Route.useNavigate();
   const [add, setAdd] = useState(false);
   const [filters, setFilters] = useState(false);
@@ -154,6 +155,9 @@ function MapHome() {
         selected={point ?? ""}
         showPopup={false}
         focus={focus}
+        // Интро только на общем виде фамилий: не при переходе по ссылке на точку, фамилию или селение.
+        intro={mode === "families" && !point && !q && !country ? { marks: marks.length, countries: countriesCount } : null}
+        introReplay={intro === 1}
         onSelect={(item) => {
           setExpanded(false);
           void navigate({ search: (prev) => ({ ...prev, point: item.id }) });
