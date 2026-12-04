@@ -191,8 +191,8 @@ export function runIntro({
   };
   // Тонкие полупрозрачные дуги от Владикавказа к местам отметок разлетаются вместе с волной и потом гаснут.
   let arcs: ArcSet | null = null;
-  const ARC_GROUPS = 6;
-  const ARC_MS = 1000;
+  const ARC_GROUPS = 10;
+  const ARC_MS = 600;
   const startArcs = () => {
     const origin = { longitude: VLADIKAVKAZ[0], latitude: VLADIKAVKAZ[1] };
     try {
@@ -209,7 +209,10 @@ export function runIntro({
         before: layerId(0),
         autostart: false,
         hiddenUntilStart: true,
+        // Слой скрыт, пока летит камера (иначе плитки дуг нарезаются на каждом зуме); выше зума 4 плитки растягиваются.
         maxzoom: 4,
+        segments: 32,
+        mode: "fade",
       });
     } catch {
       arcs = null;

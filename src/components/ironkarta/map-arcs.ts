@@ -87,13 +87,20 @@ export type ArcOptions = {
   groups?: number;
   /** Сразу нарисованы (prefers-reduced-motion). */
   instant?: boolean;
+  /**
+   * draw — дуга прорисовывается от начала к концу (line-gradient); fade — группы дуг по очереди проявляются
+   * прозрачностью силами самого MapLibre, без JS на каждом кадре (для сотен дуг в интро).
+   */
+  mode?: "draw" | "fade";
+  /** Точек на дугу (по умолчанию 64). */
+  segments?: number;
   /** Слой, под который положить дуги. */
   before?: string;
   /** false — слои создаются сразу (тяжёлый кадр лучше отдать неподвижной карте), прорисовка по start(). */
   autostart?: boolean;
   /** Слои скрыты до start(): источник не нарезается на плитки, пока камера летит (интро). */
   hiddenUntilStart?: boolean;
-  /** Выше этого зума плитки дуг не нарезаются заново, а растягиваются — для тонких дуг этого хватает. */
+  /** Выше этого зума плитки дуг не нарезаются заново, а растягиваются (без упрощения линий). */
   maxzoom?: number;
 };
 
@@ -103,7 +110,7 @@ export type ArcOptions = {
  */
 export function drawArcs(map: MapLibreMap, options: ArcOptions) {
   const lines = options.destinations
-    .map((destination) => greatCircle(options.origin, destination))
+    .map((destination) => greatCircle(options.origin, destination, options.segments))
     .sort((a, b) => a.length - b.length || Math.abs(a[a.length - 1]![0] - a[0]![0]) - Math.abs(b[b.length - 1]![0] - b[0]![0]));
   const groupOf = arcGroups(lines.length, options.groups ?? 12);
   const groupCount = lines.length ? Math.max(...groupOf) + 1 : 0;
@@ -114,8 +121,8 @@ export function drawArcs(map: MapLibreMap, options: ArcOptions) {
 
   map.addSource(sourceId, {
     type: "geojson",
-    lineMetrics: true,
-    ...(options.maxzoom === undefined ? {} : { maxzoom: options.maxzoom }),
+    lineMetrics: options.mode !== "fade",
+    ...(options.maxzoom === undefined ? {} : { maxzoom: options.maxzoom, tolerance: 0 }),
     data: {
       type: "FeatureCollection",
       features: lines.map((coordinates, index) => ({ type: "Feature", properties: { group: groupOf[index] ?? 0 }, geometry: { type: "LineString", coordinates } })),
@@ -132,9 +139,9 @@ export function drawArcs(map: MapLibreMap, options: ArcOptions) {
         layout: { "line-cap": "round", "line-join": "round", visibility: options.hiddenUntilStart ? "none" : "visible" },
         paint: {
           "line-width": options.width,
-          "line-opacity": options.opacity,
+          "line-opacity": options.mode === "fade" && !options.instant ? 0 : options.opacity,
           "line-opacity-transition": { duration: 0, delay: 0 },
-          "line-gradient": gradientAt(options.color, options.instant ? 1 : 0) as never,
+          ...(options.mode === "fade" ? { "line-color": options.color } : { "line-gradient": gradientAt(options.color, options.instant ? 1 : 0) as never }),
         },
       },
       before,
@@ -154,6 +161,16 @@ export function drawArcs(map: MapLibreMap, options: ArcOptions) {
     void started.then(() => run(resolve));
   });
   function run(resolve: () => void) {
+    if (options.mode === "fade") {
+      layerIds.forEach((layerId, group) => {
+        if (!map.getLayer(layerId)) return;
+        map.setPaintProperty(layerId, "line-opacity-transition", { duration: options.duration, delay: Math.round(group * options.stagger) });
+        map.setPaintProperty(layerId, "line-opacity", options.opacity);
+      });
+      const timer = window.setTimeout(resolve, options.duration + options.stagger * Math.max(0, groupCount - 1));
+      frame = -timer;
+      return;
+    }
     const last = layerIds.map(() => 0);
     const start = performance.now();
     const tick = (now: number) => {
@@ -174,11 +191,20 @@ export function drawArcs(map: MapLibreMap, options: ArcOptions) {
     frame = requestAnimationFrame(tick);
   }
 
+  let revealed = !options.hiddenUntilStart;
+  function reveal() {
+    if (revealed) return;
+    revealed = true;
+    for (const layerId of layerIds) if (map.getLayer(layerId)) map.setLayoutProperty(layerId, "visibility", "visible");
+  }
+
   return {
     lines,
     done,
+    /** Включить слои (ещё прозрачные): источник нарезается сейчас, а не в момент прорисовки. */
+    reveal,
     start: () => {
-      if (options.hiddenUntilStart) for (const layerId of layerIds) if (map.getLayer(layerId)) map.setLayoutProperty(layerId, "visibility", "visible");
+      reveal();
       begin();
     },
     /** Плавно погасить (WebGL-переход прозрачности). */
@@ -193,7 +219,8 @@ export function drawArcs(map: MapLibreMap, options: ArcOptions) {
     remove() {
       if (removed) return;
       removed = true;
-      cancelAnimationFrame(frame);
+      if (frame < 0) window.clearTimeout(-frame);
+      else cancelAnimationFrame(frame);
       try {
         for (const layerId of layerIds) if (map.getLayer(layerId)) map.removeLayer(layerId);
         if (map.getSource(sourceId)) map.removeSource(sourceId);
