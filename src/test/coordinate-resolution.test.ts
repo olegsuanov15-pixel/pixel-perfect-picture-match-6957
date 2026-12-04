@@ -21,3 +21,12 @@ describe('Устойчивое одобрение', () => {
     expect(reviewInput.safeParse({id:'00000000-0000-4000-8000-000000000001',decision:'approved',note:'',coordinates:{latitude:91,longitude:0}}).success).toBe(false);
   });
 });
+import { countryCode } from "@/lib/coordinate-resolution";
+describe("countryCode", () => {
+  it("gives Google an ISO code for Russian country names and none for unrecognised places", () => {
+    expect(countryCode("Испания")).toBe("ES");
+    expect(countryCode("США")).toBe("US");
+    expect(countryCode("Объединённые Арабские Эмираты") ?? countryCode("ОАЭ")).toBeTruthy();
+    expect(countryCode("Южная Осетия")).toBeNull();
+  });
+});

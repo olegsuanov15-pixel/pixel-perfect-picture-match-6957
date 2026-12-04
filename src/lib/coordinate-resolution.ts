@@ -3,12 +3,19 @@ export type Coordinates = { latitude: number; longitude: number };
 export function validCoordinates(coords: Coordinates | null | undefined): coords is Coordinates {
   return Boolean(coords && Number.isFinite(coords.latitude) && Number.isFinite(coords.longitude) && Math.abs(coords.latitude) <= 90 && Math.abs(coords.longitude) <= 180);
 }
-export function countryCenter(country: string): Coordinates | null {
+function findCountry(country: string) {
   const normalized = country.trim().toLocaleLowerCase('ru');
-  const aliases: Record<string, string> = { 'рф': 'RU', 'российская федерация': 'RU', 'сша': 'US', 'англия': 'GB', 'южная корея': 'KR' };
+  const aliases: Record<string, string> = { 'рф': 'RU', 'российская федерация': 'RU', 'сша': 'US', 'англия': 'GB', 'южная корея': 'KR', 'кыргызстан': 'KG' };
   const alias = aliases[normalized];
-  const center = centers.find(c => alias ? c.code === alias : c.names.some(name => name && name.toLocaleLowerCase('ru') === normalized));
+  return centers.find(c => alias ? c.code === alias : c.names.some(name => name && name.toLocaleLowerCase('ru') === normalized));
+}
+export function countryCenter(country: string): Coordinates | null {
+  const center = findCountry(country);
   return center ? { latitude: center.latitude, longitude: center.longitude } : null;
+}
+/** ISO code for Google's country component («Испания» → ES); null for places without one, such as «Южная Осетия». */
+export function countryCode(country: string): string | null {
+  return findCountry(country)?.code ?? null;
 }
 export async function resolveCoordinates(country: string, lookup: () => Promise<Coordinates | null>, manual?: Coordinates) {
   if (validCoordinates(manual)) return { coordinates: manual, source: 'manual' as const };
