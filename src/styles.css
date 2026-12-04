@@ -1765,6 +1765,7 @@ a.lineage-node:focus-visible { outline: 2px solid var(--ring); outline-offset: 2
 .lineage-queue-item { padding: 14px 16px; border: 1px solid var(--border); border-radius: 12px; background: var(--paper); }
 .lineage-queue-item > header { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; }
 .lineage-queue-source { font-size: 13px; color: var(--muted-foreground); }
+.lineage-queue-source a { color: var(--foreground); text-decoration: underline; text-underline-offset: 2px; overflow-wrap: anywhere; }
 .lineage-queue-origin { margin-left: auto; padding: 1px 6px; border: 1px solid var(--border); border-radius: 4px; font-size: 11px; font-weight: 700; }
 .lineage-queue-quote { margin: 10px 0; padding-left: 12px; border-left: 3px solid var(--border); font-size: 15px; line-height: 1.6; max-width: 48rem; }
 .lineage-queue-quote mark { background: color-mix(in oklab, var(--primary) 14%, transparent); color: inherit; border-radius: 3px; padding: 0 2px; }

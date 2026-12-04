@@ -61,4 +61,15 @@ describe("family path", () => {
     expect(arcGroups(5, 2)).toEqual([0, 0, 0, 1, 1]);
     expect(arcGroups(3, 12)).toEqual([0, 1, 2]);
   });
+
+  it("finds villages taken from lostosetia.ru only in the family's gorge", () => {
+    const at = (raw: string, region: string) => homePlaces(raw, region).map((place) => place.center && [place.name, place.center.latitude]);
+    expect(at("Абайтикау (Зака)", "Закинское ущелье; Сбийское ущелье (Южная Осетия)")).toEqual([["Абайтикау", 42.664363]]);
+    expect(at("Андиатыкау (Хилак)", "Куртатинское ущелье")).toEqual([["Андиатыкау", 42.744581]]);
+    expect(at("Джизи", "Куртатинское общество")).toEqual([["Джизи", 42.90235]]);
+    expect(at("Джизи", "")).toEqual([null]);
+    expect(at("Суларта", "Алагирское ущелье")).toEqual([["Суларта", 42.880192]]);
+    expect(at("Тоборза", "Туальское общество · Нарское ущелье")).toEqual([["Тоборза", 42.69798]]);
+    expect(at("Урсдон", "Урсдонское ущелье; Цейское ущелье")).toEqual([["Урсдон", 42.87243]]);
+  });
 });

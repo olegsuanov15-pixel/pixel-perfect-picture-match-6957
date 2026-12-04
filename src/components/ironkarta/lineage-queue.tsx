@@ -135,6 +135,16 @@ export function LineageQueue() {
     if (claim.source_document_id) {
       const doc = documents.get(claim.source_document_id);
       const inferred = claim.reason?.includes("страница вычислена по соседним");
+      const link = !claim.page && claim.source_page_index !== null ? data.pageLinks[`${claim.source_document_id}|${claim.source_page_index}`] : undefined;
+      if (link)
+        return (
+          <>
+            {doc?.citation ?? "Источник из библиотеки"},{" "}
+            <a href={link} target="_blank" rel="noreferrer">
+              {link.replace(/^https:\/\/(www\.)?/, "")}
+            </a>
+          </>
+        );
       return `${doc?.citation ?? "Книга из библиотеки"}, с. ${claim.page ?? "?"}${inferred ? " (вычислено по соседним)" : ""}`;
     }
     const card = claim.source_card_id ? cards.get(claim.source_card_id) : undefined;

@@ -120,7 +120,7 @@ const places: Place[] = [
   { name: "Тменикау", latitude: 42.82898, longitude: 44.494 }, // place/hamlet, ирон.: Тменыхъæу (Кармадонское сельское поселение, Пригородный район)
   { name: "Унал", latitude: 42.8615, longitude: 44.14891 }, // Нижний Унал — place/village, Унальское с. п.
   { name: "Урикау", latitude: 42.82947, longitude: 44.28601 }, // place/hamlet, ирон.: Уырыхъæу (Фиагдонское сельское поселение, Алагирский район)
-  { name: "Урсдон", latitude: 42.87243, longitude: 44.19647, regions: ["алагир"] }, // Урсдон — place/hamlet, ирон.: Урсдон (Унальское сельское поселение, Алагирский район)
+  { name: "Урсдон", latitude: 42.87243, longitude: 44.19647, regions: ["алагир", "урсдон"] }, // Урсдон — place/hamlet, ирон.: Урсдон (Унальское сельское поселение, Алагирский район); lostosetia.ru/object/34 — то же селение Урсдонского ущелья (50 м)
   { name: "Фазикау", latitude: 42.52459, longitude: 43.64319, regions: ["джоджор"] }, // Фæзыхъæу — place/village, ирон.: Фæзыхъæу (Дзауский район, Южная Осетия)
   { name: "Фаснал", latitude: 42.93642, longitude: 43.81831 }, // place/hamlet, ирон.: Фæснæл (Махческое сельское поселение, Ирафский район)
   { name: "Ханаз", latitude: 42.99768, longitude: 43.80765 }, // place/locality (Задалеское сельское поселение, Ирафский район)
@@ -143,6 +143,12 @@ const places: Place[] = [
   { name: "Чикола", latitude: 43.19814, longitude: 43.9233 }, // place/village, ирон.: Цыкола (Чиколинское сельское поселение, Ирафский район)
   { name: "Чми", latitude: 42.85161, longitude: 44.63785 }, // place/village, ирон.: Цыми (Затеречный район, городской округ Владикавказ)
   { name: "Эльхот", latitude: 43.34418, longitude: 44.20113 }, // Эльхотово — place/village, ирон.: Елхот (Эльхотовское сельское поселение, Кировский район)
+  // С lostosetia.ru («Потерянная Осетия»): в OSM этих селений нет, ущелье на сайте совпадает с регионом фамилии.
+  { name: "Абайтикау", latitude: 42.664363, longitude: 44.174591, regions: ["закин", "зака"] }, // lostosetia.ru/object/61 — сторожевая башня Абаевых в Абайтикау, Заккадонское (Закинское) ущелье
+  { name: "Андиатыкау", latitude: 42.744581, longitude: 44.233831, regions: ["куртатин", "хилак"] }, // lostosetia.ru/object/93 — Андиатикау, Фиагдонское ущелье, Куртатинское общество
+  { name: "Джизи", latitude: 42.90235, longitude: 44.40659, regions: ["куртатин"] }, // lostosetia.ru/object/65 — Куртатинское общество
+  { name: "Суларта", latitude: 42.880192, longitude: 44.043984, regions: ["алагир"] }, // lostosetia.ru/object/120 — Ардонское ущелье, Алагирское общество
+  { name: "Тоборза", latitude: 42.69798, longitude: 44.003261, regions: ["туал", "нарск"] }, // lostosetia.ru/object/364 — Нарское ущелье, Туальское общество
 ];
 
 const abkhaziaRing = borders.features.find((feature) => feature.properties.name === "Абхазия")?.geometry.coordinates[0] ?? [];

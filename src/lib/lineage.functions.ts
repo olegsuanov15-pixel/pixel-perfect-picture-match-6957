@@ -32,7 +32,15 @@ export const getLineageQueue = createServerFn({ method: "GET" })
       db.from("surname_cards").select("id,title,source_title,source_url,type"),
     ]);
     if (claims.error || families.error || documents.error || cards.error) throw new Error("Не удалось загрузить очередь связей");
-    return { claims: claims.data, families: families.data, documents: documents.data, cards: cards.data };
+    // Источники-сайты (lostosetia.ru): «печатная страница» — это адрес объекта, в черновике номера страницы нет.
+    const webDocuments = [...new Set(claims.data.filter((c: any) => c.source_document_id && !c.page).map((c: any) => c.source_document_id as string))];
+    const webPages = webDocuments.length
+      ? await db.from("source_pages").select("document_id,page_index,printed_page").in("document_id", webDocuments).like("printed_page", "https://%")
+      : { data: [], error: null };
+    if (webPages.error) throw new Error("Не удалось загрузить очередь связей");
+    const pageLinks: Record<string, string> = {};
+    for (const page of webPages.data as { document_id: string; page_index: number; printed_page: string }[]) pageLinks[`${page.document_id}|${page.page_index}`] = page.printed_page;
+    return { claims: claims.data, families: families.data, documents: documents.data, cards: cards.data, pageLinks };
   });
 
 const ids = z.array(z.string().uuid()).min(1).max(500);
