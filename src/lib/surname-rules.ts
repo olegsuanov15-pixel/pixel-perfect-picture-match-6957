@@ -17,6 +17,33 @@ export const sourceUrl = z.string().trim().max(1000).refine(v => { if (!v) retur
 export const storyInput = z.object({ familyId: z.string().uuid(), kind: z.enum(['share','correction']), text: z.string().trim().min(1,'Добавьте текст истории').max(3000,'Не больше 3000 символов'), sourceUrl: sourceUrl.default(''), contactConsent: z.boolean().default(false), consent: z.literal(true,{message:'Нужно согласие на обработку данных'}), website: z.string().max(200).default('') });
 export const cardInput = z.object({ id: z.string().uuid().optional(), family_id: z.string().uuid(), type: z.enum(['version','legend','document','village']), title: z.string().trim().min(1).max(200), summary: z.string().trim().min(1).max(400), source_title: z.string().trim().max(200), source_url: sourceUrl, sort_order: z.number().int().min(0), status: z.enum(['draft','published']), origin: z.enum(['admin','user','ai']) });
 export type SurnameCard = z.infer<typeof cardInput>;
+
+/** «Гутнов Ф. Х., …» → «Гутнов»: the author at the head of a citation. */
+export function citationAuthor(source: string) {
+  return source.trim().match(/^(\p{Lu}\p{Ll}+(?:-\p{Lu}\p{Ll}+)?)\s+\p{Lu}\.\s?(?:\p{Lu}\.)?/u)?.[1] ?? "";
+}
+/** A printed edition (book, collection, issue), as opposed to a web page such as «Потерянная Осетия: Тли». */
+export function citesEdition(source: string) {
+  return Boolean(citationAuthor(source)) || /(?<!\p{L})(?:с\.\s?\d|Вып\.|сост\.|изд\.|ISBN)/u.test(source);
+}
+/**
+ * House rules for a card (owner, 4 Dec 2026): no author in the title, the source only in the caption,
+ * and a printed edition always with its year. Returns the problem in words, or null.
+ */
+export function cardRuleError(card: { title: string; source_title: string }): string | null {
+  const author = citationAuthor(card.source_title);
+  const stem = author.length > 4 ? author.slice(0, -1) : author;
+  if (/(?<!\p{L})\p{Lu}\.\s?(?:\p{Lu}\.\s?)?\p{Lu}\p{Ll}+/u.test(card.title) || (stem && card.title.toLowerCase().includes(stem.toLowerCase())))
+    return "Уберите автора из заголовка: автор и издание указываются только в подписи источника";
+  if (citesEdition(card.source_title) && !/(?<!\d)(1[5-9]|20)\d\d(?!\d)/.test(card.source_title))
+    return "Укажите год издания в подписи источника, например «Гутнов Ф. Х., «Осетинские фамилии», 2012, с. 365»";
+  return null;
+}
+/** The card as it may be saved: the same fields plus the house rules. */
+export const cardSave = cardInput.superRefine((card, ctx) => {
+  const problem = cardRuleError(card);
+  if (problem) ctx.addIssue({ code: "custom", message: problem, path: [/автор/.test(problem) ? "title" : "source_title"] });
+});
 export function groupedCities(marks: MarkRecord[]) {
   const groups = new Map<string,{country:string;city:string|null;count:number}>();
   for (const mark of marks) {

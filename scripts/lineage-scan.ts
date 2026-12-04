@@ -79,6 +79,10 @@ async function books(): Promise<Book[]> {
   return result;
 }
 
+// Правило подписи: черновик ссылается на книгу, а её строка цитаты всегда с годом издания.
+for (const book of await books())
+  if (!book.year || !book.citation.includes(String(book.year))) throw new Error(`У книги «${book.title}» в citation нет года издания`);
+
 const only = option("--families")?.split(",").map((name) => name.trim()).filter(Boolean);
 if (only) for (const name of only) if (!families.some((f) => f.name === name)) throw new Error(`Нет фамилии в базе: ${name}`);
 

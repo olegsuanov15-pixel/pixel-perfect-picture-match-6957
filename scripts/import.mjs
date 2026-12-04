@@ -22,6 +22,11 @@ async function api(method, p, body, extra = {}) {
 
 async function importBook(dir) {
   const info = JSON.parse(fs.readFileSync(path.join(dir, "info.json"), "utf8"));
+  // House rules: the caption (citation) always names the edition year; the book title carries no author.
+  if (!info.publication_year || !String(info.citation ?? "").includes(String(info.publication_year)))
+    throw new Error(`${dir}: в citation нет года издания ${info.publication_year ?? "(год не указан)"}`);
+  const author = String(info.author_or_organization ?? "").match(/^\p{Lu}\p{Ll}+/u)?.[0];
+  if (author && info.title.includes(author)) throw new Error(`${dir}: уберите автора «${author}» из title, он есть в citation`);
   const pages = fs.readFileSync(path.join(dir, "pages.jsonl"), "utf8").trim().split("\n").map(JSON.parse);
   const q = `source_documents?select=id&title=eq.${encodeURIComponent(info.title)}&publication_year=eq.${info.publication_year}`;
   let [doc] = await api("GET", q);
