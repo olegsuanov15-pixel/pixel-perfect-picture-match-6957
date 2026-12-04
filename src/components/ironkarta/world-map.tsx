@@ -4,7 +4,7 @@ import "maplibre-gl/dist/maplibre-gl.css";
 import borders from "@/data/ossetia-borders.json";
 import type { MapFocus } from "@/lib/map-geo";
 import { plural } from "@/lib/family-normalization";
-import { introAllowed, introProjection, introStart, runIntro, type IntroStats } from "./map-intro";
+import { introAllowed, introStart, runIntro, type IntroStats } from "./map-intro";
 
 /* Палитра Иронкарты. Меняется здесь, остальной код карты трогать не нужно. */
 const IK = {
@@ -330,11 +330,14 @@ function placeMarkers(
   store.clear();
   const seen = new Set<string>();
   const items: { point: MapPoint; x: number; y: number }[] = [];
+  // Расстояния для кластеров — в пикселях плоской карты на текущем зуме: на обычной карте это то же, что
+  // map.project, а во время интро (глобус) кластеры получаются такими же, как на обычной главной.
+  const world = 512 * 2 ** map.getZoom();
   for (const point of points) {
     if (point.latitude === null || point.longitude === null || seen.has(point.id)) continue;
     seen.add(point.id);
-    const pixel = map.project([point.longitude, point.latitude]);
-    items.push({ point, x: pixel.x, y: pixel.y });
+    const mercator = maplibre.MercatorCoordinate.fromLngLat([point.longitude, point.latitude]);
+    items.push({ point, x: mercator.x * world, y: mercator.y * world });
   }
   const groups: { x: number; y: number; first: MapPoint; members: MapPoint[] }[] = [];
   for (const item of items) {
@@ -486,9 +489,10 @@ export function WorldMap({
       map.addControl(new maplibre.NavigationControl({ showCompass: false }), "top-right");
       map.addControl(new maplibre.AttributionControl({ compact: false }), "bottom-right");
       mapRef.current = map;
-      if (playIntro) map.once("style.load", () => map?.setProjection(introProjection(container.clientWidth) as never));
+      if (playIntro) map.once("style.load", () => map?.setProjection({ type: "globe" }));
       try {
-        placeMarkers(map, maplibre, pointsRef.current, selectedRef.current, showPopupRef.current, onSelectRef.current, markersRef.current);
+        // Во время интро маркеров нет: точки проявляет слой волны, кластеры ставятся один раз в конце.
+        if (!playIntro) placeMarkers(map, maplibre, pointsRef.current, selectedRef.current, showPopupRef.current, onSelectRef.current, markersRef.current);
       } catch (error) {
         console.error(error);
       }
@@ -500,9 +504,9 @@ export function WorldMap({
         } catch (error) {
           console.error(error);
         }
-        placeMarkers(map, maplibre, pointsRef.current, selectedRef.current, showPopupRef.current, onSelectRef.current, markersRef.current);
+        if (!playIntro) placeMarkers(map, maplibre, pointsRef.current, selectedRef.current, showPopupRef.current, onSelectRef.current, markersRef.current);
         map.on("zoomend", () => {
-          if (!map) return;
+          if (!map || introActive.current) return;
           placeMarkers(map, maplibre, pointsRef.current, selectedRef.current, showPopupRef.current, onSelectRef.current, markersRef.current);
         });
         if (playIntro && stats) {
@@ -512,9 +516,11 @@ export function WorldMap({
             maplibre,
             container,
             stats,
+            points: pointsRef.current.flatMap((point) => (point.latitude === null || point.longitude === null ? [] : [{ latitude: point.latitude, longitude: point.longitude }])),
             finalView: () => viewInside(focusRef.current, container),
-            placeMarkers: () => placeMarkers(current, maplibre, pointsRef.current, selectedRef.current, showPopupRef.current, onSelectRef.current, markersRef.current),
-            markers: () => markersRef.current.values(),
+            accent: IK.accent,
+            paper: IK.road,
+            showMarkers: () => placeMarkers(current, maplibre, pointsRef.current, selectedRef.current, showPopupRef.current, onSelectRef.current, markersRef.current),
             onFinish: () => {
               introActive.current = false;
             },
@@ -555,7 +561,7 @@ export function WorldMap({
   useEffect(() => {
     const map = mapRef.current;
     const maplibre = libRef.current;
-    if (!ready || !map || !maplibre) return;
+    if (!ready || !map || !maplibre || introActive.current) return;
     placeMarkers(map, maplibre, pointsRef.current, selectedRef.current, showPopupRef.current, onSelectRef.current, markersRef.current);
   }, [pointsKey, ready]);
 

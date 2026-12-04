@@ -430,18 +430,14 @@ h1 {
   color: var(--ik-ink, #2b2118);
 }
 .ik-popup .maplibregl-popup-tip { border-top-color: var(--ik-paper, #fbf6ee); border-bottom-color: var(--ik-paper, #fbf6ee); }
-.world-map.is-intro .maplibregl-marker:not(.ik-flash) { visibility: hidden; }
-.ik-appear { animation: ik-appear 420ms cubic-bezier(0.22, 1, 0.36, 1) both; }
-@keyframes ik-appear {
-  from { opacity: 0; scale: 0.55; }
-  to { opacity: 1; scale: 1; }
-}
-.ik-flash { width: 14px; height: 14px; border-radius: 50%; background: var(--ik-accent, #8b1e24); border: 2px solid var(--ik-paper, #fbf6ee); box-shadow: 0 1px 4px rgba(60, 30, 20, 0.35); pointer-events: none; }
-.ik-flash::before, .ik-flash::after { content: ""; position: absolute; inset: -2px; border-radius: 50%; background: var(--ik-accent, #8b1e24); animation: ik-flash 900ms ease-out both; }
-.ik-flash::after { animation-delay: 220ms; }
-@keyframes ik-flash {
-  from { opacity: 0.6; scale: 1; }
-  to { opacity: 0; scale: 5; }
+.world-map.is-intro .maplibregl-marker:not(.ik-flash) { opacity: 0 !important; pointer-events: none; }
+.world-map.is-revealing .maplibregl-marker { transition: opacity 500ms ease; }
+.ik-flash { width: 14px; height: 14px; border-radius: 50%; background: var(--ik-accent, #8b1e24); border: 2px solid var(--ik-paper, #fbf6ee); box-shadow: 0 1px 4px rgba(60, 30, 20, 0.35); pointer-events: none; animation: ik-flash-dot 400ms ease-out both; }
+.ik-flash::before { content: ""; position: absolute; inset: -2px; border-radius: 50%; background: var(--ik-accent, #8b1e24); animation: ik-flash-ring 1000ms cubic-bezier(0.25, 0.6, 0.35, 1) 150ms both; }
+@keyframes ik-flash-dot { from { opacity: 0; scale: 0.6; } }
+@keyframes ik-flash-ring {
+  from { opacity: 0.5; scale: 1; }
+  to { opacity: 0; scale: 4.5; }
 }
 .ik-intro-count {
   position: absolute; z-index: 5; left: 50%; translate: -50% 0;

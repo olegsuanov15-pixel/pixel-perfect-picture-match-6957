@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { INTRO_SEEN_KEY, introAllowed, introProjection } from "@/components/ironkarta/map-intro";
+import { INTRO_SEEN_KEY, introAllowed, waveBands } from "@/components/ironkarta/map-intro";
 
 const motion = (reduce: boolean) => vi.spyOn(window, "matchMedia").mockImplementation((query: string) => ({ matches: reduce && query.includes("reduce"), media: query }) as MediaQueryList);
 
@@ -39,8 +39,16 @@ describe("map intro", () => {
     expect(introAllowed(false)).toBe(false);
   });
 
-  it("is flat exactly at the final zoom and a globe at the start and at Vladikavkaz", () => {
-    expect(introProjection(1440).type).toEqual(["interpolate", ["linear"], ["zoom"], 1.7, "vertical-perspective", 3, "mercator", 5.5, "vertical-perspective"]);
-    expect(introProjection(390).type[5]).toBe(2.5);
+  it("orders the wave by distance from Vladikavkaz", () => {
+    const bands = waveBands([
+      { longitude: 44.68, latitude: 43.02 }, // Владикавказ
+      { longitude: 2.17, latitude: 41.38 }, // Барселона
+      { longitude: 37.62, latitude: 55.75 }, // Москва
+      { longitude: -87.63, latitude: 41.88 }, // Чикаго
+    ]);
+    expect(bands[0]).toBe(0);
+    expect(bands[2]).toBeLessThan(bands[1]!);
+    expect(bands[1]).toBeLessThan(bands[3]!);
+    expect(bands[3]).toBe(15);
   });
 });
