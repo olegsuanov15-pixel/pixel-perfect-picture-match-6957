@@ -38,7 +38,8 @@ async function importBook(dir) {
     }, { Prefer: "return=representation" });
   }
   for (let i = 0; i < pages.length; i += 50) {
-    const batch = pages.slice(i, i + 50).map(({ page_index, printed_page, content }) => ({ document_id: doc.id, page_index, printed_page, content }));
+    // metadata (миграция 20261204150000) есть у страниц сайтов: координаты, ущелье, «Связь с фамилиями», URL.
+    const batch = pages.slice(i, i + 50).map(({ page_index, printed_page, content, metadata }) => ({ document_id: doc.id, page_index, printed_page, content, ...(metadata ? { metadata } : {}) }));
     await api("POST", "source_pages?on_conflict=document_id,page_index", batch, { Prefer: "resolution=merge-duplicates" });
     process.stdout.write(`\r${info.slug}: ${Math.min(i + 50, pages.length)}/${pages.length}`);
   }

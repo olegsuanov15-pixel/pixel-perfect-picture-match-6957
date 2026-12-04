@@ -10,7 +10,7 @@ export type Database = {
   // Allows to automatically instantiate createClient with right options
   // instead of createClient<Database, { PostgrestVersion: 'XX' }>(URL, KEY)
   __InternalSupabase: {
-    PostgrestVersion: "14.18"
+    PostgrestVersion: "17.1"
   }
   public: {
     Tables: {
@@ -20,6 +20,7 @@ export type Database = {
           domain: string
           name: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           domain: string
@@ -41,6 +42,7 @@ export type Database = {
           note: string | null
           village: string | null
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           created_from_claim_id?: string | null
@@ -73,6 +75,7 @@ export type Database = {
           location_key: string
           longitude: number
         }
+        ComputedFields: never
         Insert: {
           latitude: number
           location_key: string
@@ -91,6 +94,7 @@ export type Database = {
           read_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           conversation_id: string
           read_at?: string
@@ -129,6 +133,7 @@ export type Database = {
           reporter_id: string
           status: string
         }
+        ComputedFields: never
         Insert: {
           conversation_id: string
           created_at?: string
@@ -183,6 +188,7 @@ export type Database = {
           status: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           declined_at?: string | null
@@ -229,6 +235,7 @@ export type Database = {
           slug: string
           stub_source_claim_id: string | null
         }
+        ComputedFields: never
         Insert: {
           aliases?: string[]
           canonical_key?: string | null
@@ -265,14 +272,15 @@ export type Database = {
           alias_key: string | null
           family_id: string
         }
+        ComputedFields: never
         Insert: {
           alias: string
-          alias_key?: string | null
+          alias_key?: never
           family_id: string
         }
         Update: {
           alias?: string
-          alias_key?: string | null
+          alias_key?: never
           family_id?: string
         }
         Relationships: [
@@ -297,6 +305,7 @@ export type Database = {
           related_family_names: string[]
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           family_id: string
           home_villages?: string[]
@@ -352,6 +361,7 @@ export type Database = {
           published: boolean
           title: string
         }
+        ComputedFields: never
         Insert: {
           body: string
           created_at?: string
@@ -385,6 +395,7 @@ export type Database = {
           pages: string | null
           source_id: string
         }
+        ComputedFields: never
         Insert: {
           history_id: string
           id?: string
@@ -424,6 +435,7 @@ export type Database = {
           title: string
           url: string | null
         }
+        ComputedFields: never
         Insert: {
           author_or_organization?: string | null
           created_at?: string
@@ -446,7 +458,7 @@ export type Database = {
       }
       lineage_claims: {
         Row: {
-          checks: Json
+          checks: NonNullable<Json>
           created_at: string
           draft_key: string | null
           id: string
@@ -467,9 +479,11 @@ export type Database = {
           subject_ancestor_id: string | null
           subject_family_id: string | null
           subject_name: string | null
+          lineage_claim_checks: Json | null
         }
+        ComputedFields: "lineage_claim_checks"
         Insert: {
-          checks?: Json
+          checks?: NonNullable<Json>
           created_at?: string
           draft_key?: never
           id?: string
@@ -492,7 +506,7 @@ export type Database = {
           subject_name?: string | null
         }
         Update: {
-          checks?: Json
+          checks?: NonNullable<Json>
           created_at?: string
           draft_key?: never
           id?: string
@@ -584,6 +598,7 @@ export type Database = {
           status: string
           user_id: string | null
         }
+        ComputedFields: never
         Insert: {
           city?: string | null
           consent_to_publish?: boolean
@@ -636,6 +651,7 @@ export type Database = {
           id: string
           sender_id: string
         }
+        ComputedFields: never
         Insert: {
           body: string
           conversation_id: string
@@ -674,6 +690,7 @@ export type Database = {
           sent_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           id?: never
           kind: string
@@ -701,6 +718,7 @@ export type Database = {
           last_seen_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           last_seen_at?: string
           user_id: string
@@ -735,6 +753,7 @@ export type Database = {
           status: string
           user_id: string | null
         }
+        ComputedFields: never
         Insert: {
           city?: string | null
           consent_to_publish?: boolean
@@ -780,6 +799,7 @@ export type Database = {
           bucket: string
           last_submission: string
         }
+        ComputedFields: never
         Insert: {
           bucket: string
           last_submission: string
@@ -806,6 +826,7 @@ export type Database = {
           processing_consent_at: string | null
           show_on_map: boolean
         }
+        ComputedFields: never
         Insert: {
           about?: string
           allow_messages?: boolean
@@ -851,6 +872,7 @@ export type Database = {
           accepted_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           accepted_at?: string
           user_id: string
@@ -867,6 +889,7 @@ export type Database = {
           created_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           admin_id?: string | null
           created_at?: string
@@ -887,21 +910,6 @@ export type Database = {
           },
         ]
       }
-      story_submission_limits: {
-        Row: {
-          bucket: string
-          last_submission: string
-        }
-        Insert: {
-          bucket: string
-          last_submission: string
-        }
-        Update: {
-          bucket?: string
-          last_submission?: string
-        }
-        Relationships: []
-      }
       source_documents: {
         Row: {
           author_or_organization: string
@@ -915,6 +923,7 @@ export type Database = {
           title: string
           url: string
         }
+        ComputedFields: never
         Insert: {
           author_or_organization?: string
           citation?: string
@@ -941,6 +950,64 @@ export type Database = {
         }
         Relationships: []
       }
+      source_pages: {
+        Row: {
+          content: string
+          content_norm: string | null
+          document_id: string
+          id: string
+          metadata: NonNullable<Json>
+          page_index: number
+          printed_page: string
+          tsv: unknown
+        }
+        ComputedFields: never
+        Insert: {
+          content: string
+          content_norm?: never
+          document_id: string
+          id?: string
+          metadata?: NonNullable<Json>
+          page_index: number
+          printed_page?: string
+          tsv?: never
+        }
+        Update: {
+          content?: string
+          content_norm?: never
+          document_id?: string
+          id?: string
+          metadata?: NonNullable<Json>
+          page_index?: number
+          printed_page?: string
+          tsv?: never
+        }
+        Relationships: [
+          {
+            foreignKeyName: "source_pages_document_id_fkey"
+            columns: ["document_id"]
+            isOneToOne: false
+            referencedRelation: "source_documents"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      story_submission_limits: {
+        Row: {
+          bucket: string
+          last_submission: string
+        }
+        ComputedFields: never
+        Insert: {
+          bucket: string
+          last_submission: string
+        }
+        Update: {
+          bucket?: string
+          last_submission?: string
+        }
+        Relationships: []
+      }
       story_submissions: {
         Row: {
           contact_consent: boolean
@@ -955,6 +1022,7 @@ export type Database = {
           updated_at: string
           user_id: string | null
         }
+        ComputedFields: never
         Insert: {
           contact_consent?: boolean
           created_at?: string
@@ -1014,6 +1082,7 @@ export type Database = {
           type: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           created_by?: string | null
@@ -1061,12 +1130,62 @@ export type Database = {
           },
         ]
       }
+      surname_mentions: {
+        Row: {
+          created_at: string
+          document_id: string
+          family_id: string
+          hits: number
+          id: string
+          matched_text: string
+          page_index: number
+          snippet: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          document_id: string
+          family_id: string
+          hits?: number
+          id?: string
+          matched_text: string
+          page_index: number
+          snippet: string
+        }
+        Update: {
+          created_at?: string
+          document_id?: string
+          family_id?: string
+          hits?: number
+          id?: string
+          matched_text?: string
+          page_index?: number
+          snippet?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "surname_mentions_document_id_fkey"
+            columns: ["document_id"]
+            isOneToOne: false
+            referencedRelation: "source_documents"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "surname_mentions_family_id_fkey"
+            columns: ["family_id"]
+            isOneToOne: false
+            referencedRelation: "families"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       user_blocks: {
         Row: {
           blocked_id: string
           blocker_id: string
           created_at: string
         }
+        ComputedFields: never
         Insert: {
           blocked_id: string
           blocker_id: string
@@ -1100,6 +1219,7 @@ export type Database = {
           role: Database["public"]["Enums"]["app_role"]
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           id?: string
           role: Database["public"]["Enums"]["app_role"]
@@ -1118,7 +1238,7 @@ export type Database = {
     }
     Functions: {
       blocked_participants: {
-        Args: never
+        Args: Record<PropertyKey, never>
         Returns: {
           display_name: string
           family_name: string
@@ -1139,6 +1259,13 @@ export type Database = {
         Returns: undefined
       }
       family_key: { Args: { v: string }; Returns: string }
+      family_search_stems: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          family_id: string
+          stem: string
+        }[]
+      }
       has_role: {
         Args: {
           _role: Database["public"]["Enums"]["app_role"]
@@ -1149,6 +1276,15 @@ export type Database = {
       is_auto_admin_email: {
         Args: { _confirmed: boolean; _email: string }
         Returns: boolean
+      }
+      lineage_claim_checks: {
+        Args: {
+          c: Omit<
+            Database["public"]["Tables"]["lineage_claims"]["Row"],
+            Database["public"]["Tables"]["lineage_claims"]["ComputedFields"]
+          >
+        }
+        Returns: Json
       }
       lineage_source_is_public: {
         Args: { _card: string; _document: string }
@@ -1173,9 +1309,9 @@ export type Database = {
           user_id: string
         }[]
       }
-      messaging_inbox: { Args: never; Returns: Json }
+      messaging_inbox: { Args: Record<PropertyKey, never>; Returns: Json }
       public_family_participant_counts: {
-        Args: never
+        Args: Record<PropertyKey, never>
         Returns: {
           family_id: string
           participant_count: number
@@ -1190,7 +1326,7 @@ export type Database = {
         }[]
       }
       public_map_points: {
-        Args: never
+        Args: Record<PropertyKey, never>
         Returns: {
           city: string
           consent_to_publish: boolean
@@ -1203,7 +1339,10 @@ export type Database = {
           status: string
         }[]
       }
-      public_participant_count: { Args: never; Returns: number }
+      public_participant_count: {
+        Args: Record<PropertyKey, never>
+        Returns: number
+      }
       report_conversation: {
         Args: {
           _conversation: string
@@ -1218,9 +1357,28 @@ export type Database = {
         Returns: string
       }
       resolve_family: { Args: { _name: string }; Returns: string }
+      resolve_family_id: { Args: { n: string }; Returns: string }
       review_conversation_report: {
         Args: { _ban: boolean; _report: string }
         Returns: undefined
+      }
+      scan_source_mentions: {
+        Args: { _document_id?: string; _family_id?: string }
+        Returns: number
+      }
+      scan_source_mentions_internal: {
+        Args: { _document_id?: string; _family_id?: string }
+        Returns: number
+      }
+      search_sources: {
+        Args: { _limit?: number; _q: string }
+        Returns: {
+          document_id: string
+          page_index: number
+          printed_page: string
+          snippet: string
+          title: string
+        }[]
       }
       send_chat_message: {
         Args: { _body: string; _conversation: string }
@@ -1234,7 +1392,11 @@ export type Database = {
         Args: { _body: string; _target: string }
         Returns: string
       }
-      touch_participant_activity: { Args: never; Returns: undefined }
+      sync_family_relations: { Args: { fid: string }; Returns: undefined }
+      touch_participant_activity: {
+        Args: Record<PropertyKey, never>
+        Returns: undefined
+      }
     }
     Enums: {
       app_role: "admin" | "moderator" | "user"
