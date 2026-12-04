@@ -296,6 +296,7 @@ export type Database = {
       family_details: {
         Row: {
           family_id: string
+          home_village_sources: NonNullable<Json>
           home_villages: string[]
           parent_family_id: string | null
           parent_source_card_id: string | null
@@ -308,6 +309,7 @@ export type Database = {
         ComputedFields: never
         Insert: {
           family_id: string
+          home_village_sources?: NonNullable<Json>
           home_villages?: string[]
           parent_family_id?: string | null
           parent_source_card_id?: string | null
@@ -319,6 +321,7 @@ export type Database = {
         }
         Update: {
           family_id?: string
+          home_village_sources?: NonNullable<Json>
           home_villages?: string[]
           parent_family_id?: string | null
           parent_source_card_id?: string | null

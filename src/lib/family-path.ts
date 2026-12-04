@@ -3,6 +3,17 @@ import { placeKey } from "@/lib/villages";
 
 export type PathPlace = { latitude: number; longitude: number };
 export type PathVillage = { name: string; center: PathPlace | null; approx: boolean };
+/**
+ * Откуда взято селение, если оно не из основной статьи: например, «Потерянная Осетия» со ссылкой на объект.
+ * village — строка из home_villages; context — ущелье и общество по источнику (помогает выбрать одноимённое селение);
+ * name и place — селение из этой строки и его название в village-places.ts, если источник пишет его иначе.
+ */
+export type VillageSource = { village: string; source: string; credit?: string; url: string; kind?: string; context?: string; name?: string; place?: string };
+
+function villageSources(value: unknown): VillageSource[] {
+  if (!Array.isArray(value)) return [];
+  return value.filter((item): item is VillageSource => Boolean(item) && typeof item.village === "string" && typeof item.url === "string" && /^https:\/\//.test(item.url));
+}
 
 export type FamilyPath = {
   /** Меняется вместе с фамилией и её отметками: по нему карта решает, рисовать ли путь заново. */
@@ -18,6 +29,8 @@ export type FamilyPath = {
   /** Дуги идут из Владикавказа: селение не указано или его нет на карте. */
   fromVladikavkaz: boolean;
   destinations: PathPlace[];
+  /** Источник первого селения (точки старта), если оно внесено по стороннему источнику. */
+  source: { credit: string; url: string } | null;
   cities: number;
   countries: number;
 };
@@ -28,12 +41,21 @@ type Mark = { country: string; city: string | null; latitude: number | null; lon
 
 export function familyPath(
   family: { name: string; slug: string },
-  details: { home_villages: ReadonlyArray<string> | null; region?: string | null } | null | undefined,
+  details: { home_villages: ReadonlyArray<string> | null; region?: string | null; home_village_sources?: unknown } | null | undefined,
   marks: ReadonlyArray<Mark>,
 ): FamilyPath {
-  const all = (details?.home_villages ?? []).flatMap((raw) => homePlaces(raw, details?.region ?? ""));
-  const villages = [...new Map(all.map((village) => [placeKey(village.name), village])).values()];
+  const sources = villageSources(details?.home_village_sources);
+  const all = (details?.home_villages ?? []).flatMap((raw) => {
+    const source = sources.find((item) => item.village === raw);
+    const places = source?.name && source.place ? { [source.name]: source.place } : {};
+    return homePlaces(raw, `${details?.region ?? ""} ${source?.context ?? ""}`, places).map((village) => ({ village, source }));
+  });
+  const unique = [...new Map(all.map((item) => [placeKey(item.village.name), item])).values()];
+  const villages = unique.map((item) => item.village);
   const origins = villages.flatMap((village) => (village.center ? [village.center] : []));
+  // Источник показываем у селения, откуда стартует путь.
+  const start = unique.find((item) => item.village.center)?.source ?? (origins.length ? undefined : unique[0]?.source);
+  const source = start ? { credit: start.credit || `источник: «${start.source}»`, url: start.url } : null;
   const origin = origins[0] ?? VLADIKAVKAZ;
   const near = (a: PathPlace, b: PathPlace) => Math.abs(a.latitude - b.latitude) < 5e-4 && Math.abs(a.longitude - b.longitude) < 5e-4;
   const destinations: PathPlace[] = [];
@@ -46,5 +68,5 @@ export function familyPath(
   const cities = new Set(marks.filter((mark) => mark.city?.trim()).map((mark) => `${placeKey(mark.country)}|${placeKey(mark.city ?? "")}`)).size;
   const countries = new Set(marks.map((mark) => placeKey(mark.country))).size;
   const key = [family.slug, ...origins.map((place) => `${place.latitude},${place.longitude}`), "→", ...destinations.map((place) => `${place.latitude.toFixed(3)},${place.longitude.toFixed(3)}`)].join("|");
-  return { key, family: family.name, slug: family.slug, villages, origins, origin, fromVladikavkaz: !origins.length, destinations, cities, countries };
+  return { key, family: family.name, slug: family.slug, villages, origins, origin, fromVladikavkaz: !origins.length, destinations, source, cities, countries };
 }

@@ -72,4 +72,25 @@ describe("family path", () => {
     expect(at("Тоборза", "Туальское общество · Нарское ущелье")).toEqual([["Тоборза", 42.69798]]);
     expect(at("Урсдон", "Урсдонское ущелье; Цейское ущелье")).toEqual([["Урсдон", 42.87243]]);
   });
+
+  it("shows the source of the starting village", () => {
+    const sources = [{ village: "Ход (Ардонское ущелье, Алагирское общество)", source: "Потерянная Осетия", credit: "по данным «Потерянной Осетии»", url: "https://lostosetia.ru/object/47/", kind: "селение" }];
+    const path = familyPath({ name: "Созаевы", slug: "sozaevy" }, { home_villages: ["Ход (Ардонское ущелье, Алагирское общество)"], region: "", home_village_sources: sources }, []);
+    expect(path.source).toEqual({ credit: "по данным «Потерянной Осетии»", url: "https://lostosetia.ru/object/47/" });
+    expect(path.villages[0]?.name).toBe("Ход");
+    expect(path.fromVladikavkaz).toBe(false);
+    expect(familyPath({ name: "Х", slug: "x" }, { home_villages: ["Тли"], home_village_sources: sources }, []).source).toBeNull();
+  });
+
+  it("uses the source's gorge and spelling for a village the family already has", () => {
+    const sources = [
+      { village: "Цымыти", name: "Цымыти", place: "Цмити", context: "Фиагдонское ущелье, Куртатинское общество", source: "Потерянная Осетия", credit: "по данным «Потерянной Осетии»", url: "https://lostosetia.ru/object/403/" },
+      { village: "Дагом → Лезгор (Дигорское ущелье)", context: "Алагирское общество", source: "Потерянная Осетия", credit: "по данным «Потерянной Осетии»", url: "https://lostosetia.ru/object/37/" },
+    ];
+    const without = familyPath({ name: "Караевы", slug: "karaevy" }, { home_villages: ["Цымыти", "Дагом → Лезгор (Дигорское ущелье)"] }, []);
+    expect(without.origins).toHaveLength(1);
+    const path = familyPath({ name: "Караевы", slug: "karaevy" }, { home_villages: ["Цымыти", "Дагом → Лезгор (Дигорское ущелье)"], home_village_sources: sources }, []);
+    expect(path.villages.map((village) => [village.name, village.center?.latitude])).toEqual([["Цымыти", 42.8336], ["Дагом", 42.86132], ["Лезгор", without.villages.find((village) => village.name === "Лезгор")?.center?.latitude]]);
+    expect(path.source?.url).toBe("https://lostosetia.ru/object/403/");
+  });
 });

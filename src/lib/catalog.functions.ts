@@ -25,7 +25,7 @@ export const getCatalog = createServerFn({ method: "GET" })
     const response=await db.rpc("public_map_points");
     if(response.error)throw new Error(response.error.message);
     const marks=publicMarks(response.data);
-    const details=await db.from('family_details').select('family_id,home_villages,region,progenitor');
+    const details=await db.from('family_details').select('family_id,home_villages,home_village_sources,region,progenitor');
     if(details.error)throw new Error(details.error.message);
     const cards=await db.from('surname_cards').select('id,family_id,title,summary,type,sort_order,source_title,source_url').eq('status','published').order('sort_order');
     if(cards.error)throw new Error(cards.error.message);
@@ -77,7 +77,7 @@ export const getFamily = createServerFn({ method: "GET" })
     if(response.error)throw new Error(response.error.message);
     const [cards,details,related,claims,ancestors]=await Promise.all([
       db.from('surname_cards').select('id,family_id,type,title,summary,source_title,source_url,sort_order,status,origin').eq('family_id',family.id).eq('status','published').order('sort_order').order('created_at'),
-      db.from('family_details').select('home_villages,region,related_family_ids,related_family_names,progenitor').eq('family_id',family.id).maybeSingle(),
+      db.from('family_details').select('home_villages,home_village_sources,region,related_family_ids,related_family_names,progenitor').eq('family_id',family.id).maybeSingle(),
       db.from('families').select('id,name,slug,aliases,is_stub').order('name'),
       db.from('lineage_claims').select('id,relation,subject_family_id,subject_ancestor_id,object_family_id,object_ancestor_id,source_card_id,source_document_id,quote,page').eq('status','approved'),
       db.from('ancestors').select('id,name,village'),

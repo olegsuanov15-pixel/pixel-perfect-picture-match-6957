@@ -240,7 +240,20 @@ function MapHome() {
               <span className="min-w-0">
                 <strong>
                   {path.family}
-                  {path.villages.length ? <span className="family-path-from"> · родом из {path.villages.map((village) => village.name).join(", ")}</span> : null}
+                  {path.villages.length ? (
+                    <span className="family-path-from">
+                      {" "}
+                      · родом из {path.villages.map((village) => village.name).join(", ")}
+                      {path.source ? (
+                        <>
+                          {" · "}
+                          <a className="family-path-source" href={path.source.url} target="_blank" rel="noreferrer">
+                            {path.source.credit}
+                          </a>
+                        </>
+                      ) : null}
+                    </span>
+                  ) : null}
                 </strong>
                 {!path.villages.length ? (
                   <small>Родовое селение пока не указано</small>

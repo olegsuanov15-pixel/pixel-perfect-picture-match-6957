@@ -144,11 +144,44 @@ const places: Place[] = [
   { name: "Чми", latitude: 42.85161, longitude: 44.63785 }, // place/village, ирон.: Цыми (Затеречный район, городской округ Владикавказ)
   { name: "Эльхот", latitude: 43.34418, longitude: 44.20113 }, // Эльхотово — place/village, ирон.: Елхот (Эльхотовское сельское поселение, Кировский район)
   // С lostosetia.ru («Потерянная Осетия»): в OSM этих селений нет, ущелье на сайте совпадает с регионом фамилии.
-  { name: "Абайтикау", latitude: 42.664363, longitude: 44.174591, regions: ["закин", "зака"] }, // lostosetia.ru/object/61 — сторожевая башня Абаевых в Абайтикау, Заккадонское (Закинское) ущелье
+  { name: "Абайтикау", latitude: 42.664363, longitude: 44.174591, regions: ["закин", "зака", "заккадон"] }, // lostosetia.ru/object/61 — сторожевая башня Абаевых в Абайтикау, Заккадонское (Закинское) ущелье
   { name: "Андиатыкау", latitude: 42.744581, longitude: 44.233831, regions: ["куртатин", "хилак"] }, // lostosetia.ru/object/93 — Андиатикау, Фиагдонское ущелье, Куртатинское общество
   { name: "Джизи", latitude: 42.90235, longitude: 44.40659, regions: ["куртатин"] }, // lostosetia.ru/object/65 — Куртатинское общество
   { name: "Суларта", latitude: 42.880192, longitude: 44.043984, regions: ["алагир"] }, // lostosetia.ru/object/120 — Ардонское ущелье, Алагирское общество
   { name: "Тоборза", latitude: 42.69798, longitude: 44.003261, regions: ["туал", "нарск"] }, // lostosetia.ru/object/364 — Нарское ущелье, Туальское общество
+  // По «Связи с фамилиями» lostosetia.ru для фамилий без родового селения в базе. Регион — ущелье и общество объекта на сайте.
+  { name: "Бабиат", latitude: 42.671321, longitude: 44.024137, regions: ["нарск", "туальск"] }, // lostosetia.ru/object/196/ — объект-селение; Нарское ущелье, Туальское общество
+  { name: "Бецойта", latitude: 42.811215, longitude: 44.117032, regions: ["архонск", "алагирск"] }, // lostosetia.ru/object/112/ — объект-селение; Архонское ущелье, Алагирское общество
+  { name: "Бирагта", latitude: 42.614053, longitude: 43.928944, regions: ["зругск", "туальск"] }, // lostosetia.ru/object/177/ — объект-селение; Зругское ущелье, Туальское общество
+  { name: "Гулар", latitude: 42.897398, longitude: 43.717383, regions: ["дигорск"] }, // lostosetia.ru/object/252/ — объект-селение; Дигорское общество
+  { name: "Дайкау", latitude: 42.833777, longitude: 44.094781, regions: ["архонск", "алагирск"] }, // lostosetia.ru/object/41/ — объект-селение; Архонское ущелье, Алагирское общество
+  { name: "Джимара", latitude: 42.81557, longitude: 44.3806, regions: ["геналдонск", "тагаурск", "даргав"] }, // place/village, ирон.: Джимара (Даргавское сельское поселение, Пригородный район); на lostosetia.ru/object/17 и /529 — памятники в 0,5 км
+  { name: "Джинат", latitude: 42.604042, longitude: 44.002096, regions: ["нар"] }, // lostosetia.ru/object/205 — «Джинат (Гинат)», объект-селение; в OSM рядом ручей Гинат (Нарское с. п.)
+  { name: "Дзоцита", latitude: 42.687993, longitude: 43.978078 }, // lostosetia.ru/object/160/ — объект-селение; ущелье на сайте не указано
+  { name: "Зинцар", latitude: 42.885373, longitude: 44.166251, regions: ["ардонск", "алагирск"], approx: true }, // lostosetia.ru/object/1201/ — по памятнику, приблизительно; Ардонское ущелье, Алагирское общество
+  { name: "Инджинта", latitude: 42.877271, longitude: 44.178657, regions: ["алагирск"] }, // lostosetia.ru/object/98/ — объект-селение; Алагирское общество
+  { name: "Калантаров", latitude: 43.79001, longitude: 44.554496 }, // lostosetia.ru/object/259/ — объект-селение; ущелье на сайте не указано
+  { name: "Камсхо", latitude: 42.662126, longitude: 43.841025 }, // lostosetia.ru/object/670/ — объект-селение; ущелье на сайте не указано
+  { name: "Кумбулта", latitude: 42.991914, longitude: 43.743929, regions: ["урухск", "дигорск"] }, // lostosetia.ru/object/563/ — объект-селение; Урухское ущелье, Дигорское общество
+  { name: "Курайтта", latitude: 42.856441, longitude: 43.978071, regions: ["садонск", "алагирск"] }, // lostosetia.ru/object/121/ — объект-селение; Садонское ущелье, Алагирское общество
+  { name: "Лекът", latitude: 42.821704, longitude: 44.123901, regions: ["архонск", "алагирск"] }, // lostosetia.ru/object/747/ — объект-селение; Архонское ущелье, Алагирское общество
+  { name: "Мидагкагкау", latitude: 42.8036, longitude: 43.934718, regions: ["цейск", "алагирск"] }, // lostosetia.ru/object/129/ — объект-селение; Цейское ущелье, Алагирское общество
+  { name: "Нижний Зарамаг", latitude: 42.698608, longitude: 43.949385, regions: ["ардонск", "туальск"] }, // lostosetia.ru/object/845/ — объект-селение; Ардонское ущелье, Туальское общество
+  { name: "Ногкау", latitude: 42.868867, longitude: 44.04811, regions: ["ардонск", "алагирск"] }, // lostosetia.ru/object/760/ — объект-селение; Ардонское ущелье, Алагирское общество
+  { name: "Ногкау", latitude: 42.89514, longitude: 43.693799, regions: ["дигорск"] }, // lostosetia.ru/object/713/ — объект-селение; Дигорское общество
+  { name: "Одола", latitude: 42.911413, longitude: 43.670024, regions: ["урухск", "дигорск"] }, // lostosetia.ru/object/847/ — объект-селение; Урухское ущелье, Дигорское общество
+  { name: "Пиева хутор", latitude: 43.951667, longitude: 44.645833 }, // lostosetia.ru/object/1179/ — объект-селение; ущелье на сайте не указано
+  { name: "Сахагката", latitude: 42.869898, longitude: 44.107611, regions: ["ардонск", "алагирск"] }, // lostosetia.ru/object/118/ — объект-селение; Ардонское ущелье, Алагирское общество
+  { name: "Таугазта", latitude: 42.650874, longitude: 43.993677, regions: ["зругск", "алагирск"] }, // lostosetia.ru/object/174/ — объект-селение; Зругское ущелье, Алагирское общество
+  { name: "Уакац", latitude: 42.947947, longitude: 43.803079, regions: ["сонгутидонск", "дигорск"], approx: true }, // lostosetia.ru/object/587/ — по памятнику, приблизительно; Сонгутидонское ущелье, Дигорское общество
+  { name: "Уарце", latitude: 42.67219, longitude: 43.984459 }, // lostosetia.ru/object/163/ — объект-селение; ущелье на сайте не указано
+  { name: "Фараскатта", latitude: 42.970139, longitude: 43.794586, regions: ["сонгутидонск", "дигорск"] }, // lostosetia.ru/object/238/ — объект-селение; Сонгутидонское ущелье, Дигорское общество
+  { name: "Хасита", latitude: 42.603221, longitude: 43.930148, regions: ["зругск", "туальск"] }, // lostosetia.ru/object/179/ — объект-селение; Зругское ущелье, Туальское общество
+  { name: "Ход", latitude: 42.876061, longitude: 44.010782, regions: ["ардонск", "алагирск"] }, // lostosetia.ru/object/47/ — объект-селение; Ардонское ущелье, Алагирское общество
+  { name: "Хутор Большой Осетинский", latitude: 43.947892, longitude: 44.806111 }, // lostosetia.ru/object/1180/ — объект-селение; ущелье на сайте не указано
+  { name: "Цагат Ламардон", latitude: 42.822059, longitude: 44.412827, regions: ["гизельдонск", "тагаурск"] }, // lostosetia.ru/object/67/ — объект-селение; Гизельдонское ущелье, Тагаурское общество
+  { name: "Царгаста", latitude: 42.686431, longitude: 43.938534, regions: ["мамисонск", "туальск"] }, // lostosetia.ru/object/1158/ — объект-селение; Мамисонское ущелье, Туальское общество
+  { name: "Цус", latitude: 42.842752, longitude: 44.064175, regions: ["ардонск", "алагирск"] }, // lostosetia.ru/object/133/ — объект-селение; Ардонское ущелье, Алагирское общество
 ];
 
 const abkhaziaRing = borders.features.find((feature) => feature.properties.name === "Абхазия")?.geometry.coordinates[0] ?? [];
@@ -203,13 +236,17 @@ export function splitHomeVillages(raw: string) {
 }
 
 /** Селения записи с координатами (если есть). region — «ущелье / общество» фамилии. */
-export function homePlaces(raw: string, region = ""): HomePlace[] {
+/**
+ * places: селения, записанные в источнике под другим названием, чем в этой таблице
+ * (например, «Цымыти» на lostosetia.ru — это «Цмити»): ключ — название из записи, значение — название здесь.
+ */
+export function homePlaces(raw: string, region = "", places: Readonly<Record<string, string>> = {}): HomePlace[] {
   const split = splitHomeVillages(raw);
   const { context } = split;
   // «Закинское ущелье (Кесатикау)»: вместо ущелья селение в скобках.
   const names = split.names.flatMap((name) => (/ущелье$/i.test(name) ? [...raw.matchAll(/\(([^)]*)\)/g)].map((match) => (match[1] ?? "").trim()).filter((inner) => byName.has(placeKey(inner))) : [name]));
   return names.map((name) => {
-    let place = findPlace(name, `${region} ${context}`);
+    let place = findPlace(places[name] ?? name, `${region} ${context}`);
     // «Верхний X» без своей точки: ставим в X и помечаем как приблизительное.
     const upper = name.match(/^Верхн\S+\s+(.+)$/);
     if (!place && upper) {
