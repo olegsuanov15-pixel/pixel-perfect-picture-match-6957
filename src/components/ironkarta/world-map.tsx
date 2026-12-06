@@ -245,6 +245,8 @@ export function clusterTitle(group: MapPoint[]) {
     ? `${group.length} ${plural(group.length, "памятник", "памятника", "памятников")}`
     : isAbandonedGroup(group)
     ? `${group.length} ${plural(group.length, "покинутое село", "покинутых села", "покинутых сёл")}`
+    : isVillageGroup(group)
+    ? `${group.length} ${plural(group.length, "селение", "селения", "селений")}`
     : `${group.length} ${plural(group.length, "отметка", "отметки", "отметок")}`;
   return places.size === 1 ? `${[...places][0]} · ${count}` : count;
 }

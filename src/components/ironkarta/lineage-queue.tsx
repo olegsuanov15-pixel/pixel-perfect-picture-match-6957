@@ -1,3 +1,4 @@
+import { plural } from "@/lib/family-normalization";
 import { Fragment, useMemo, useState } from "react";
 import { queryOptions, useMutation, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
@@ -219,7 +220,7 @@ export function LineageQueue() {
                   disabled={mutation.isPending || !claims.some((c) => c.status === "draft")}
                   onClick={(event) => {
                     event.preventDefault();
-                    if (window.confirm(`Создать предка «${name}» и связать с ним ${claims.length} черновиков?`)) mutation.mutate({ data: { action: "ancestor", name } });
+                    if (window.confirm(`Создать предка «${name}» и связать с ним ${claims.length} ${plural(claims.length, "черновик", "черновика", "черновиков")}?`)) mutation.mutate({ data: { action: "ancestor", name } });
                   }}
                 >
                   Создать предка
@@ -308,7 +309,7 @@ export function LineageQueue() {
                   disabled={mutation.isPending || !claims.some((c) => c.status === "draft")}
                   onClick={(event) => {
                     event.preventDefault();
-                    if (window.confirm(`Создать фамилию-заготовку «${name}» и связать с ней ${claims.length} черновиков?`)) mutation.mutate({ data: { action: "stub", name } });
+                    if (window.confirm(`Создать фамилию-заготовку «${name}» и связать с ней ${claims.length} ${plural(claims.length, "черновик", "черновика", "черновиков")}?`)) mutation.mutate({ data: { action: "stub", name } });
                   }}
                 >
                   Создать заготовку

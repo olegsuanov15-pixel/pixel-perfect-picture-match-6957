@@ -40,6 +40,13 @@ describe("cluster on the map", () => {
     expect(clusterTitle(barcelona)).toBe("Барселона · 4 отметки");
     expect(clusterTitle([...barcelona, point("5", "Абаевы", "abaevy", 41.45, 2.25, "Бадалона")])).toBe("5 отметок");
   });
+
+  it("names a cluster of villages as settlements, not marks", () => {
+    const village = (id: string, abandoned = false) =>
+      ({ ...point(id, "Тли", "tli", 42.6, 43.9, "Тли"), id: `village:${id}`, ...(abandoned ? { abandoned: true } : {}) }) as never;
+    expect(clusterTitle([village("a"), village("b"), village("c", true)])).toBe("Тли · 3 селения");
+    expect(clusterTitle([village("a", true), village("b", true)])).toBe("Тли · 2 покинутых села");
+  });
 });
 
 describe("village pulse", () => {

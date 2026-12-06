@@ -1,3 +1,4 @@
+import { plural } from "@/lib/family-normalization";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useSuspenseQuery } from "@tanstack/react-query";
 import { useState } from "react";
@@ -11,6 +12,9 @@ import { Button } from "@/components/ui/button";
 import panorama from "@/assets/caucasus-panorama.jpg";
 
 type StoryTab = "feed" | "families" | "archive";
+
+const materialsLabel = (n: number) =>
+  `${n} ${plural(n, "опубликованный материал", "опубликованных материала", "опубликованных материалов")}`;
 
 export const Route = createFileRoute("/stories")({
   validateSearch: (search: Record<string, unknown>): { tab?: StoryTab } => ({
@@ -78,7 +82,7 @@ function Stories() {
                   <ChevronRight />
                 </h2>
                 <p>{data.cards.find((card) => card.family_id === family.id)?.summary.split(/(?<=[.!?])\s/)[0]}</p>
-                <small>{data.cards.filter((card) => card.family_id === family.id).length} опубликованных материалов</small>
+                <small>{materialsLabel(data.cards.filter((card) => card.family_id === family.id).length)}</small>
               </section>
             </Link>
           ))}

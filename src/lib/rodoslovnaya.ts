@@ -1,3 +1,4 @@
+import { plural } from "./family-normalization";
 import { fromFamily, type Evidence, type LineageNode } from "./lineage";
 import { placeFromEvidence } from "./lineage-place";
 
@@ -72,7 +73,7 @@ export function unknownGenerations(count: number | null) {
       : !teen && last >= 2 && last <= 4
         ? "поколения неизвестны"
         : "поколений неизвестно";
-  return `${count} ${word}`;
+  return `${numberWord(count, "n")} ${word}`;
 }
 
 export type FamilyPlace = { home_villages?: string[] | null; region?: string | null };
@@ -301,28 +302,77 @@ const listRu = (items: string[]) =>
     ? (items[0] ?? "")
     : `${items.slice(0, -1).join(", ")} и ${items[items.length - 1]}`;
 
+const UNITS_M = ["", "один", "два", "три", "четыре", "пять", "шесть", "семь", "восемь", "девять"];
+const UNITS_F = ["", "одна", "две", "три", "четыре", "пять", "шесть", "семь", "восемь", "девять"];
+const TEENS = [
+  "десять",
+  "одиннадцать",
+  "двенадцать",
+  "тринадцать",
+  "четырнадцать",
+  "пятнадцать",
+  "шестнадцать",
+  "семнадцать",
+  "восемнадцать",
+  "девятнадцать",
+];
+const TENS = [
+  "",
+  "",
+  "двадцать",
+  "тридцать",
+  "сорок",
+  "пятьдесят",
+  "шестьдесят",
+  "семьдесят",
+  "восемьдесят",
+  "девяносто",
+];
+
+/** Число словом до 99 в нужном роде: «один брат», «две фамилии», «одно поколение»; дальше цифрами. */
+export function numberWord(n: number, gender: "m" | "f" | "n" = "m") {
+  if (n < 1 || n > 99) return String(n);
+  const units =
+    gender === "f" ? UNITS_F : gender === "n" ? ["", "одно", ...UNITS_M.slice(2)] : UNITS_M;
+  if (n < 10) return units[n]!;
+  if (n < 20) return TEENS[n - 10]!;
+  return [TENS[Math.floor(n / 10)], units[n % 10]].filter(Boolean).join(" ");
+}
+
+/**
+ * Фраза о братьях главного предка. Главный предок и его фамилия всегда в счёте и называются первыми;
+ * брат без своей фамилии называется по имени, но в число фамилий не входит.
+ * «Суан и три его брата, Даур, Цаллаг и Мисик, основали четыре фамилии: Суановых, Дауровых, …»
+ */
+export function brothersPhrase(
+  founder: string,
+  founderFamily: string | null,
+  brothers: { name: string; families: string[] }[],
+) {
+  const n = brothers.length;
+  if (!n) return "";
+  const names = brothers.map((brother) => brother.name);
+  const families = [
+    ...(founderFamily ? [founderFamily] : []),
+    ...brothers.flatMap((brother) => brother.families),
+  ];
+  const who =
+    n === 1
+      ? `${founder} и его брат ${names[0]}`
+      : `${founder} и ${numberWord(n)} его ${plural(n, "брат", "брата", "братьев")}, ${listRu(names)},`;
+  const m = families.length;
+  // Своя фамилия только у одного из них или ни у кого: число фамилий не называем, только братьев.
+  if (m < 2)
+    return n === 1
+      ? `У ${personGenitive(founder)} был брат ${names[0]}`
+      : `У ${personGenitive(founder)} было ${numberWord(n)} ${plural(n, "брат", "брата", "братьев")}: ${listRu(names)}`;
+  return `${who} основали ${numberWord(m, "f")} ${plural(m, "фамилию", "фамилии", "фамилий")}: ${listRu(families.map(familyGenitive))}`;
+}
+
 /**
  * Сводка для анонса на «Обзоре» из одобренных связей: основатель и откуда, братья и их фамилии,
  * фамилии-потомки. Части без данных пропускаются; пустая строка — сказать нечего.
  */
-/** «Три брата основали»: до десяти числом словом, с заглавной буквы (начало фразы). */
-function countWord(n: number, word: string) {
-  const words = [
-    "",
-    "Один",
-    "Два",
-    "Три",
-    "Четыре",
-    "Пять",
-    "Шесть",
-    "Семь",
-    "Восемь",
-    "Девять",
-    "Десять",
-  ];
-  return n <= 10 ? `${words[n]} ${word}` : `${n} ${word}`;
-}
-
 export function teaserSummary(tree: RodoTree): string {
   const parts: string[] = [];
   const families = (node: RodoNode): RodoNode[] =>
@@ -344,20 +394,17 @@ export function teaserSummary(tree: RodoTree): string {
     parts.push(`${tree.mainFamily} пошли от ${familyGenitive(tree.rootFamily)}`);
   const brothers = tree.root.filter((node) => node.role === "brother");
   if (tree.ringOneAncestors && tree.mainAncestor) {
-    const founded = brothers.filter((node) => node.children.some((child) => child.slug));
-    const names = founded.flatMap((node) =>
-      node.children.filter((child) => child.slug).map((child) => child.name),
+    const founderFamily =
+      main?.children.find((child) => child.role === "main" && child.slug)?.name ?? null;
+    const phrase = brothersPhrase(
+      tree.mainAncestor,
+      founderFamily,
+      brothers.map((node) => ({
+        name: node.name,
+        families: node.children.filter((child) => child.slug).map((child) => child.name),
+      })),
     );
-    const n = founded.length;
-    if (n) {
-      const word =
-        n % 10 === 1 && n % 100 !== 11
-          ? "брат основал"
-          : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14)
-            ? "брата основали"
-            : "братьев основали";
-      parts.push(`${countWord(n, word)} ${listRu(names.map(familyGenitive))}`);
-    }
+    if (phrase) parts.push(phrase);
   } else if (!tree.mainFamily && tree.rootFamily) {
     const names = tree.root
       .flatMap((node) => [...(node.slug ? [node] : []), ...families(node)])

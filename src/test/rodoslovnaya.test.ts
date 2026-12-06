@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { LineageNode } from "@/lib/lineage";
 import {
+  brothersPhrase,
   CENTER,
   radialLayout,
   rodoTree,
@@ -192,17 +193,90 @@ describe("chain through an ancestor", () => {
 describe("no mockup placeholders", () => {
   it("says how many generations are unknown in words", () => {
     expect(unknownGenerations(null)).toBe("поколения неизвестны");
-    expect(unknownGenerations(1)).toBe("1 поколение неизвестно");
-    expect(unknownGenerations(3)).toBe("3 поколения неизвестны");
-    expect(unknownGenerations(12)).toBe("12 поколений неизвестно");
+    expect(unknownGenerations(1)).toBe("одно поколение неизвестно");
+    expect(unknownGenerations(3)).toBe("три поколения неизвестны");
+    expect(unknownGenerations(12)).toBe("двенадцать поколений неизвестно");
   });
 });
 
 describe("overview teaser", () => {
   it("summarises founder, brothers and descendant families", () => {
     const text = teaserSummary(rodoTree(root, places, null));
-    expect(text).toMatch(/^Предок Суан из с\. Ксурт\. Два брата основали Дауровых и Мисиковых\./);
+    expect(text).toMatch(
+      /^Предок Суан из с\. Ксурт\. Суан и два его брата, Даур и Мисик, основали три фамилии: Суановых, Дауровых и Мисиковых\./,
+    );
     expect(text).toContain("От Суановых пошли Дзагоевы");
     expect(text).not.toContain("[");
+  });
+});
+
+describe("brothers phrase: every count matches the names next to it", () => {
+  const b = (name: string, family?: string) => ({ name, families: family ? [family] : [] });
+
+  it("Суановы: founder first, all four families counted", () => {
+    const tree = rodoTree(
+      {
+        ...root,
+        children: [...root.children, anc("Цаллаг", [fam("Цаллаговы", "tsallagovy")])],
+      },
+      places,
+      null,
+    );
+    expect(teaserSummary(tree)).toBe(
+      "Предок Суан из с. Ксурт. Суан и три его брата, Даур, Мисик и Цаллаг, основали четыре фамилии: Суановых, Дауровых, Мисиковых и Цаллаговых. От Суановых пошли Дзагоевы и Парастаевы.",
+    );
+  });
+
+  it("one brother", () => {
+    expect(brothersPhrase("Суан", "Суановы", [b("Даур", "Дауровы")])).toBe(
+      "Суан и его брат Даур основали две фамилии: Суановых и Дауровых",
+    );
+  });
+
+  it("declines brothers and families for 2, 3, 4, 5 and 11 brothers", () => {
+    const many = (n: number) =>
+      brothersPhrase(
+        "Суан",
+        "Суановы",
+        Array.from({ length: n }, (_, i) => b(`Брат${i + 1}`, `Фамилия${i + 1}вы`)),
+      );
+    expect(many(2)).toMatch(/^Суан и два его брата, .* основали три фамилии: Суановых, /);
+    expect(many(3)).toMatch(/^Суан и три его брата, .* основали четыре фамилии: /);
+    expect(many(4)).toMatch(/^Суан и четыре его брата, .* основали пять фамилий: /);
+    expect(many(5)).toMatch(/^Суан и пять его братьев, .* основали шесть фамилий: /);
+    expect(many(11)).toMatch(/^Суан и одиннадцать его братьев, .* основали двенадцать фамилий: /);
+    for (const n of [2, 3, 4, 5, 11]) {
+      const text = many(n);
+      const listed = text.split(": ")[1]!.split(/, | и /);
+      expect(listed).toHaveLength(n + 1);
+      expect(listed[0]).toBe("Суановых");
+    }
+  });
+
+  it("five brothers, one without his own family: named, but not counted as a family", () => {
+    expect(
+      brothersPhrase("Суан", "Суановы", [
+        b("Даур", "Дауровы"),
+        b("Мисик", "Мисиковы"),
+        b("Цаллаг", "Цаллаговы"),
+        b("Кудза"),
+        b("Габо", "Габовы"),
+      ]),
+    ).toBe(
+      "Суан и пять его братьев, Даур, Мисик, Цаллаг, Кудза и Габо, основали пять фамилий: Суановых, Дауровых, Мисиковых, Цаллаговых и Габовых",
+    );
+  });
+
+  it("no brothers: nothing about brothers", () => {
+    expect(brothersPhrase("Суан", "Суановы", [])).toBe("");
+    const alone = rodoTree({ ...root, children: [root.children[0]!] }, places, null);
+    expect(teaserSummary(alone)).not.toMatch(/брат/);
+  });
+
+  it("brothers without families of their own: names only, no family count", () => {
+    expect(brothersPhrase("Суан", "Суановы", [b("Даур")])).toBe("У Суана был брат Даур");
+    expect(brothersPhrase("Суан", "Суановы", [b("Даур"), b("Мисик")])).toBe(
+      "У Суана было два брата: Даур и Мисик",
+    );
   });
 });
