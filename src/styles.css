@@ -78,6 +78,11 @@
 }
 
 :root {
+  /* Палитра слоёв карты (docs/pravila-ironkarta.md): цвет чипа фильтра = цвет его точек. */
+  --ik-alive: #4F7A4A;
+  --ik-alive-pulse: #7FB36F;
+  --ik-stone: #8A8173;
+  --ik-ochre: #B07A2A;
   --radius: 0.5rem;
   --source-tradition: oklch(0.947 0.027 130);
   --source-alternative: oklch(0.954 0.024 48);
@@ -421,9 +426,9 @@ h1 {
 .ik-cluster.is-lg { min-width: 42px; height: 42px; font-size: 15px; }
 .ik-cluster.is-xl { min-width: 52px; height: 52px; font-size: 17px; }
 .ik-cluster:hover { filter: brightness(1.1); }
-/* Слой «Памятники»: тёмно-зелёный цвет сайта (--foreground) и силуэт по типу, без пульса отметок. */
+/* Слой «Памятники»: охра, чтобы не путать с живыми сёлами; силуэт по типу, без пульса. */
 .ik-pin.ik-monument {
-  --ik-monument: oklch(0.36 0.05 151);
+  --ik-monument: var(--ik-ochre);
   width: 26px;
   height: 26px;
   display: grid;
@@ -433,26 +438,35 @@ h1 {
 }
 .ik-pin.ik-monument::after { display: none; }
 .ik-pin.ik-monument svg { width: 15px; height: 15px; fill: var(--ik-paper, #fbf6ee); }
-.ik-pin.ik-monument.is-selected { z-index: 4; transform: scale(1.35); box-shadow: 0 0 0 3px var(--ik-paper, #fbf6ee), 0 0 0 6px oklch(0.36 0.05 151 / 0.55), 0 3px 12px rgba(60, 30, 20, 0.4); }
+.ik-pin.ik-monument.is-selected { z-index: 4; transform: scale(1.35); box-shadow: 0 0 0 3px var(--ik-paper, #fbf6ee), 0 0 0 6px rgb(176 122 42 / 0.55), 0 3px 12px rgba(60, 30, 20, 0.4); }
 /* Покинутые сёла: приглушённый серо-коричневый; развалины — пустой кружок, на грани вымирания — наполовину заполненный. */
 .ik-pin.ik-abandoned {
-  --ik-abandoned: oklch(0.5 0.035 62);
+  --ik-abandoned: var(--ik-stone);
   width: 16px;
   height: 16px;
   background: var(--ik-paper, #fbf6ee);
   border: 3px solid var(--ik-abandoned);
   box-shadow: 0 0 0 1.5px var(--ik-paper, #fbf6ee), 0 1px 4px rgba(60, 30, 20, 0.35);
 }
+/* Покинутые неподвижны и чуть прозрачны: «камень». */
+.ik-pin.ik-abandoned { opacity: 0.85; }
+.ik-pin.ik-abandoned.is-selected, .ik-pin.ik-abandoned:hover { opacity: 1; }
 .ik-pin.ik-abandoned.is-dying { background: linear-gradient(to top, var(--ik-abandoned) 50%, var(--ik-paper, #fbf6ee) 50%); }
 .ik-pin.ik-abandoned::after { display: none; }
-.ik-pin.ik-abandoned.is-selected { z-index: 4; transform: scale(1.4); box-shadow: 0 0 0 2px var(--ik-paper, #fbf6ee), 0 0 0 5px oklch(0.5 0.035 62 / 0.45), 0 2px 8px rgba(60, 30, 20, 0.35); }
+.ik-pin.ik-abandoned.is-selected { z-index: 4; transform: scale(1.4); box-shadow: 0 0 0 2px var(--ik-paper, #fbf6ee), 0 0 0 5px rgb(138 129 115 / 0.45), 0 2px 8px rgba(60, 30, 20, 0.35); }
 .ik-cluster.is-abandoned {
-  background: oklch(0.5 0.035 62);
-  box-shadow: 0 0 0 4px oklch(0.5 0.035 62 / 0.22), 0 2px 8px rgba(60, 30, 20, 0.35);
+  background: var(--ik-stone);
+  box-shadow: 0 0 0 4px rgb(138 129 115 / 0.22), 0 2px 8px rgba(60, 30, 20, 0.35);
 }
+/* Живые сёла: травяной зелёный; пульсация — в WebGL (village-pulse.ts), у DOM-точки её нет. */
+.ik-pin.ik-village { --ik-mark: var(--ik-alive); border-color: #FFFFFF; }
+.ik-pin.ik-village::after { display: none; }
+.ik-pin.ik-village.is-selected { box-shadow: 0 0 0 3px #FFFFFF, 0 0 0 6px rgb(79 122 74 / 0.45), 0 2px 8px rgba(60, 30, 20, 0.35); }
+.ik-cluster.is-village { background: var(--ik-alive); border-color: #FFFFFF; box-shadow: 0 0 0 4px rgb(79 122 74 / 0.22), 0 2px 8px rgba(60, 30, 20, 0.35); }
+.ik-cluster.is-abandoned { opacity: 0.92; }
 .ik-cluster.is-monument {
-  background: oklch(0.36 0.05 151);
-  box-shadow: 0 0 0 4px oklch(0.36 0.05 151 / 0.22), 0 2px 8px rgba(60, 30, 20, 0.35);
+  background: var(--ik-ochre);
+  box-shadow: 0 0 0 4px rgb(176 122 42 / 0.22), 0 2px 8px rgba(60, 30, 20, 0.35);
 }
 .ik-pin.is-selected { transform: scale(1.35); }
 .ik-popup .maplibregl-popup-content {
@@ -1629,13 +1643,21 @@ h1 {
   font-size: 12px; font-weight: 600; box-shadow: var(--shadow-soft);
   transition: background-color 160ms ease, color 160ms ease, border-color 160ms ease;
 }
-.monument-chip:hover { border-color: oklch(0.36 0.05 151 / 0.5); }
-.monument-chip[aria-pressed="true"] { background: oklch(0.36 0.05 151); border-color: oklch(0.36 0.05 151); color: var(--paper); }
+.monument-chip { --chip: var(--ik-ochre); display: inline-flex; align-items: center; gap: 6px; }
+.monument-chip.tone-all { --chip: var(--foreground); }
+.monument-chip.tone-alive { --chip: var(--ik-alive); }
+.monument-chip.tone-abandoned { --chip: var(--ik-stone); }
+/* Цвет чипа = цвет его слоя: у неактивного — точка этого цвета, у активного — фон. */
+.monument-chip::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--chip); flex: none; }
+.monument-chip.tone-all::before { display: none; }
+.monument-chip:hover { border-color: color-mix(in srgb, var(--chip) 50%, transparent); }
+.monument-chip[aria-pressed="true"] { background: var(--chip); border-color: var(--chip); color: #FFFFFF; }
+.monument-chip[aria-pressed="true"]::before { background: #FFFFFF; }
 .monument-chip:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
 .monument-card { padding-bottom: 2px; animation: ik-path-card 420ms cubic-bezier(0.22, 1, 0.36, 1) both; }
 .monument-card strong { display: block; font-size: 19px; line-height: 1.25; text-wrap: balance; }
 .monument-card .monument-meta { display: flex; align-items: center; gap: 5px; font-size: 12px; color: var(--muted-foreground); margin-top: 5px; }
-.monument-card .monument-meta svg { width: 13px; height: 13px; flex-shrink: 0; color: oklch(0.36 0.05 151); }
+.monument-card .monument-meta svg { width: 13px; height: 13px; flex-shrink: 0; color: var(--ik-ochre); }
 .monument-families { display: block; margin-top: 10px; font-size: 13px; line-height: 1.55; max-height: 7.8em; overflow-y: auto; }
 .monument-families-label { color: var(--muted-foreground); }
 .monument-families a { color: var(--primary); font-weight: 600; text-decoration: underline; text-underline-offset: 2px; text-decoration-thickness: 1px; }
@@ -1836,7 +1858,7 @@ a.lineage-node:focus-visible { outline: 2px solid var(--ring); outline-offset: 2
 .census-manual ul { margin-top: 8px; max-height: 320px; overflow: auto; font-size: 14px; }
 
 .family-monuments .app-list { margin-bottom: 8px; }
-.family-monuments .app-list-row > svg:first-child { color: oklch(0.36 0.05 151); }
+.family-monuments .app-list-row > svg:first-child { color: var(--ik-ochre); }
 .family-monuments-source { font-size: 12px; color: var(--muted-foreground); }
 .family-monuments-source a { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
 @media (max-width: 700px) {
@@ -1868,8 +1890,8 @@ a.lineage-node:focus-visible { outline: 2px solid var(--ring); outline-offset: 2
   .map-app .maplibregl-ctrl-bottom-right .maplibregl-ctrl-attrib { margin: 0; padding: 0 5px; font-size: 9px; line-height: 15px; background: color-mix(in oklch, var(--paper) 80%, transparent); border-radius: 4px; }
 }
 
-.abandoned-glyph { display: inline-block; width: 11px; height: 11px; border-radius: 50%; border: 2.5px solid oklch(0.5 0.035 62); flex-shrink: 0; }
-.abandoned-glyph.is-dying { background: linear-gradient(to top, oklch(0.5 0.035 62) 50%, transparent 50%); }
+.abandoned-glyph { display: inline-block; width: 11px; height: 11px; border-radius: 50%; border: 2.5px solid var(--ik-stone); flex-shrink: 0; }
+.abandoned-glyph.is-dying { background: linear-gradient(to top, var(--ik-stone) 50%, transparent 50%); }
 .abandoned-card .monument-families { max-height: 9em; }
 .abandoned-monuments { margin-top: 6px; }
 .village-abandoned { display: inline-block; margin-left: 6px; padding: 1px 7px; border-radius: 999px; font-size: 10px; font-weight: 600; letter-spacing: 0.02em; color: oklch(0.42 0.035 62); background: oklch(0.5 0.035 62 / 0.12); vertical-align: 2px; }

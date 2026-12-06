@@ -8,6 +8,7 @@ import { introAllowed, introStart, runIntro, type IntroStats } from "./map-intro
 import { runFamilyPath } from "./family-path-map";
 import { addOssetiaDetail, createTerrainControl, warmShaders } from "./ossetia-detail";
 import type { FamilyPath } from "@/lib/family-path";
+import { createVillagePulse } from "./village-pulse";
 
 /* Палитра Иронкарты. Меняется здесь, остальной код карты трогать не нужно. */
 const IK = {
@@ -59,6 +60,12 @@ const MONUMENT_GLYPH: Record<MonumentKind, string> = {
 
 const isMonumentGroup = (group: MapPoint[]) => group.every((point) => point.monument);
 const isAbandonedGroup = (group: MapPoint[]) => group.every((point) => point.abandoned);
+/** Живое село слоя «Селения» (не покинутое и не отметка фамилии). */
+const isLiveVillage = (point: MapPoint) => point.id.startsWith("village:") && !point.abandoned;
+const isVillageGroup = (group: MapPoint[]) =>
+  group.some(isLiveVillage) && group.every((point) => isLiveVillage(point) || point.abandoned);
+/** Пульсация живых сёл (WebGL) у каждой карты. */
+const pulses = new WeakMap<MapLibreMap, ReturnType<typeof createVillagePulse>>();
 
 function escapeHtml(value: string) {
   return value.replace(/[&<>"']/g, (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[char] ?? char);
@@ -169,7 +176,7 @@ const CLUSTER_RADIUS = 46;
 
 function makePin(point: MapPoint, selectedId: string, onSelect: ((point: MapPoint) => void) | undefined) {
   const el = document.createElement("div");
-  el.className = `ik-pin${point.monument ? ` ik-monument is-${point.monument}` : ""}${point.abandoned ? ` ik-abandoned is-${point.abandoned}` : ""}${point.id === selectedId ? " is-selected" : ""}`;
+  el.className = `ik-pin${isLiveVillage(point) ? " ik-village" : ""}${point.monument ? ` ik-monument is-${point.monument}` : ""}${point.abandoned ? ` ik-abandoned is-${point.abandoned}` : ""}${point.id === selectedId ? " is-selected" : ""}`;
   if (point.monument) el.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${MONUMENT_GLYPH[point.monument]}"/></svg>`;
   el.setAttribute("role", "button");
   el.tabIndex = 0;
@@ -319,7 +326,7 @@ function makeCluster(map: MapLibreMap, maplibre: typeof import("maplibre-gl"), g
   const el = document.createElement("div");
   const count = group.length;
   const asList = clusterOpensAsList(maplibre, group, map.getZoom(), map.getMaxZoom());
-  el.className = `ik-cluster${count >= 100 ? " is-xl" : count >= 20 ? " is-lg" : ""}${isMonumentGroup(group) ? " is-monument" : isAbandonedGroup(group) ? " is-abandoned" : ""}`;
+  el.className = `ik-cluster${count >= 100 ? " is-xl" : count >= 20 ? " is-lg" : ""}${isMonumentGroup(group) ? " is-monument" : isAbandonedGroup(group) ? " is-abandoned" : isVillageGroup(group) ? " is-village" : ""}`;
   el.textContent = String(count);
   el.setAttribute("role", "button");
   el.tabIndex = 0;
@@ -378,6 +385,14 @@ function placeMarkers(
     if (near) near.members.push(item.point);
     else groups.push({ x: item.x, y: item.y, first: item.point, members: [item.point] });
   }
+  // Пульсируют только отдельные точки живых сёл, у кластеров — только цвет.
+  pulses.get(map)?.setPoints(
+    groups.flatMap((group) =>
+      group.members.length === 1 && isLiveVillage(group.first)
+        ? [{ id: group.first.id, longitude: group.first.longitude as number, latitude: group.first.latitude as number }]
+        : [],
+    ),
+  );
   for (const group of groups) {
     if (group.members.length === 1) {
       const point = group.first;
@@ -524,6 +539,7 @@ export function WorldMap({
       map.addControl(new maplibre.NavigationControl({ showCompass: false }), "top-right");
       map.addControl(new maplibre.AttributionControl({ compact: false }), "bottom-right");
       mapRef.current = map;
+      pulses.set(map, createVillagePulse(map));
       if (playIntro) map.once("style.load", () => map?.setProjection({ type: "globe" }));
       try {
         // Во время интро маркеров нет: точки проявляет слой волны, кластеры ставятся один раз в конце.
@@ -537,6 +553,7 @@ export function WorldMap({
           applyIronkartaStyle(map);
           addOssetiaDetail(map);
           addBorders(map);
+          pulses.get(map)?.install();
           map.addControl(createTerrainControl(map), "top-right");
           // Во время интро не компилируем шейдеры подробной карты: это заметно в анимации глобуса.
           if (!playIntro) warmShaders(map);
@@ -575,6 +592,7 @@ export function WorldMap({
       mapRef.current = null;
       appliedFocus.current = null;
       if (map) openLists.get(map)?.();
+      if (map) pulses.get(map)?.destroy();
       map?.remove();
     };
   }, []);

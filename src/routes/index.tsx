@@ -200,7 +200,7 @@ function MapHome() {
                 <button
                   key={item.id}
                   type="button"
-                  className="monument-chip"
+                  className={`monument-chip tone-${item.id}`}
                   aria-pressed={active}
                   onClick={() => void navigate({ search: (prev) => ({ ...prev, villages: item.id === "all" ? undefined : item.id, point: undefined }), replace: true })}
                 >

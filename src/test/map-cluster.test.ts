@@ -41,3 +41,17 @@ describe("cluster on the map", () => {
     expect(clusterTitle([...barcelona, point("5", "Абаевы", "abaevy", 41.45, 2.25, "Бадалона")])).toBe("5 отметок");
   });
 });
+
+describe("village pulse", () => {
+  it("grows the ring about 2.8× and fades it out over the cycle, with per-point phases", async () => {
+    const { pulseBucket, pulseFrame } = await import("@/components/ironkarta/village-pulse");
+    const start = pulseFrame(0, 0);
+    const end = pulseFrame(3199, 0);
+    expect(end.radius / start.radius).toBeGreaterThan(2.7);
+    expect(end.stroke).toBeLessThan(0.01);
+    expect(start.stroke).toBe(1);
+    expect(pulseBucket("village:a")).toBe(pulseBucket("village:a"));
+    const buckets = new Set(Array.from({ length: 50 }, (_, i) => pulseBucket(`village:${i}`)));
+    expect(buckets.size).toBeGreaterThan(5);
+  });
+});
