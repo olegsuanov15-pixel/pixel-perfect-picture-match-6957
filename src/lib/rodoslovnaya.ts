@@ -39,7 +39,14 @@ export type PersonalLine = {
   /** Сколько поколений между ними неизвестно; null — неизвестно сколько («поколения неизвестны»). */
   unknownGenerations: number | null;
   /** От самого раннего к пользователю; последний — сам пользователь. */
-  people: { name: string; short: string; note?: string; archive?: boolean }[];
+  people: {
+    name: string;
+    short: string;
+    note?: string;
+    archive?: boolean;
+    /** Ссылка на архивную запись (Память народа и т. п.); без неё — «по архиву». */
+    archiveUrl?: string;
+  }[];
 };
 
 export type RodoTree = {

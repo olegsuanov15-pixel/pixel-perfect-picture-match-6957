@@ -69,6 +69,18 @@ describe("my line", () => {
       archive: true,
     });
     expect(line.people[2]!.note).toBeUndefined();
+    expect(line.people[0]!.archiveUrl).toBeUndefined();
+    const linked = personalLine(
+      [
+        row(1, { evidence_kind: "archive", evidence_url: "https://pamyat-naroda.ru/heroes/x" }),
+        row(2, { evidence_url: "https://example.org" }),
+      ],
+      "Суан",
+    );
+    expect(linked.people.map((p) => p.archiveUrl)).toEqual([
+      undefined,
+      "https://pamyat-naroda.ru/heroes/x",
+    ]);
     expect(line.place).toBe("Барселона");
   });
 

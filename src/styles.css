@@ -1901,7 +1901,10 @@ h1 {
 .rodo-step-name.is-muted { color: #6B665D; }
 .rodo-step-name.is-root { font-weight: 800; color: #8E2A25; }
 .rodo-step-note { font-size: 13px; color: #6B665D; }
-.rodo-archive { display: inline-block; margin-top: 6px; padding: 2px 9px; border: 1px solid #DDD5C6; border-radius: 6px; font-size: 12px; font-weight: 700; }
+.rodo-archive { display: inline-block; margin-top: 6px; padding: 2px 9px; border: 1px solid #DDD5C6; border-radius: 6px; font-size: 12px; font-weight: 700; color: inherit; text-decoration: none; }
+a.rodo-archive:hover { border-color: #8E2A25; color: #8E2A25; }
+a.rodo-archive:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+.rodo-archive-text { display: inline-block; margin-top: 4px; font-size: 12px; color: #6B665D; }
 .rodo .rodo-primary { display: flex; justify-content: center; align-items: center; min-height: 46px; margin-top: 20px; border-radius: 999px; background: #8E2A25; color: #FFFFFF; font-weight: 700; font-size: 15px; }
 .rodo .rodo-primary:hover { color: #FFFFFF; }
 .rodo-kinship { padding: 22px 24px; }

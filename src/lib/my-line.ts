@@ -91,6 +91,9 @@ export function personalLine(rows: LinePerson[], anchor: string): PersonalLine &
         short: [row.given_name, row.patronymic].filter(Boolean).join(" "),
         ...(note ? { note } : {}),
         archive: row.evidence_kind === "archive",
+        ...(row.evidence_kind === "archive" && row.evidence_url
+          ? { archiveUrl: row.evidence_url }
+          : {}),
       };
     }),
     place: sorted.find((row) => row.generation === 0)?.place ?? "",

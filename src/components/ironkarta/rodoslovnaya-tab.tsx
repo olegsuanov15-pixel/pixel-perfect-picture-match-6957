@@ -699,7 +699,19 @@ function MyLine({ anchorNote, line }: { anchorNote: string; line: MyLineData }) 
               {(you ? line.place : person.note) && (
                 <div className="rodo-step-note">{you ? line.place : person.note}</div>
               )}
-              {person.archive && <span className="rodo-archive">Архивная запись</span>}
+              {person.archive &&
+                (person.archiveUrl ? (
+                  <a
+                    className="rodo-archive"
+                    href={person.archiveUrl}
+                    target="_blank"
+                    rel="noopener noreferrer nofollow"
+                  >
+                    Архивная запись
+                  </a>
+                ) : (
+                  <span className="rodo-archive-text">по архиву</span>
+                ))}
             </div>
           </div>
         );
