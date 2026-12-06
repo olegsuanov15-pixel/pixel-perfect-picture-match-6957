@@ -1,6 +1,6 @@
-/** Page title with the site name once: «Суановы — Иронкарта»; a title that already starts with the name stays as is. */
+/** Page title with the site name once: «Суановы · Иронкарта»; a title that already starts with the name stays as is. */
 export function pageTitle(title: string) {
-  return title.startsWith("Иронкарта") ? title : `${title} — Иронкарта`;
+  return title.startsWith("Иронкарта") ? title : `${title} · Иронкарта`;
 }
 export function pageHead(title: string, description: string) {
   const full = pageTitle(title);

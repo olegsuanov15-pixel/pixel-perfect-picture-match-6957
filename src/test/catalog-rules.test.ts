@@ -71,7 +71,7 @@ describe("surnameSuggestions", () => {
 
 describe("pageTitle", () => {
   it("names the site once", () => {
-    expect(pageTitle("Суановы")).toBe("Суановы — Иронкарта");
-    expect(pageTitle("Иронкарта — цифровая карта Осетии")).toBe("Иронкарта — цифровая карта Осетии");
+    expect(pageTitle("Суановы")).toBe("Суановы · Иронкарта");
+    expect(pageTitle("Иронкарта · цифровая карта Осетии")).toBe("Иронкарта · цифровая карта Осетии");
   });
 });

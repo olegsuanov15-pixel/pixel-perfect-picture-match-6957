@@ -87,12 +87,12 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
     meta: [
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1" },
-      { title: "Иронкарта — свои по всему миру" },
+      { title: "Иронкарта · свои по всему миру" },
       {
         name: "description",
         content: "Карта осетинских фамилий и истории, которые нас объединяют.",
       },
-      { property: "og:title", content: "Иронкарта — свои по всему миру" },
+      { property: "og:title", content: "Иронкарта · свои по всему миру" },
       {
         property: "og:description",
         content: "Карта осетинских фамилий и истории, которые нас объединяют.",

@@ -23,7 +23,7 @@ export const Route = createFileRoute("/village/$slug")({
     pageHead(
       loaderData?.title ?? "Селение",
       loaderData?.region
-        ? `${loaderData.title} — ${loaderData.region}. Фамилии, источники и место на карте Иронкарты.`
+        ? `${loaderData.title}, ${loaderData.region}. Фамилии, источники и место на карте Иронкарты.`
         : "Селение на карте Иронкарты: фамилии и опубликованные источники.",
     ),
   component: VillageRoute,
