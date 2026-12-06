@@ -16,8 +16,7 @@ import { LandscapeHero } from "./landscape-hero";
 import { SourceCard } from "./source-card";
 import { StorySubmission } from "./story-submission";
 import { WorldMap } from "./world-map";
-import { FamilyTree } from "./family-tree";
-import { RodoslovnayaTab } from "./rodoslovnaya-tab";
+import { RodoslovnayaTab, RodoslovnayaTeaser } from "./rodoslovnaya-tab";
 import type { FamilyPlace } from "@/lib/rodoslovnaya";
 import { lineageNames } from "@/lib/lineage";
 import { BookmarkButton } from "./bookmark-button";
@@ -151,19 +150,9 @@ export function SurnamePage({
               empty
             )}
           </section>
+          {/* Полная схема рода — только во вкладке «Родословная»; здесь анонс со ссылкой. */}
+          <RodoslovnayaTeaser familyId={family.id} familyName={family.name} lineage={data.lineage} places={places} onOpen={() => choose("tree")} />
           <div className="app-list overview-links">
-            <div className="overview-tree">
-              <Button variant="ghost" className="app-list-row" onClick={() => choose("tree")}>
-                <GitBranch />
-                <span className="list-copy">
-                  <strong>
-                    Родословная <small className="tree-inline-note">(упрощённая схема)</small>
-                  </strong>
-                </span>
-                <ChevronRight />
-              </Button>
-              <FamilyTree ancestor={details?.progenitor} trunk={family.name} lineage={data.lineage} related={branches} />
-            </div>
             <Button variant="ghost" className="app-list-row" onClick={() => choose("villages")}>
               <MapPin />
               <span className="list-copy">

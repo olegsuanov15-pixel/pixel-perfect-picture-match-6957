@@ -12,6 +12,7 @@ import {
   radialViewBox,
   shortPlace,
   rodoTree,
+  teaserSummary,
   unknownGenerations,
   topDownLayout,
   type FamilyPlace,
@@ -289,16 +290,29 @@ function CircleView({
   tree,
   layout,
   phone,
+  mini = false,
   onOpen,
 }: {
   tree: RodoTree;
   layout: RadialLayout;
   phone: boolean;
+  /** Миниатюра для анонса: без подписей и без взаимодействия. */
+  mini?: boolean;
   onOpen: (slug: string) => void;
 }) {
-  const { placed, labels } = layout;
+  const { placed } = layout;
+  const labels = mini ? [] : layout.labels;
   const view = radialViewBox(placed, labels);
-  const bounds = radialBounds(placed, labels);
+  const fitted = radialBounds(placed, labels);
+  // Миниатюра маленького рода не раздувается: окно не меньше трёх колец вокруг содержимого.
+  const bounds = mini
+    ? (() => {
+        const size = Math.max(fitted.width, fitted.height, 340);
+        const cx = fitted.x0 + fitted.width / 2;
+        const cy = fitted.y0 + fitted.height / 2;
+        return { x0: cx - size / 2, y0: cy - size / 2, width: size, height: size };
+      })()
+    : fitted;
   const ring = placed.length
     ? Math.max(...placed.map((p) => Math.hypot(p.x - CENTER.x, p.y - CENTER.y) / p.depth))
     : 56;
@@ -321,14 +335,13 @@ function CircleView({
   const svg = (
     <svg
       viewBox={
-        phone
+        phone || mini
           ? `${bounds.x0} ${bounds.y0} ${bounds.width} ${bounds.height}`
           : `0 ${view.top} 760 ${view.height}`
       }
-      className={phone ? "rodo-svg-phone" : "rodo-svg"}
-      {...(phone ? { width: bounds.width, height: bounds.height } : {})}
-      role="img"
-      aria-label={aria}
+      className={mini ? "rodo-svg-mini" : phone ? "rodo-svg-phone" : "rodo-svg"}
+      {...(phone && !mini ? { width: bounds.width, height: bounds.height } : {})}
+      {...(mini ? { "aria-hidden": true } : { role: "img", "aria-label": aria })}
     >
       <g fill="none" stroke={C.ring} strokeWidth="1">
         {[1, 2, 3, 4, 5, 6].map((k) => (
@@ -453,17 +466,19 @@ function CircleView({
           />
         ))}
       <circle cx={CENTER.x} cy={CENTER.y} r="26" fill={C.center} />
-      <text
-        x={CENTER.x}
-        y={CENTER.y + 4}
-        textAnchor="middle"
-        style={{ font: `700 ${centerFont(tree.center)}px Manrope, sans-serif`, fill: "#FFFFFF" }}
-      >
-        {tree.center}
-      </text>
+      {!mini && (
+        <text
+          x={CENTER.x}
+          y={CENTER.y + 4}
+          textAnchor="middle"
+          style={{ font: `700 ${centerFont(tree.center)}px Manrope, sans-serif`, fill: "#FFFFFF" }}
+        >
+          {tree.center}
+        </text>
+      )}
     </svg>
   );
-  if (!phone) return svg;
+  if (mini || !phone) return svg;
   const main = placed.find((p) => p.node.role === "main");
   // В центре окна — середина между общим корнем и главной ветвью.
   const focus = main
@@ -984,6 +999,72 @@ function SourcePlate({ evidence, familySlug }: { evidence: Evidence[]; familySlu
   );
 }
 
+/** Известные селения: для именительного падежа мест из цитат («в Нижнем Унале» → «Нижний Унал»). */
+function useKnownPlaces(places: Map<string, FamilyPlace>) {
+  return useMemo(
+    () =>
+      new Set(
+        [...knownPlaceNames(), ...[...places.values()].map((value) => shortPlace(value))]
+          .filter(Boolean)
+          .map((name) => name.toLowerCase().replace(/ё/g, "е")),
+      ),
+    [places],
+  );
+}
+
+/**
+ * Анонс родословной на «Обзоре». Полная схема рода — только во вкладке «Родословная»;
+ * здесь миниатюра круга без подписей, сводка из одобренных связей и переход во вкладку.
+ */
+export function RodoslovnayaTeaser({
+  familyId,
+  familyName,
+  lineage,
+  places,
+  onOpen,
+}: {
+  familyId: string;
+  familyName: string;
+  lineage: Lineage;
+  places: Map<string, FamilyPlace>;
+  onOpen: () => void;
+}) {
+  const known = useKnownPlaces(places);
+  const root = lineage.versions[0]?.root ?? lineage.root;
+  const tree = useMemo(
+    () => (root ? rodoTree(root, places, null, known) : null),
+    [root, places, known],
+  );
+  const layout = useMemo(() => (tree && tree.root.length ? radialLayout(tree) : null), [tree]);
+  const title = `Родословная ${familyGenitive(familyName)}`;
+  if (!tree || !layout)
+    return (
+      <section className="rodo rodo-teaser is-empty" aria-label={title}>
+        <h2 className="rodo-teaser-title">{title}</h2>
+        <p>Родословная пока не найдена в источниках. Знаешь историю фамилии? Расскажи</p>
+        <StorySubmission
+          familyId={familyId}
+          kind="share"
+          label="Рассказать историю"
+          className="rodo-dark rodo-story-btn"
+        />
+      </section>
+    );
+  const summary = teaserSummary(tree);
+  return (
+    <button type="button" className="rodo rodo-teaser" onClick={onOpen}>
+      <span className="rodo-teaser-mini">
+        <CircleView tree={tree} layout={layout} phone={false} mini onOpen={() => {}} />
+      </span>
+      <span className="rodo-teaser-text">
+        <span className="rodo-teaser-title">{title}</span>
+        {summary && <span className="rodo-teaser-summary">{summary}</span>}
+        <span className="rodo-dark rodo-teaser-cta">Открыть родословную</span>
+      </span>
+    </button>
+  );
+}
+
 export function RodoslovnayaTab({
   familyId,
   familySlug,
@@ -1013,16 +1094,7 @@ export function RodoslovnayaTab({
       ? [lineage.root]
       : [];
   const root = roots[Math.min(version, roots.length - 1)] ?? null;
-  // Известные селения: для именительного падежа мест из цитат («в Нижнем Унале» → «Нижний Унал»).
-  const known = useMemo(
-    () =>
-      new Set(
-        [...knownPlaceNames(), ...[...places.values()].map((value) => shortPlace(value))]
-          .filter(Boolean)
-          .map((name) => name.toLowerCase().replace(/ё/g, "е")),
-      ),
-    [places],
-  );
+  const known = useKnownPlaces(places);
   // Превью: у пользователя есть линия только в состояниях 3 и 4.
   const [kinState, setKinState] = useState<KinState>(LINEAGE_DEMO ? 4 : 1);
   const demoAnchored =
