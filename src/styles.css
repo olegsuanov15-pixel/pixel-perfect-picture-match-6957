@@ -1873,3 +1873,9 @@ a.lineage-node:focus-visible { outline: 2px solid var(--ring); outline-offset: 2
 .abandoned-card .monument-families { max-height: 9em; }
 .abandoned-monuments { margin-top: 6px; }
 .village-abandoned { display: inline-block; margin-left: 6px; padding: 1px 7px; border-radius: 999px; font-size: 10px; font-weight: 600; letter-spacing: 0.02em; color: oklch(0.42 0.035 62); background: oklch(0.5 0.035 62 / 0.12); vertical-align: 2px; }
+
+/* Кнопка «3D» под +/− (видна с зума 10). */
+.ik-terrain-ctrl[hidden] { display: none !important; }
+.ik-terrain-btn { font: 700 11px/1 var(--font-sans, system-ui); letter-spacing: 0.04em; color: var(--foreground); }
+.ik-terrain-ctrl.is-on .ik-terrain-btn { background: var(--primary); color: var(--primary-foreground); }
+.ik-terrain-ctrl.is-on .ik-terrain-btn:hover { background: var(--primary); }

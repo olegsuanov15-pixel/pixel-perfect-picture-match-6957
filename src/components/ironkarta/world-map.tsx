@@ -6,6 +6,7 @@ import type { MapFocus } from "@/lib/map-geo";
 import { plural } from "@/lib/family-normalization";
 import { introAllowed, introStart, runIntro, type IntroStats } from "./map-intro";
 import { runFamilyPath } from "./family-path-map";
+import { addOssetiaDetail, createTerrainControl, warmShaders } from "./ossetia-detail";
 import type { FamilyPath } from "@/lib/family-path";
 
 /* Палитра Иронкарты. Меняется здесь, остальной код карты трогать не нужно. */
@@ -534,7 +535,11 @@ export function WorldMap({
         if (cancelled || !map) return;
         try {
           applyIronkartaStyle(map);
+          addOssetiaDetail(map);
           addBorders(map);
+          map.addControl(createTerrainControl(map), "top-right");
+          // Во время интро не компилируем шейдеры подробной карты: это заметно в анимации глобуса.
+          if (!playIntro) warmShaders(map);
         } catch (error) {
           console.error(error);
         }
@@ -555,6 +560,7 @@ export function WorldMap({
             showMarkers: () => placeMarkers(current, maplibre, pointsRef.current, selectedRef.current, showPopupRef.current, onSelectRef.current, markersRef.current),
             onFinish: () => {
               introActive.current = false;
+              warmShaders(current);
             },
           });
         }
