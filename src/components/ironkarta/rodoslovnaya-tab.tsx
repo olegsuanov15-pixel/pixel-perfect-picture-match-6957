@@ -24,7 +24,7 @@ import {
 } from "@/lib/rodoslovnaya";
 import { useQuery } from "@tanstack/react-query";
 import { useParticipant } from "@/hooks/use-participant";
-import { myLineQuery, personalLine } from "@/lib/my-line";
+import { LINE_SAVED_KEY, myLineQuery, personalLine } from "@/lib/my-line";
 import { sourceKind } from "@/lib/surname-rules";
 import { StorySubmission } from "./story-submission";
 import { knownPlaceNames } from "@/data/village-places";
@@ -407,6 +407,7 @@ function CircleView({
         return (
           <path
             key={`line:${p.node.key}`}
+            className="rodo-user-line"
             d={`M${from(p).x} ${from(p).y}L${p.x} ${p.y}`}
             stroke={C.main}
             strokeWidth="3"
@@ -428,7 +429,7 @@ function CircleView({
         />
       ))}
       {draw(["unknown"])}
-      <g fill={C.main}>
+      <g fill={C.main} className="rodo-user-line">
         {by(["person"]).map((p) => (
           <circle key={p.node.key} cx={p.x} cy={p.y} r="8" />
         ))}
@@ -436,6 +437,8 @@ function CircleView({
       {draw(["person"])}
       {by(["you"]).map((p) => (
         <circle
+          className="rodo-user-line"
+          data-you=""
           key={p.node.key}
           cx={p.x}
           cy={p.y}
@@ -544,7 +547,16 @@ function TreeView({ tree, onOpen }: { tree: RodoTree; onOpen: (slug: string) => 
       >
         <g fill="none">
           {placed.map((p) => (
-            <path key={`e:${p.node?.key}`} d={edge(p)} {...stroke(p)} />
+            <path
+              key={`e:${p.node?.key}`}
+              className={
+                p.node && ["person", "you", "unknown"].includes(p.node.role)
+                  ? "rodo-user-line"
+                  : undefined
+              }
+              d={edge(p)}
+              {...stroke(p)}
+            />
           ))}
         </g>
         {placed.map((p) => {
@@ -564,9 +576,24 @@ function TreeView({ tree, onOpen }: { tree: RodoTree; onOpen: (slug: string) => 
                 strokeDasharray="3 3"
               />
             ) : node.role === "you" ? (
-              <circle cx={p.x} cy={p.y} r={r} fill={C.you} stroke={C.main} strokeWidth="3" />
+              <circle
+                className="rodo-user-line"
+                data-you=""
+                cx={p.x}
+                cy={p.y}
+                r={r}
+                fill={C.you}
+                stroke={C.main}
+                strokeWidth="3"
+              />
             ) : (
-              <circle cx={p.x} cy={p.y} r={r} fill={node.onLine ? C.main : nodeFill(node.role)} />
+              <circle
+                className={node.role === "person" ? "rodo-user-line" : undefined}
+                cx={p.x}
+                cy={p.y}
+                r={r}
+                fill={node.onLine ? C.main : nodeFill(node.role)}
+              />
             );
           if (node.role === "stub") return <g key={node.key}>{circle}</g>;
           const label: Label = {
@@ -670,11 +697,24 @@ function Legend({ tree, withLine }: { tree: RodoTree; withLine: boolean }) {
 /** «Моя линия»: тестовые данные из макета, только в превью. */
 type MyLineData = ReturnType<typeof personalLine>;
 
-function MyLine({ anchorNote, line }: { anchorNote: string; line: MyLineData }) {
+function MyLine({
+  anchorNote,
+  line,
+  flash,
+}: {
+  anchorNote: string;
+  line: MyLineData;
+  flash: boolean;
+}) {
   const people = [...line.people].reverse();
   return (
-    <div className="rodo-card rodo-myline">
-      <h3>Моя линия</h3>
+    <div className={flash ? "rodo-card rodo-myline is-flash" : "rodo-card rodo-myline"}>
+      <div className="rodo-myline-head">
+        <h3>Моя линия</h3>
+        <Link to="/my-line" className="rodo-myline-edit">
+          Изменить
+        </Link>
+      </div>
       <p className="rodo-card-lede">
         От вас к {personGenitive(line.anchor).replace(/а$/, "у")} · видите только вы
       </p>
@@ -1050,6 +1090,34 @@ export function RodoslovnayaTab({
     [mine.data, familyId, founderName, familyName],
   );
   const hasLine = Boolean(mine.data?.people.length);
+  // Только что сохранили линию в редакторе: подсветить её на схеме и в карточке на пару секунд.
+  const [flash, setFlash] = useState(false);
+  const hasOwn = Boolean(own);
+  useEffect(() => {
+    if (!hasOwn || sessionStorage.getItem(LINE_SAVED_KEY) !== familySlug) return;
+    sessionStorage.removeItem(LINE_SAVED_KEY);
+    setFlash(true);
+  }, [hasOwn, familySlug]);
+  useEffect(() => {
+    if (!flash) return;
+    // Свой узел может быть ниже экрана (на телефоне «Сверху вниз»): показать его.
+    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    // После перехода роутер сам ставит прокрутку наверх, поэтому чуть ждём.
+    const scroll = window.setTimeout(
+      () =>
+        figure.current?.querySelector("[data-you]")?.scrollIntoView({
+          behavior: reduce ? "auto" : "smooth",
+          block: "center",
+          inline: "center",
+        }),
+      300,
+    );
+    const timer = window.setTimeout(() => setFlash(false), 2900);
+    return () => {
+      window.clearTimeout(scroll);
+      window.clearTimeout(timer);
+    };
+  }, [flash]);
   const tree = useMemo(
     () => (root && own ? rodoTree(root, places, own, known) : baseTree),
     [root, places, own, known, baseTree],
@@ -1126,7 +1194,7 @@ export function RodoslovnayaTab({
       )}
 
       <section className="rodo-main">
-        <div className="rodo-figure" ref={figure}>
+        <div className={flash ? "rodo-figure is-line-flash" : "rodo-figure"} ref={figure}>
           {tree && layout ? (
             <>
               {view === "circle" ? (
@@ -1149,7 +1217,13 @@ export function RodoslovnayaTab({
           )}
         </div>
         <aside className="rodo-aside">
-          {own && <MyLine anchorNote={own.anchor === founderName ? anchorNote : ""} line={own} />}
+          {own && (
+            <MyLine
+              anchorNote={own.anchor === founderName ? anchorNote : ""}
+              line={own}
+              flash={flash}
+            />
+          )}
           {!hasLine && (
             <Kinship
               signedIn={Boolean(user)}

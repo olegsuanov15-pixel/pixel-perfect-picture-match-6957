@@ -1,4 +1,4 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { Plus, Trash2, Lock } from "lucide-react";
@@ -13,8 +13,10 @@ import {
   defaultLiving,
   generationLabel,
   lineError,
+  LINE_SAVED_KEY,
   MAX_GENERATION,
   myLineQuery,
+  SAVED_WITHOUT_FAMILY,
   type LineDraft,
 } from "@/lib/my-line";
 
@@ -47,6 +49,8 @@ function MyLinePage() {
   const qc = useQueryClient();
   const query = useQuery({ ...myLineQuery(user?.id ?? ""), enabled: Boolean(user) });
   const [rows, setRows] = useState<LineDraft[] | null>(null);
+  const [savedNote, setSavedNote] = useState(false);
+  const navigate = useNavigate();
 
   // Черновик формы заполняется один раз из сохранённой линии; без линии — вы, отец и дед.
   useEffect(() => {
@@ -81,11 +85,19 @@ function MyLinePage() {
         .gte("generation", filled.length);
       if (removed.error) throw new Error("Не удалось убрать удалённых предков");
       await qc.invalidateQueries({ queryKey: ["my-line", user.id] }, { throwOnError: true });
-      return filled.length;
+      return qc.getQueryData(myLineQuery(user.id).queryKey)?.familySlug ?? null;
     },
-    onSuccess: () => {
+    onSuccess: (slug) => {
       setRows(null);
+      if (!slug) {
+        // Фамилии в профиле нет: остаёмся в редакторе и объясняем, где её указать.
+        setSavedNote(true);
+        toast.success(SAVED_WITHOUT_FAMILY);
+        return;
+      }
       toast.success("Линия сохранена");
+      sessionStorage.setItem(LINE_SAVED_KEY, slug);
+      void navigate({ to: "/surname/$slug", params: { slug }, search: { tab: "tree" } as never });
     },
   });
 
@@ -135,6 +147,7 @@ function MyLinePage() {
           <form
             onSubmit={(event) => {
               event.preventDefault();
+              setSavedNote(false);
               save.mutate(rows);
             }}
           >
@@ -288,6 +301,15 @@ function MyLinePage() {
                 {save.isPending ? "Сохраняем…" : "Сохранить линию"}
               </Button>
             </div>
+            {savedNote && (
+              <p role="status" className="my-line-saved">
+                Линия сохранена. Укажите фамилию в{" "}
+                <Link to="/profile" className="underline">
+                  профиле
+                </Link>
+                , чтобы увидеть её в роду.
+              </p>
+            )}
             {save.error && (
               <p role="alert" className="mt-3 text-destructive">
                 {save.error.message}

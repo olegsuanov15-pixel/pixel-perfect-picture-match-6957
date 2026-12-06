@@ -1973,3 +1973,24 @@ button.rodo-teaser:focus-visible { outline: 2px solid #8E2A25; outline-offset: 3
 .my-line-foot { margin-top: 18px; font-size: 13px; color: var(--muted-foreground); }
 @media (max-width: 520px) { .my-line-grid { grid-template-columns: 1fr; } }
 @media (max-width: 520px) { .my-line-grid.is-pair { grid-template-columns: 1fr 1fr; } }
+
+/* «Моя линия»: ссылка «Изменить» и короткая подсветка после сохранения. */
+.rodo-myline-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+.rodo-myline-edit { font-weight: 700; font-size: 15px; color: #8E2A25; text-decoration: underline; text-underline-offset: 3px; min-height: 44px; display: inline-flex; align-items: center; }
+.rodo-myline-edit:hover { color: #6E1F1B; }
+.rodo-myline-edit:focus-visible { outline: 2px solid #8E2A25; outline-offset: 2px; border-radius: 4px; }
+.my-line-saved { margin-top: 12px; padding: 12px 14px; border-radius: 12px; background: #F3EEE3; }
+@keyframes rodo-line-flash {
+  0%, 100% { filter: none; }
+  25%, 75% { filter: drop-shadow(0 0 6px #E3A93A) drop-shadow(0 0 2px #E3A93A); }
+}
+@keyframes rodo-card-flash {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(227, 169, 58, 0); }
+  25%, 75% { box-shadow: 0 0 0 4px rgba(227, 169, 58, 0.55); }
+}
+.rodo-figure.is-line-flash .rodo-user-line { animation: rodo-line-flash 1.3s ease-in-out 2; }
+.rodo-myline.is-flash { animation: rodo-card-flash 1.3s ease-in-out 2; }
+@media (prefers-reduced-motion: reduce) {
+  .rodo-figure.is-line-flash .rodo-user-line { animation: none; filter: drop-shadow(0 0 4px #E3A93A); }
+  .rodo-myline.is-flash { animation: none; box-shadow: 0 0 0 4px rgba(227, 169, 58, 0.55); }
+}

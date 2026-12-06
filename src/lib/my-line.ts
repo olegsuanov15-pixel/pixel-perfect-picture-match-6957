@@ -24,6 +24,11 @@ export type LineDraft = Pick<
 
 export const MAX_GENERATION = 40;
 
+/** После «Сохранить линию»: slug рода, на вкладке которого линию нужно ненадолго подсветить. */
+export const LINE_SAVED_KEY = "ironkarta-line-saved";
+/** Текст, если в профиле нет фамилии: линию сохранили, но показать её в роду негде. */
+export const SAVED_WITHOUT_FAMILY = "Линия сохранена. Укажите фамилию в профиле, чтобы увидеть её в роду";
+
 /** Кем человек приходится пользователю: «Вы», «Отец», «Дед», «Прадед», «Прапрадед», дальше по номеру колена. */
 export function generationLabel(generation: number) {
   if (generation === 0) return "Вы";
