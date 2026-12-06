@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { Link, useNavigate } from "@tanstack/react-router";
+import { Link, useLocation, useNavigate } from "@tanstack/react-router";
+import { safeReturnPath } from "@/lib/auth-flow";
 import type { Evidence, Lineage, LineageNode } from "@/lib/lineage";
 import {
   CENTER,
@@ -19,7 +20,7 @@ import {
   type RodoTree,
   type TreePlaced,
 } from "@/lib/rodoslovnaya";
-import { demoLine, LINEAGE_DEMO } from "@/lib/rodoslovnaya-demo";
+import { demoLine, LINEAGE_DEMO, type DemoLine } from "@/lib/rodoslovnaya-demo";
 import { sourceKind } from "@/lib/surname-rules";
 import { knownPlaceNames } from "@/data/village-places";
 
@@ -605,14 +606,12 @@ function Legend({ tree, demo }: { tree: RodoTree; demo: boolean }) {
 }
 
 /** «Моя линия»: тестовые данные из макета, только в превью. */
-function MyLine({ anchorNote }: { anchorNote: string }) {
-  const people = [...demoLine.people].reverse();
+function MyLine({ anchorNote, line }: { anchorNote: string; line: DemoLine }) {
+  const people = [...line.people].reverse();
   return (
     <div className="rodo-card rodo-myline">
       <h3>Моя линия</h3>
-      <p className="rodo-card-lede">
-        От вас к {personGenitive(demoLine.anchor).replace(/а$/, "у")}
-      </p>
+      <p className="rodo-card-lede">От вас к {personGenitive(line.anchor).replace(/а$/, "у")}</p>
       {people.map((person, index) => {
         const you = index === 0;
         const dashed = index === people.length - 1;
@@ -632,7 +631,7 @@ function MyLine({ anchorNote }: { anchorNote: string }) {
             <div className="rodo-step-body">
               <div className="rodo-step-name">{person.short}</div>
               <div className="rodo-step-note">
-                {you ? demoLine.place : (person.note ?? "[годы жизни]")}
+                {you ? line.place : (person.note ?? "[годы жизни]")}
               </div>
               {person.archive && <span className="rodo-archive">Архивная запись</span>}
             </div>
@@ -646,7 +645,7 @@ function MyLine({ anchorNote }: { anchorNote: string }) {
         </div>
         <div className="rodo-step-body">
           <div className="rodo-step-name is-muted">
-            {demoLine.unknownGenerations ?? "[N]"} поколений
+            {line.unknownGenerations ?? "[N]"} поколений
           </div>
         </div>
       </div>
@@ -655,7 +654,7 @@ function MyLine({ anchorNote }: { anchorNote: string }) {
           <span className="rodo-step-dot is-block" style={{ background: C.main }} />
         </div>
         <div>
-          <div className="rodo-step-name is-root">{demoLine.anchor}</div>
+          <div className="rodo-step-name is-root">{line.anchor}</div>
           <div className="rodo-step-note">{anchorNote}</div>
         </div>
       </div>
@@ -666,27 +665,124 @@ function MyLine({ anchorNote }: { anchorNote: string }) {
   );
 }
 
-function Kinship() {
+/** Состояния карточки «Возможное родство»: 1 — не вошёл, 2 — нет линии, 3 — нет совпадений, 4 — совпадение. */
+type KinState = 1 | 2 | 3 | 4;
+
+/**
+ * Карточка «Возможное родство» (стиль и размеры макета, меняются только текст и кнопка).
+ * Пока таблиц для линий нет: на живом сайте у всех состояние 1, остальные — только в превью.
+ */
+function Kinship({
+  state,
+  founder,
+  family,
+  linesCount,
+  match,
+}: {
+  match: DemoLine | null;
+  state: KinState;
+  /** Родоначальник в родительном падеже («Суана») или null. */
+  founder: string | null;
+  /** Фамилия в родительном падеже («Суановых»). */
+  family: string;
+  linesCount: number;
+}) {
   const [hidden, setHidden] = useState(false);
+  const location = useLocation();
   if (hidden) return null;
+  const line = founder ?? family;
+  const title = state === 1 ? `Найди родню по линии ${line}` : "Возможное родство";
   return (
     <div className="rodo-card rodo-kinship">
       <div className="rodo-kinship-head">
         <span className="rodo-dot is-small" style={{ background: C.main }} />
-        <h3>Возможное родство</h3>
+        <h3>{title}</h3>
       </div>
-      <p>
-        {demoLine.kinship.family} из {demoLine.kinship.city} может быть вашим дальним родственником
-        по линии {personGenitive(demoLine.anchor)}.
-      </p>
-      <div className="rodo-kinship-actions">
-        <a href="#" className="rodo-dark" onClick={(event) => event.preventDefault()}>
-          Посмотреть
-        </a>
-        <button type="button" onClick={() => setHidden(true)}>
-          Скрыть
+      {state === 1 && (
+        <>
+          <p>
+            Запиши свою линию, хотя бы отца и деда. Если кто-то из {family} или родственных фамилий
+            окажется твоей роднёй, мы подскажем.
+          </p>
+          <div className="rodo-kinship-actions">
+            <Link
+              to="/auth"
+              search={{ returnTo: safeReturnPath(location.href) }}
+              className="rodo-dark"
+            >
+              Записать свою линию
+            </Link>
+          </div>
+        </>
+      )}
+      {LINEAGE_DEMO && state === 2 && (
+        <>
+          <p>Добавь хотя бы деда и прадеда, тогда мы сможем искать совпадения с другими линиями.</p>
+          <div className="rodo-kinship-actions">
+            <a href="#" className="rodo-dark" onClick={(event) => event.preventDefault()}>
+              Добавить предка
+            </a>
+          </div>
+        </>
+      )}
+      {LINEAGE_DEMO && state === 3 && (
+        <>
+          <p>
+            Пока совпадений нет. Как только кто-то запишет линию от {line}, мы сообщим в
+            колокольчике.
+          </p>
+          <p className="rodo-kinship-count">
+            Линий {family} на сайте: {linesCount}
+          </p>
+        </>
+      )}
+      {LINEAGE_DEMO && match && state === 4 && (
+        <>
+          <p>
+            {match.kinship.family} из {match.kinship.city} может быть вашим дальним родственником по
+            линии {personGenitive(match.anchor)}.
+          </p>
+          <div className="rodo-kinship-actions">
+            <a href="#" className="rodo-dark" onClick={(event) => event.preventDefault()}>
+              Посмотреть
+            </a>
+            <button type="button" onClick={() => setHidden(true)}>
+              Скрыть
+            </button>
+          </div>
+        </>
+      )}
+    </div>
+  );
+}
+
+/** Только превью: переключатель состояний карточки на тестовых данных. */
+function KinPreviewSwitch({
+  state,
+  onChange,
+}: {
+  state: KinState;
+  onChange: (state: KinState) => void;
+}) {
+  const labels: Record<KinState, string> = {
+    1: "Не вошёл",
+    2: "Нет линии",
+    3: "Нет совпадений",
+    4: "Совпадение",
+  };
+  return (
+    <div className="rodo-preview-switch" role="group" aria-label="Превью: состояние карточки">
+      <span>Превью, тестовые данные:</span>
+      {([1, 2, 3, 4] as const).map((value) => (
+        <button
+          key={value}
+          type="button"
+          aria-pressed={state === value}
+          onClick={() => onChange(value)}
+        >
+          {value}. {labels[value]}
         </button>
-      </div>
+      ))}
     </div>
   );
 }
@@ -806,11 +902,15 @@ function SourcePlate({ evidence }: { evidence: Evidence[] }) {
 
 export function RodoslovnayaTab({
   familySlug,
+  familyName,
+  progenitor,
   lineage,
   places,
   related,
 }: {
   familySlug: string;
+  familyName: string;
+  progenitor?: string | null | undefined;
   lineage: Lineage;
   places: Map<string, FamilyPlace>;
   related: RelatedLink[];
@@ -837,9 +937,19 @@ export function RodoslovnayaTab({
       ),
     [places],
   );
+  // Превью: у пользователя есть линия только в состояниях 3 и 4.
+  const [kinState, setKinState] = useState<KinState>(LINEAGE_DEMO ? 4 : 1);
+  const demoAnchored =
+    LINEAGE_DEMO &&
+    Boolean(
+      LINEAGE_DEMO &&
+      root &&
+      root.children.some((node) => node.kind === "ancestor" && node.name === demoLine?.anchor),
+    );
+  const withLine = LINEAGE_DEMO && demoAnchored && kinState >= 3;
   const tree = useMemo(
-    () => (root ? rodoTree(root, places, LINEAGE_DEMO ? demoLine : null, known) : null),
-    [root, places, known],
+    () => (root ? rodoTree(root, places, LINEAGE_DEMO && withLine ? demoLine : null, known) : null),
+    [root, places, known, withLine],
   );
   const layout = useMemo(() => (tree ? radialLayout(tree) : null), [tree]);
   useEffect(() => {
@@ -857,9 +967,12 @@ export function RodoslovnayaTab({
   })();
   const view = chosen ?? (phone && !circleFits ? "tree" : "circle");
   const setView = setChosen;
-  const demo =
-    LINEAGE_DEMO &&
-    Boolean(tree?.root.some((node) => node.role === "main" && node.name === demoLine.anchor));
+  const demo = withLine;
+  // Родоначальник: предок главной ветви, иначе progenitor из карточки фамилии, если это одно имя.
+  const founderName =
+    tree?.mainAncestor ??
+    (progenitor && /^[А-ЯЁ][а-яё]+$/.test(progenitor.trim()) ? progenitor.trim() : null);
+  const founder = founderName ? personGenitive(founderName) : null;
   const open = (slug: string) =>
     void navigate({ to: "/surname/$slug", params: { slug }, search: { tab: "tree" } as never });
   const place = (slug: string) => {
@@ -928,12 +1041,20 @@ export function RodoslovnayaTab({
             <p className="rodo-empty">Пока нет данных — дополните историю</p>
           )}
         </div>
-        {demo && (
-          <aside className="rodo-aside">
-            <MyLine anchorNote={anchorNote} />
-            <Kinship />
-          </aside>
-        )}
+        <aside className="rodo-aside">
+          {LINEAGE_DEMO && demoAnchored && (
+            <KinPreviewSwitch state={kinState} onChange={setKinState} />
+          )}
+          {LINEAGE_DEMO && demo && demoLine && <MyLine anchorNote={anchorNote} line={demoLine} />}
+          <Kinship
+            key={kinState}
+            state={LINEAGE_DEMO && demoAnchored ? kinState : 1}
+            founder={founder}
+            family={familyGenitive(familyName)}
+            linesCount={demoLine?.linesCount ?? 0}
+            match={LINEAGE_DEMO ? demoLine : null}
+          />
+        </aside>
       </section>
 
       {cards.length > 0 && (
