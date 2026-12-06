@@ -432,6 +432,9 @@ h1 {
 .ik-popup .maplibregl-popup-tip { border-top-color: var(--ik-paper, #fbf6ee); border-bottom-color: var(--ik-paper, #fbf6ee); }
 .world-map.is-intro .maplibregl-marker { opacity: 0 !important; pointer-events: none; }
 .world-map.is-revealing .maplibregl-marker { transition: opacity 500ms ease; }
+/* Общий вид (зум ниже 3,5): метки стран в WebGL-слое, кластеры и точки плавно прячутся; при приближении — обратно. */
+.world-map .maplibregl-marker.ik-pin, .world-map .maplibregl-marker.ik-cluster { transition: opacity 300ms ease; }
+.world-map.is-countries .maplibregl-marker.ik-pin, .world-map.is-countries .maplibregl-marker.ik-cluster { opacity: 0 !important; pointer-events: none; }
 .ik-intro-count {
   position: absolute; z-index: 5; left: 50%; translate: -50% 0;
   padding: 9px 18px; border-radius: 999px;

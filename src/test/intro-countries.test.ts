@@ -1,53 +1,49 @@
 import { describe, expect, it } from "vitest";
 import { countryArcs } from "@/components/ironkarta/map-intro";
+import { countryLabel, countryStats } from "@/lib/map-countries";
 
 const at = (country: string, latitude: number, longitude: number) => ({ country, latitude, longitude });
 
-describe("intro arcs by country", () => {
-  const points = [
-    at("Испания", 41, 2),
-    at("Испания", 40, 0),
-    ...Array.from({ length: 5 }, () => at("Германия", 52, 13)),
-    at("Колумбия", 4.7, -74),
-    at("Россия", 55.75, 37.6),
-    at("Россия", 43.02, 44.68),
-    at("Южная Осетия", 42.2, 43.97),
-  ];
-  const { arcs, home } = countryArcs(points);
+const points = [
+  at("Испания", 41, 2),
+  at("Испания", 40, 0),
+  ...Array.from({ length: 5 }, () => at("Германия", 52, 13)),
+  at("Колумбия", 4.7, -74),
+  at("Россия", 55.75, 37.6),
+  at("Россия", 43.02, 44.68),
+  at("Южная Осетия", 42.2, 43.97),
+  { country: "Франция", latitude: null, longitude: null },
+];
 
-  it("draws one arc per country abroad, ending at the mean of its marks", () => {
-    expect(arcs.map((item) => item.name)).toEqual(["Германия", "Испания", "Колумбия"]);
-    expect(arcs[1]).toMatchObject({ count: 2, latitude: 40.5, longitude: 1 });
-  });
-
-  it("keeps Russia and South Ossetia without arcs, as labels only", () => {
-    expect(home.map((item) => [item.name, item.count])).toEqual([
+describe("marks by country", () => {
+  it("counts approved marks per country with their mean point and bounds", () => {
+    const stats = countryStats(points);
+    expect(stats.map((item) => [item.name, item.count])).toEqual([
+      ["Германия", 5],
+      ["Испания", 2],
       ["Россия", 2],
+      ["Колумбия", 1],
       ["Южная Осетия", 1],
     ]);
+    expect(stats[1]).toMatchObject({ latitude: 40.5, longitude: 1, bounds: [[0, 40], [2, 41]] });
   });
 
-  it("scales width 1.5–5 px and labels only countries with at least 5 marks", () => {
-    expect(arcs[0]!.width).toBeCloseTo(5);
-    expect(arcs[2]!.width).toBeCloseTo(1.5);
-    expect(arcs.filter((item) => item.label).map((item) => item.name)).toEqual(["Германия"]);
+  it("names a country only from 5 marks, otherwise shows just the number", () => {
+    expect(countryLabel({ name: "Германия", count: 5 })).toEqual({ name: "Германия", count: "5" });
+    expect(countryLabel({ name: "Испания", count: 2 })).toEqual({ name: "", count: "2" });
   });
 });
 
-describe("country labels fit", () => {
-  it("keeps pinned labels, then the largest countries that do not overlap or leave the screen", async () => {
-    const { fitLabels } = await import("@/components/ironkarta/map-arcs");
-    const view = { width: 400, height: 300 };
-    const kept = fitLabels(
-      [
-        { name: "Италия", count: 56, width: 80, x: 210, y: 100 },
-        { name: "Испания", count: 142, width: 90, x: 180, y: 110 },
-        { name: "Россия", count: 55, width: 80, x: 300, y: 60, pinned: true },
-        { name: "США", count: 325, width: 60, x: 10, y: 100 },
-        { name: "Греция", count: 43, width: 80, x: 300, y: 70 },
-      ],
-      view,
-    ).map((item) => item.name);
-    expect(kept).toEqual(["Россия", "Испания"]);
+describe("intro arcs by country", () => {
+  const arcs = countryArcs(points.filter((point): point is ReturnType<typeof at> => point.latitude !== null));
+
+  it("draws one arc per country abroad, Russia and South Ossetia without arcs", () => {
+    expect(arcs.map((item) => item.name)).toEqual(["Германия", "Испания", "Колумбия"]);
+  });
+
+  it("scales width 1.5–5 px and brightness by the number of marks", () => {
+    expect(arcs[0]!.width).toBeCloseTo(5);
+    expect(arcs[2]!.width).toBeCloseTo(1.5);
+    expect(arcs[0]!.opacity).toBeGreaterThan(arcs[2]!.opacity);
   });
 });
