@@ -122,7 +122,12 @@ describe("chain through an ancestor", () => {
       kind: "ancestor",
       name: "Загой",
       evidence: [{ claimId: "z", quote, page: "365", card }],
-      children: [fam("Дзагоевы", "dzagoevy", [], true)],
+      children: [
+        {
+          ...fam("Дзагоевы", "dzagoevy", [], true),
+          evidence: [{ claimId: "d", quote, page: "365", card }],
+        },
+      ],
     };
     const chainRoot: LineageNode = {
       ...root,
@@ -132,7 +137,10 @@ describe("chain through an ancestor", () => {
     const main = tree.root[0]!;
     expect(main.role).toBe("main");
     expect(main.children[0]).toMatchObject({ name: "Загой", role: "branch", sub: "Кемульта" });
-    expect(main.children[0]!.children[0]).toMatchObject({ name: "Дзагоевы", current: true });
+    const dzag = main.children[0]!.children[0]!;
+    expect(dzag).toMatchObject({ name: "Дзагоевы", current: true, place: "Кемульта" });
+    // Место подписано только у первого узла цепочки, где оно появилось.
+    expect(dzag.sub).toBeUndefined();
     const { placed, step } = radialLayout(tree);
     expect(placed.find((p) => p.node.name === "Загой")!.depth).toBe(2);
     expect(placed.find((p) => p.node.name === "Дзагоевы")!.depth).toBe(3);

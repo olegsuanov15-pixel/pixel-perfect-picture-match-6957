@@ -130,19 +130,26 @@ export function rodoTree(
       ? byCurrent
       : ringOne.findIndex((node) => node.kind === "ancestor" && node.name === line.anchor);
 
-  const familyNode = (node: LineageNode, role: RodoRole): RodoNode => ({
-    key: node.key,
-    role,
-    name: node.name,
-    sub: placeOf(node).text || undefined,
-    hint: placeOf(node).hint,
-    place: placeOf(node).text || undefined,
-    slug: node.slug,
-    current: node.current,
-    children: node.children
-      .filter((child) => child.kind !== "group")
-      .map((child) => familyNode(child, role === "main" ? "branch" : role)),
-  });
+  /*
+   * Место на схеме подписано только у первого узла цепочки, где оно появилось: если у Загоя
+   * «Кемульта», то у Дзагоевых ниже ещё раз её не пишем. В карточках (`place`) место остаётся.
+   */
+  const familyNode = (node: LineageNode, role: RodoRole, above = ""): RodoNode => {
+    const place = placeOf(node);
+    return {
+      key: node.key,
+      role,
+      name: node.name,
+      sub: place.text && place.text !== above ? place.text : undefined,
+      hint: place.hint,
+      place: place.text || undefined,
+      slug: node.slug,
+      current: node.current,
+      children: node.children
+        .filter((child) => child.kind !== "group")
+        .map((child) => familyNode(child, role === "main" ? "branch" : role, place.text || above)),
+    };
+  };
 
   let mainFamily: string | null = null;
   let mainAncestor: string | null = null;
@@ -159,7 +166,7 @@ export function rodoTree(
         const place = placeOf(single);
         const children = single.children
           .filter((child) => child.kind !== "group")
-          .map((child) => familyNode(child, role === "main" ? "branch" : role));
+          .map((child) => familyNode(child, role === "main" ? "branch" : role, place.text));
         // Главная ветвь подписана именем предка («Суан, ушёл в Тли»), братья — фамилией и местом.
         const sub =
           role === "main"
