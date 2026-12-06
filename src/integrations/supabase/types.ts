@@ -271,17 +271,20 @@ export type Database = {
           alias: string
           alias_key: string | null
           family_id: string
+          source: string | null
         }
         ComputedFields: never
         Insert: {
           alias: string
           alias_key?: never
           family_id: string
+          source?: string | null
         }
         Update: {
           alias?: string
           alias_key?: never
           family_id?: string
+          source?: string | null
         }
         Relationships: [
           {
