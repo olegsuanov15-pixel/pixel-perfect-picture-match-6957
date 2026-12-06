@@ -1825,6 +1825,29 @@ a.lineage-node:focus-visible { outline: 2px solid var(--ring); outline-offset: 2
 .family-monuments-source a { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
 @media (max-width: 700px) {
   /* Чипы типов памятников занимают строку под вкладками: зум и подпись карты опускаются ниже них. */
-  .map-app:has(.monument-chips) .maplibregl-ctrl-top-right,
-  .map-app:has(.monument-chips) .maplibregl-ctrl-bottom-right { top: 222px; }
+  .map-app:has(.monument-chips) .maplibregl-ctrl-top-right { top: 222px; }
+}
+
+/* Главная (карта): шапка без гор — подложка цвета фона сайта, непрозрачная под логотипом и меню
+   и уходящая в прозрачность к ~150 px, чтобы подписи и кружки карты не просвечивали сквозь «Иронкарту».
+   Логотип стоит по левой линии поиска (30 px), правый край меню — по кнопкам +/− карты (26 px). */
+.site-shell:has(.map-app) .site-header { padding-inline: 30px 26px; color: var(--foreground); }
+.site-shell:has(.map-app) .header-landscape { display: none; }
+.site-shell:has(.map-app) .site-header::after {
+  background: linear-gradient(to bottom, var(--background) 0, var(--background) 76px, color-mix(in oklch, var(--background) 70%, transparent) 108px, transparent 150px);
+}
+.site-shell:has(.map-app) .site-header .brand-symbol { color: var(--primary); }
+.site-shell:has(.map-app) .site-header .brand-copy small { color: var(--muted-foreground); opacity: 1; }
+.site-shell:has(.map-app) .site-header .nav-link { color: var(--foreground); }
+.site-shell:has(.map-app) .site-header .nav-link[data-status=active] { color: var(--primary-foreground); }
+@media (max-width: 700px) {
+  .site-shell:has(.map-app) .site-header { padding-inline: 14px; }
+  .site-shell:has(.map-app) .site-header::after {
+    background: linear-gradient(to bottom, var(--background) 0, var(--background) 70px, color-mix(in oklch, var(--background) 60%, transparent) 100px, transparent 150px);
+  }
+  /* Подпись карты — мелко в правом нижнем углу над нижней панелью, а не посреди экрана. */
+  .map-app .maplibregl-ctrl-bottom-right { top: auto; right: 6px; bottom: 128px; }
+  /* Во вкладке «Памятники» нижняя панель без кнопки «Добавить свою точку» — ниже. */
+  .map-app:has(.monument-chips) .maplibregl-ctrl-bottom-right { bottom: 84px; }
+  .map-app .maplibregl-ctrl-bottom-right .maplibregl-ctrl-attrib { margin: 0; padding: 0 5px; font-size: 9px; line-height: 15px; background: color-mix(in oklch, var(--paper) 80%, transparent); border-radius: 4px; }
 }
