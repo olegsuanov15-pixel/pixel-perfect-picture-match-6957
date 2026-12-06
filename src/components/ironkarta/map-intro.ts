@@ -1,6 +1,6 @@
 import type { Map as MapLibreMap, PaddingOptions } from "maplibre-gl";
 import { plural } from "@/lib/family-normalization";
-import { drawArcs, uniquePlaces, type ArcSet } from "./map-arcs";
+import { FLAG, drawArcs, drawOrigins, isPhone, runComets, uniquePlaces, type ArcSet, type Comets } from "./map-arcs";
 
 /**
  * Интро главной карты (~9 с): глобус медленно поворачивается, камера плавно летит к Владикавказу, точка один раз
@@ -105,23 +105,19 @@ export function flattenTowards(map: MapLibreMap, finalZoom: number, span: number
 
 export function runIntro({
   map,
-  maplibre,
   container,
   stats,
   points,
   finalView,
-  accent,
   paper,
   showMarkers,
   onFinish,
 }: {
   map: MapLibreMap;
-  maplibre: typeof import("maplibre-gl");
   container: HTMLElement;
   stats: IntroStats;
   points: IntroPoint[];
   finalView: () => View;
-  accent: string;
   paper: string;
   /** Ставит обычные маркеры и кластеры. */
   showMarkers: () => void;
@@ -155,9 +151,17 @@ export function runIntro({
   counter.className = "ik-intro-count";
   counter.setAttribute("aria-hidden", "true");
 
-  const flashEl = document.createElement("div");
-  flashEl.className = "ik-flash";
-  const flash = new maplibre.Marker({ element: flashEl, anchor: "center" }).setLngLat(VLADIKAVKAZ);
+  // Точка старта во Владикавказе: белая со свечением, WebGL-слои; появляется в паузе над городом.
+  let origin: ReturnType<typeof drawOrigins> | null = null;
+  const showOrigin = () => {
+    if (origin) return;
+    try {
+      origin = drawOrigins(map, "ik-intro-origin", [{ longitude: VLADIKAVKAZ[0], latitude: VLADIKAVKAZ[1] }], { scale: isPhone() ? 1.1 : 1 });
+      origin.pulse();
+    } catch {
+      origin = null;
+    }
+  };
 
   // Волна: точки в WebGL-слое, по слою на полосу расстояния. Прозрачность и радиус анимирует сам MapLibre
   // переходами paint-свойств с задержкой по полосе — без JS на каждом кадре и без пересчёта данных.
@@ -179,7 +183,7 @@ export function runIntro({
         source: SOURCE,
         filter: ["==", ["get", "band"], band],
         paint: {
-          "circle-color": accent,
+          "circle-color": FLAG.red,
           "circle-radius": 1.5,
           "circle-opacity": 0,
           "circle-stroke-color": paper,
@@ -189,8 +193,10 @@ export function runIntro({
       });
     }
   };
-  // Тонкие полупрозрачные дуги от Владикавказа к местам отметок разлетаются вместе с волной и потом гаснут.
+  // Дуги в цветах флага от Владикавказа к местам отметок разлетаются вместе с волной, по каждой один раз
+  // пролетает огонёк, потом всё гаснет.
   let arcs: ArcSet | null = null;
+  let comets: Comets | null = null;
   const ARC_GROUPS = 10;
   const ARC_MS = 600;
   const startArcs = () => {
@@ -200,9 +206,8 @@ export function runIntro({
         id: "ik-intro-arcs",
         origin,
         destinations: uniquePlaces(points, origin),
-        color: accent,
-        width: 1,
-        opacity: 0.35,
+        width: isPhone() ? 1.8 : 1.5,
+        opacity: 0.9,
         duration: ARC_MS,
         stagger: (WAVE_MS - ARC_MS) / (ARC_GROUPS - 1),
         groups: ARC_GROUPS,
@@ -220,6 +225,16 @@ export function runIntro({
   };
   const startWave = () => {
     arcs?.start();
+    if (arcs?.lines.length) {
+      const { lines, groupOf } = arcs;
+      const step = (WAVE_MS - ARC_MS) / (ARC_GROUPS - 1);
+      try {
+        // Огонёк вылетает, когда его дуга проявилась наполовину.
+        comets = runComets(map, { id: "ik-intro-comets", lines, loop: false, delays: groupOf.map((group) => group * step + ARC_MS / 2), travel: [700, 1300], scale: isPhone() ? 1.15 : 1 });
+      } catch {
+        comets = null;
+      }
+    }
     for (let band = 0; band < BANDS; band++) {
       const id = layerId(band);
       if (!map.getLayer(id)) continue;
@@ -273,14 +288,42 @@ export function runIntro({
     container.classList.remove("is-intro");
     fadeWave(HANDOFF_MS);
     const fading = arcs;
-    fading?.fadeOut(ARCS_FADE_MS);
-    window.setTimeout(() => fading?.remove(), ARCS_FADE_MS + 100);
+    const flying = comets;
+    const dot = origin;
+    // Дуги гаснут, когда долетели все огоньки (но не позже чем через 2 с). Обычная mercator ставится после того,
+    // как дуги убраны: смена проекции перенарезает все источники, и сотни дуг с lineMetrics дали бы тяжёлый кадр.
+    // Глобус к этому моменту уже полностью плоский, так что на глаз смена не видна.
+    let flat = false;
+    const flatten = () => {
+      if (flat) return;
+      flat = true;
+      map.off("movestart", flatten);
+      try {
+        map.setProjection({ type: "mercator" });
+      } catch {
+        /* Карту успели убрать со страницы. */
+      }
+    };
+    // Если карту сдвинут раньше (выбор фамилии, жест), плоская карта ставится сразу: иначе на малом зуме вернулся бы глобус.
+    map.on("movestart", flatten);
+    void Promise.race([flying?.done ?? Promise.resolve(), new Promise<void>((resolve) => window.setTimeout(resolve, 2000))]).then(() => {
+      fading?.fadeOut(ARCS_FADE_MS);
+      dot?.fadeOut(ARCS_FADE_MS);
+      window.setTimeout(() => {
+        try {
+          fading?.remove();
+          flying?.remove();
+          dot?.remove();
+        } catch {
+          /* Карту успели убрать со страницы. */
+        }
+        flatten();
+      }, ARCS_FADE_MS + 100);
+    });
     window.setTimeout(() => {
       container.classList.remove("is-revealing");
       try {
         removeWave();
-        // Глобус уже полностью плоский; обычная mercator ставится, когда всё неподвижно (смена проекции — тяжёлый кадр).
-        map.setProjection({ type: "mercator" });
       } catch {
         /* Карту успели убрать со страницы. */
       }
@@ -299,7 +342,8 @@ export function runIntro({
       for (const id of timers) window.clearTimeout(id);
       timers.length = 0;
       map.stop();
-      flash.remove();
+      comets?.remove();
+      origin?.remove();
       arcs?.remove();
       removeWave();
       map.setProjection({ type: "mercator" });
@@ -335,7 +379,7 @@ export function runIntro({
     await moved();
     if (done) return;
     // 3. Пауза, точка спокойно пульсирует один раз.
-    flash.addTo(map);
+    showOrigin();
     await wait(PAUSE_MS);
     if (done) return;
     // 4. Отъезд к обычному виду главной; в конце глобус перетекает в плоскую карту, волна стартует, когда камера почти встала.
@@ -346,7 +390,6 @@ export function runIntro({
     flattenTowards(map, end.zoom, (startZoom - end.zoom) * (1 - easeInOutSine(FLATTEN_FROM)));
     const landed = moved();
     map.easeTo({ center: end.center, zoom: end.zoom, padding: end.padding, duration: FLY_OUT_MS, easing: easeInOutSine, essential: true });
-    timers.push(window.setTimeout(() => flash.remove(), FLY_OUT_MS * 0.3));
     timers.push(
       window.setTimeout(() => {
         if (done) return;
@@ -370,6 +413,7 @@ export function runIntro({
   return () => {
     if (!done) finish(true);
     counter.remove();
-    flash.remove();
+    comets?.remove();
+    origin?.remove();
   };
 }

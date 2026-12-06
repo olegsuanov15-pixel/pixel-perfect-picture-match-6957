@@ -28,7 +28,8 @@ export type FamilyPath = {
   origin: PathPlace;
   /** Дуги идут из Владикавказа: селение не указано или его нет на карте. */
   fromVladikavkaz: boolean;
-  destinations: PathPlace[];
+  /** Места отметок; weight — сколько отметок в месте (толщина дуги). */
+  destinations: (PathPlace & { weight: number })[];
   /** Источник первого селения (точки старта), если оно внесено по стороннему источнику. */
   source: { credit: string; url: string } | null;
   cities: number;
@@ -58,15 +59,17 @@ export function familyPath(
   const source = start ? { credit: start.credit || `источник: «${start.source}»`, url: start.url } : null;
   const origin = origins[0] ?? VLADIKAVKAZ;
   const near = (a: PathPlace, b: PathPlace) => Math.abs(a.latitude - b.latitude) < 5e-4 && Math.abs(a.longitude - b.longitude) < 5e-4;
-  const destinations: PathPlace[] = [];
+  const destinations: (PathPlace & { weight: number })[] = [];
   for (const mark of marks) {
     if (mark.latitude == null || mark.longitude == null) continue;
     const place = { latitude: mark.latitude, longitude: mark.longitude };
-    if (near(place, origin) || destinations.some((item) => near(item, place))) continue;
-    destinations.push(place);
+    if (near(place, origin)) continue;
+    const same = destinations.find((item) => near(item, place));
+    if (same) same.weight += 1;
+    else destinations.push({ ...place, weight: 1 });
   }
   const cities = new Set(marks.filter((mark) => mark.city?.trim()).map((mark) => `${placeKey(mark.country)}|${placeKey(mark.city ?? "")}`)).size;
   const countries = new Set(marks.map((mark) => placeKey(mark.country))).size;
-  const key = [family.slug, ...origins.map((place) => `${place.latitude},${place.longitude}`), "→", ...destinations.map((place) => `${place.latitude.toFixed(3)},${place.longitude.toFixed(3)}`)].join("|");
+  const key = [family.slug, ...origins.map((place) => `${place.latitude},${place.longitude}`), "→", ...destinations.map((place) => `${place.latitude.toFixed(3)},${place.longitude.toFixed(3)}×${place.weight}`)].join("|");
   return { key, family: family.name, slug: family.slug, villages, origins, origin, fromVladikavkaz: !origins.length, destinations, source, cities, countries };
 }

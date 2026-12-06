@@ -521,12 +521,10 @@ export function WorldMap({
           const current = map;
           stopIntro = runIntro({
             map: current,
-            maplibre,
             container,
             stats,
             points: pointsRef.current.flatMap((point) => (point.latitude === null || point.longitude === null ? [] : [{ latitude: point.latitude, longitude: point.longitude }])),
             finalView: () => viewInside(focusRef.current, container),
-            accent: IK.accent,
             paper: IK.road,
             showMarkers: () => placeMarkers(current, maplibre, pointsRef.current, selectedRef.current, showPopupRef.current, onSelectRef.current, markersRef.current),
             onFinish: () => {
@@ -559,9 +557,7 @@ export function WorldMap({
     const container = map.getContainer();
     return runFamilyPath({
       map,
-      maplibre,
       path: current,
-      accent: IK.accent,
       padding: () => viewInside(null, container).padding,
       reduce: window.matchMedia("(prefers-reduced-motion: reduce)").matches,
     });

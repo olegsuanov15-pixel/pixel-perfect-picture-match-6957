@@ -381,7 +381,7 @@ h1 {
   width: 14px;
   height: 14px;
   border-radius: 50%;
-  background: var(--ik-accent, #8b1e24);
+  background: var(--ik-mark, #c8102e);
   border: 2px solid var(--ik-paper, #fbf6ee);
   box-shadow: 0 1px 4px rgba(60, 30, 20, 0.35);
   cursor: pointer;
@@ -391,7 +391,7 @@ h1 {
   position: absolute;
   inset: -2px;
   border-radius: 50%;
-  background: var(--ik-accent, #8b1e24);
+  background: var(--ik-mark, #c8102e);
   opacity: 0.45;
   animation: ik-pulse 2.4s ease-out infinite;
   pointer-events: none;
@@ -410,10 +410,10 @@ h1 {
   align-items: center;
   justify-content: center;
   border-radius: 999px;
-  background: var(--ik-accent, #8b1e24);
+  background: var(--ik-mark, #c8102e);
   color: var(--ik-paper, #fbf6ee);
   border: 3px solid var(--ik-paper, #fbf6ee);
-  box-shadow: 0 0 0 4px rgba(139, 30, 36, 0.22), 0 2px 8px rgba(60, 30, 20, 0.35);
+  box-shadow: 0 0 0 4px rgba(200, 16, 46, 0.22), 0 2px 8px rgba(60, 30, 20, 0.35);
   font-weight: 800;
   font-size: 14px;
   cursor: pointer;
@@ -430,15 +430,8 @@ h1 {
   color: var(--ik-ink, #2b2118);
 }
 .ik-popup .maplibregl-popup-tip { border-top-color: var(--ik-paper, #fbf6ee); border-bottom-color: var(--ik-paper, #fbf6ee); }
-.world-map.is-intro .maplibregl-marker:not(.ik-flash) { opacity: 0 !important; pointer-events: none; }
+.world-map.is-intro .maplibregl-marker { opacity: 0 !important; pointer-events: none; }
 .world-map.is-revealing .maplibregl-marker { transition: opacity 500ms ease; }
-.ik-flash { width: 14px; height: 14px; border-radius: 50%; background: var(--ik-accent, #8b1e24); border: 2px solid var(--ik-paper, #fbf6ee); box-shadow: 0 1px 4px rgba(60, 30, 20, 0.35); pointer-events: none; animation: ik-flash-dot 400ms ease-out both; }
-.ik-flash::before { content: ""; position: absolute; inset: -2px; border-radius: 50%; background: var(--ik-accent, #8b1e24); animation: ik-flash-ring 1000ms cubic-bezier(0.25, 0.6, 0.35, 1) 150ms both; }
-@keyframes ik-flash-dot { from { opacity: 0; scale: 0.6; } }
-@keyframes ik-flash-ring {
-  from { opacity: 0.5; scale: 1; }
-  to { opacity: 0; scale: 4.5; }
-}
 .ik-intro-count {
   position: absolute; z-index: 5; left: 50%; translate: -50% 0;
   padding: 9px 18px; border-radius: 999px;
@@ -1596,12 +1589,8 @@ h1 {
 .family-path-link svg { width: 16px; height: 16px; }
 .family-path-link:hover { text-decoration: underline; text-underline-offset: 3px; }
 @keyframes ik-path-card { from { opacity: 0; translate: 0 6px; } }
-.ik-path-origin { width: 12px; height: 12px; border-radius: 50%; background: var(--ik-accent, #8b1e24); border: 2px solid var(--ik-paper, #fbf6ee); box-shadow: 0 1px 4px rgba(60, 30, 20, 0.35); pointer-events: none; }
-.ik-path-origin.is-first { width: 15px; height: 15px; }
-.ik-path-origin.is-pulsing::before { content: ""; position: absolute; inset: -2px; border-radius: 50%; background: var(--ik-accent, #8b1e24); animation: ik-flash-ring 1000ms cubic-bezier(0.25, 0.6, 0.35, 1) both; }
 @media (prefers-reduced-motion: reduce) {
-  .family-path-card, .ik-path-origin.is-pulsing::before { animation: none; }
-  .ik-path-origin.is-pulsing::before { display: none; }
+  .family-path-card { animation: none; }
 }
 @media(max-width:700px) {
  .site-shell:has(.map-app) .site-header { height: 210px; padding-top: 20px; grid-template-columns: minmax(0,1fr) auto; }

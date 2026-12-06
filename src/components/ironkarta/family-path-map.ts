@@ -1,6 +1,6 @@
 import type { Map as MapLibreMap, PaddingOptions } from "maplibre-gl";
 import type { FamilyPath } from "@/lib/family-path";
-import { arcsBounds, drawArcs, greatCircle, type ArcSet } from "./map-arcs";
+import { arcsBounds, drawArcs, drawOrigins, greatCircle, isPhone, runComets, type ArcSet, type Comets } from "./map-arcs";
 
 const FLY_MS = 2000;
 const PULSE_MS = 700;
@@ -14,20 +14,17 @@ const easeInOutSine = (t: number) => -(Math.cos(Math.PI * t) - 1) / 2;
 /**
  * «Путь фамилии»: камера летит к родовому селению, точка пульсирует, из селения по большому кругу
  * прорисовываются дуги ко всем местам отметок, камера отъезжает так, чтобы были видны селение и все места.
- * Возвращает функцию, которая убирает дуги и точки селений (сброс фамилии).
+ * Потом по каждой дуге раз в ~3 с бежит жёлтый огонёк, пока фамилия выбрана (кроме prefers-reduced-motion).
+ * Всё в WebGL-слоях. Возвращает функцию, которая убирает дуги, огоньки и точки селений (сброс фамилии).
  */
 export function runFamilyPath({
   map,
-  maplibre,
   path,
-  accent,
   padding,
   reduce,
 }: {
   map: MapLibreMap;
-  maplibre: typeof import("maplibre-gl");
   path: FamilyPath;
-  accent: string;
   /** Отступы под поиск и нижнюю карточку. */
   padding: () => PaddingOptions;
   reduce: boolean;
@@ -36,14 +33,9 @@ export function runFamilyPath({
   let userMoved = false;
   let arcs: ArcSet | null = null;
   const timers: number[] = [];
+  let comets: Comets | null = null;
+  const phone = isPhone();
   const wait = (ms: number) => new Promise<void>((resolve) => timers.push(window.setTimeout(resolve, ms)));
-
-  const origins = path.origins.map((place, index) => {
-    const element = document.createElement("div");
-    element.className = `ik-path-origin${index === 0 ? " is-first" : ""}`;
-    element.setAttribute("aria-hidden", "true");
-    return { element, marker: new maplibre.Marker({ element, anchor: "center" }).setLngLat([place.longitude, place.latitude]).addTo(map) };
-  });
 
   // Любое движение карты пользователем отменяет оставшиеся перелёты; дуги дорисовываются как есть.
   const onUser = (event: { originalEvent?: unknown }) => {
@@ -69,9 +61,8 @@ export function runFamilyPath({
       id: "ik-family-arcs",
       origin: path.origin,
       destinations: path.destinations,
-      color: accent,
-      width: 1.8,
-      opacity: 0.85,
+      width: phone ? 2.5 : 2,
+      opacity: 1,
       duration: ARC_MS,
       stagger: ARC_STAGGER,
       groups: Math.min(12, path.destinations.length),
@@ -80,23 +71,32 @@ export function runFamilyPath({
     });
   };
 
+  const startComets = () => {
+    if (reduce || stopped || !arcs?.lines.length) return;
+    comets = runComets(map, { id: "ik-family-comets", lines: arcs.lines, loop: true, period: 3000, scale: phone ? 1.15 : 1 });
+  };
+
   map.stop();
   performance.mark("ik-path-start");
+  let originsRef: ReturnType<typeof drawOrigins> | null = null;
   if (reduce) {
     drawAll(true);
+    originsRef = drawOrigins(map, "ik-family-origins", path.origins.length ? path.origins : [path.origin], { scale: phone ? 1.1 : 1 });
     const end = finalCamera();
     if (end) map.jumpTo(end);
     performance.mark("ik-path-end");
   } else {
     // Слои дуг создаются сейчас, пока карта неподвижна, и ждут прорисовки прозрачными.
     drawAll(false);
+    // Точки селений — над дугами: белые со свечением (на Владикавказ, если селения нет на карте).
+    originsRef = drawOrigins(map, "ik-family-origins", path.origins.length ? path.origins : [path.origin], { scale: phone ? 1.1 : 1 });
     void (async () => {
       // 1. Перелёт к селению (или к Владикавказу).
       map.flyTo({ center: [path.origin.longitude, path.origin.latitude], zoom: VILLAGE_ZOOM, padding: padding(), duration: FLY_MS, easing: easeInOutSine, essential: true });
       await wait(FLY_MS);
       if (stopped) return;
       // 2. Точка селения один раз пульсирует.
-      for (const origin of origins) origin.element.classList.add("is-pulsing");
+      originsRef?.pulse();
       await wait(PULSE_MS);
       if (stopped) return;
       // 3. Дуги прорисовываются, камера одновременно отъезжает к общему виду пути.
@@ -104,7 +104,9 @@ export function runFamilyPath({
       const end = finalCamera();
       if (end && !userMoved) map.easeTo({ ...end, duration: FIT_MS, easing: easeInOutSine, essential: true });
       await Promise.all([(arcs as ArcSet | null)?.done, wait(FIT_MS)]);
-      if (!stopped) performance.mark("ik-path-end");
+      if (stopped) return;
+      performance.mark("ik-path-end");
+      startComets();
     })();
   }
 
@@ -112,7 +114,8 @@ export function runFamilyPath({
     stopped = true;
     for (const id of timers) window.clearTimeout(id);
     map.off("movestart", onUser);
+    comets?.remove();
     arcs?.remove();
-    for (const origin of origins) origin.marker.remove();
+    originsRef?.remove();
   };
 }
