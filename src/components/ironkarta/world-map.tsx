@@ -40,6 +40,8 @@ export type MapPoint = {
   note?: string;
   /** Тип памятника (слой «Памятники»): своя иконка и цвет вместо точки отметки. */
   monument?: MonumentKind;
+  /** Покинутое село («Потерянная Осетия»): развалины — пустой кружок, на грани вымирания — наполовину заполненный. */
+  abandoned?: "ruins" | "dying";
 };
 
 export type MonumentKind = "tower" | "crypt" | "shrine" | "dwelling" | "memorial" | "other";
@@ -55,6 +57,7 @@ const MONUMENT_GLYPH: Record<MonumentKind, string> = {
 };
 
 const isMonumentGroup = (group: MapPoint[]) => group.every((point) => point.monument);
+const isAbandonedGroup = (group: MapPoint[]) => group.every((point) => point.abandoned);
 
 function escapeHtml(value: string) {
   return value.replace(/[&<>"']/g, (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[char] ?? char);
@@ -93,6 +96,7 @@ function viewInside(focus: MapFocus | null, container: HTMLElement) {
 
 function pointHref(point: MapPoint) {
   if (point.monument) return `/?mode=monuments&point=${encodeURIComponent(point.id)}`;
+  if (point.id.startsWith("abandoned:")) return `/?mode=settlements&villages=abandoned&point=${encodeURIComponent(point.id)}`;
   if (!point.slug) return "";
   return point.id.startsWith("village:") ? `/village/${encodeURIComponent(point.slug)}` : `/surname/${encodeURIComponent(point.slug)}`;
 }
@@ -164,7 +168,7 @@ const CLUSTER_RADIUS = 46;
 
 function makePin(point: MapPoint, selectedId: string, onSelect: ((point: MapPoint) => void) | undefined) {
   const el = document.createElement("div");
-  el.className = `ik-pin${point.monument ? ` ik-monument is-${point.monument}` : ""}${point.id === selectedId ? " is-selected" : ""}`;
+  el.className = `ik-pin${point.monument ? ` ik-monument is-${point.monument}` : ""}${point.abandoned ? ` ik-abandoned is-${point.abandoned}` : ""}${point.id === selectedId ? " is-selected" : ""}`;
   if (point.monument) el.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${MONUMENT_GLYPH[point.monument]}"/></svg>`;
   el.setAttribute("role", "button");
   el.tabIndex = 0;
@@ -231,6 +235,8 @@ export function clusterTitle(group: MapPoint[]) {
   const places = new Set(group.map((point) => point.city || point.country));
   const count = isMonumentGroup(group)
     ? `${group.length} ${plural(group.length, "памятник", "памятника", "памятников")}`
+    : isAbandonedGroup(group)
+    ? `${group.length} ${plural(group.length, "покинутое село", "покинутых села", "покинутых сёл")}`
     : `${group.length} ${plural(group.length, "отметка", "отметки", "отметок")}`;
   return places.size === 1 ? `${[...places][0]} · ${count}` : count;
 }
@@ -312,7 +318,7 @@ function makeCluster(map: MapLibreMap, maplibre: typeof import("maplibre-gl"), g
   const el = document.createElement("div");
   const count = group.length;
   const asList = clusterOpensAsList(maplibre, group, map.getZoom(), map.getMaxZoom());
-  el.className = `ik-cluster${count >= 100 ? " is-xl" : count >= 20 ? " is-lg" : ""}${isMonumentGroup(group) ? " is-monument" : ""}`;
+  el.className = `ik-cluster${count >= 100 ? " is-xl" : count >= 20 ? " is-lg" : ""}${isMonumentGroup(group) ? " is-monument" : isAbandonedGroup(group) ? " is-abandoned" : ""}`;
   el.textContent = String(count);
   el.setAttribute("role", "button");
   el.tabIndex = 0;
@@ -475,7 +481,7 @@ export function WorldMap({
   pathRef.current = path;
   const pathKey = path?.key ?? "";
   const focusKey = focus ? `${focus.latitude},${focus.longitude},${focus.spanLat},${focus.spanLon}` : "";
-  const pointsKey = points.map((point) => `${point.id}:${point.latitude}:${point.longitude}:${point.family}:${point.note ?? ""}:${point.monument ?? ""}`).join("|");
+  const pointsKey = points.map((point) => `${point.id}:${point.latitude}:${point.longitude}:${point.family}:${point.note ?? ""}:${point.monument ?? ""}:${point.abandoned ?? ""}`).join("|");
 
   useEffect(() => {
     const container = containerRef.current;

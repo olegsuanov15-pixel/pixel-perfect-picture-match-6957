@@ -434,6 +434,22 @@ h1 {
 .ik-pin.ik-monument::after { display: none; }
 .ik-pin.ik-monument svg { width: 15px; height: 15px; fill: var(--ik-paper, #fbf6ee); }
 .ik-pin.ik-monument.is-selected { z-index: 4; transform: scale(1.35); box-shadow: 0 0 0 3px var(--ik-paper, #fbf6ee), 0 0 0 6px oklch(0.36 0.05 151 / 0.55), 0 3px 12px rgba(60, 30, 20, 0.4); }
+/* Покинутые сёла: приглушённый серо-коричневый; развалины — пустой кружок, на грани вымирания — наполовину заполненный. */
+.ik-pin.ik-abandoned {
+  --ik-abandoned: oklch(0.5 0.035 62);
+  width: 16px;
+  height: 16px;
+  background: var(--ik-paper, #fbf6ee);
+  border: 3px solid var(--ik-abandoned);
+  box-shadow: 0 0 0 1.5px var(--ik-paper, #fbf6ee), 0 1px 4px rgba(60, 30, 20, 0.35);
+}
+.ik-pin.ik-abandoned.is-dying { background: linear-gradient(to top, var(--ik-abandoned) 50%, var(--ik-paper, #fbf6ee) 50%); }
+.ik-pin.ik-abandoned::after { display: none; }
+.ik-pin.ik-abandoned.is-selected { z-index: 4; transform: scale(1.4); box-shadow: 0 0 0 2px var(--ik-paper, #fbf6ee), 0 0 0 5px oklch(0.5 0.035 62 / 0.45), 0 2px 8px rgba(60, 30, 20, 0.35); }
+.ik-cluster.is-abandoned {
+  background: oklch(0.5 0.035 62);
+  box-shadow: 0 0 0 4px oklch(0.5 0.035 62 / 0.22), 0 2px 8px rgba(60, 30, 20, 0.35);
+}
 .ik-cluster.is-monument {
   background: oklch(0.36 0.05 151);
   box-shadow: 0 0 0 4px oklch(0.36 0.05 151 / 0.22), 0 2px 8px rgba(60, 30, 20, 0.35);
@@ -1848,6 +1864,12 @@ a.lineage-node:focus-visible { outline: 2px solid var(--ring); outline-offset: 2
   /* Подпись карты — мелко в правом нижнем углу над нижней панелью, а не посреди экрана. */
   .map-app .maplibregl-ctrl-bottom-right { top: auto; right: 6px; bottom: 128px; }
   /* Во вкладке «Памятники» нижняя панель без кнопки «Добавить свою точку» — ниже. */
-  .map-app:has(.monument-chips) .maplibregl-ctrl-bottom-right { bottom: 84px; }
+  .map-app:has(.monument-chips:not(.village-chips)) .maplibregl-ctrl-bottom-right { bottom: 84px; }
   .map-app .maplibregl-ctrl-bottom-right .maplibregl-ctrl-attrib { margin: 0; padding: 0 5px; font-size: 9px; line-height: 15px; background: color-mix(in oklch, var(--paper) 80%, transparent); border-radius: 4px; }
 }
+
+.abandoned-glyph { display: inline-block; width: 11px; height: 11px; border-radius: 50%; border: 2.5px solid oklch(0.5 0.035 62); flex-shrink: 0; }
+.abandoned-glyph.is-dying { background: linear-gradient(to top, oklch(0.5 0.035 62) 50%, transparent 50%); }
+.abandoned-card .monument-families { max-height: 9em; }
+.abandoned-monuments { margin-top: 6px; }
+.village-abandoned { display: inline-block; margin-left: 6px; padding: 1px 7px; border-radius: 999px; font-size: 10px; font-weight: 600; letter-spacing: 0.02em; color: oklch(0.42 0.035 62); background: oklch(0.5 0.035 62 / 0.12); vertical-align: 2px; }

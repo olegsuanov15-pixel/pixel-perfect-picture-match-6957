@@ -16,6 +16,8 @@ import { collectVillages, placeKey, type VillageRecord } from "@/lib/villages";
 import { inAbkhazia, ossetiaFocus, placeFocus, villageCenter } from "@/data/village-places";
 import { boundsFocus, marksFocus } from "@/lib/map-geo";
 import { familyPath } from "@/lib/family-path";
+import { familyKey as familyKeyOf } from "@/lib/family-normalization";
+import { ABANDONED_STATE_LABEL, abandonedName, abandonedPointId, abandonedQuery, abandonedUrl, matchAbandoned, VILLAGE_FILTERS, type AbandonedVillage, type VillageFilter } from "@/lib/abandoned";
 import { familiesByKey, MONUMENT_FILTERS, MONUMENT_KIND_LABEL, monumentFamilies, monumentPointId, monumentsQuery, monumentStatus, monumentUrl, type Monument, type MonumentFilter } from "@/lib/monuments";
 
 type MapMode = "settlements" | "families" | "history" | "monuments";
@@ -29,7 +31,8 @@ function mapMode(value: unknown): MapMode {
 }
 
 export const Route = createFileRoute("/")({
-  validateSearch: (search: Record<string, unknown>): { point?: string | undefined; q?: string; mode?: MapMode; intro?: 1 | undefined; family?: string | undefined; kind?: MonumentFilter | undefined } => ({
+  validateSearch: (search: Record<string, unknown>): { point?: string | undefined; q?: string; mode?: MapMode; intro?: 1 | undefined; family?: string | undefined; kind?: MonumentFilter | undefined; villages?: VillageFilter | undefined } => ({
+    villages: VILLAGE_FILTERS.some((item) => item.id !== "all" && item.id === search["villages"]) ? (search["villages"] as VillageFilter) : undefined,
     kind: MONUMENT_FILTERS.some((item) => item.id !== "all" && item.id === search["kind"]) ? (search["kind"] as MonumentFilter) : undefined,
     point: typeof search["point"] === "string" ? search["point"] : undefined,
     family: typeof search["family"] === "string" && search["family"].trim() ? search["family"].trim().toLocaleLowerCase("ru").slice(0, 120) : undefined,
@@ -55,6 +58,11 @@ function matchesVillage(village: VillageRecord, query: string) {
   return haystack.includes(query.toLowerCase());
 }
 
+function matchesAbandoned(village: AbandonedVillage, query: string) {
+  const haystack = [village.name, village.gorge ?? "", village.society ?? "", ...(village.families ?? []).map((item) => item.n)].join(" ").toLowerCase();
+  return haystack.includes(query.toLowerCase());
+}
+
 function matchesMonument(monument: Monument, query: string) {
   const haystack = [monument.name, monument.gorge ?? "", monument.society ?? "", ...(monument.families ?? []).map((item) => item.n)].join(" ").toLowerCase();
   return haystack.includes(query.toLowerCase());
@@ -62,7 +70,7 @@ function matchesMonument(monument: Monument, query: string) {
 
 function MapHome() {
   const { data } = useSuspenseQuery(catalogQuery());
-  const { point, q: query = "", mode = "families", intro, family: familySlug, kind: monumentKind } = Route.useSearch();
+  const { point, q: query = "", mode = "families", intro, family: familySlug, kind: monumentKind, villages: villageFilter } = Route.useSearch();
   // ?family=<slug>: путь фамилии. Slug из ссылки сверяется с каталогом (латиница или кириллица).
   const pathFamily = familySlug ? (data.allFamilies.find((item) => item.slug === familySlug || item.name.toLocaleLowerCase("ru") === familySlug) ?? null) : null;
   const q = pathFamily && !query ? pathFamily.name : query;
@@ -85,6 +93,20 @@ function MapHome() {
     if (!center || inAbkhazia(center.latitude, center.longitude)) return [];
     return [{ id: `village:${village.slug}`, family: village.name, slug: village.slug, country: village.region || "Осетия", city: village.name, latitude: center.latitude, longitude: center.longitude, note: surnamesAt(village.name) }];
   });
+  // Покинутые сёла («Потерянная Осетия»): совпавшее с уже стоящим селением помечает его точку, остальные — свои точки.
+  const abandonedData = useQuery({ ...abandonedQuery(), enabled: mode === "settlements" });
+  const abandonedAll = (abandonedData.data ?? []).filter((item) => matchesAbandoned(item, q));
+  const { byPoint: abandonedAt, standalone: abandonedOwn } = matchAbandoned(villagePins, abandonedAll);
+  const settlementPins: MapPoint[] = [
+    ...villagePins
+      .map((pin) => (abandonedAt.has(pin.id) ? { ...pin, abandoned: abandonedAt.get(pin.id)!.state } : pin))
+      .filter((pin) => (villageFilter === "alive" ? !pin.abandoned : villageFilter === "abandoned" ? pin.abandoned : true)),
+    ...(villageFilter === "alive"
+      ? []
+      : abandonedOwn.map((item) => ({ id: abandonedPointId(item), family: abandonedName(item), slug: "", country: "Осетия", city: abandonedName(item), latitude: item.lat, longitude: item.lng, abandoned: item.state }))),
+  ];
+  const abandonedCount = abandonedAt.size + abandonedOwn.length;
+  const selectedAbandoned: AbandonedVillage | undefined = mode === "settlements" && point ? (abandonedAt.get(point) ?? abandonedOwn.find((item) => abandonedPointId(item) === point)) : undefined;
   const marks = data.marks
     .flatMap((mark) => {
       const family = data.allFamilies.find((item) => item.id === mark.family_id);
@@ -105,21 +127,21 @@ function MapHome() {
   const monumentPins: MapPoint[] = monuments.map((item) => ({ id: monumentPointId(item), family: item.name, slug: "", country: "Осетия", city: item.name, latitude: item.lat, longitude: item.lng, monument: item.kind }));
   const selectedMonument = mode === "monuments" ? (monumentData.data ?? []).find((item) => monumentPointId(item) === point) : undefined;
   const familyByKey = familiesByKey(data.allFamilies);
-  const points = mode === "settlements" ? villagePins : mode === "monuments" ? monumentPins : marks.filter((mark) => mark.latitude == null || mark.longitude == null || !inAbkhazia(mark.latitude, mark.longitude));
+  const points = mode === "settlements" ? settlementPins : mode === "monuments" ? monumentPins : marks.filter((mark) => mark.latitude == null || mark.longitude == null || !inAbkhazia(mark.latitude, mark.longitude));
   const selectedMark = marks.find((mark) => mark.id === point);
   const selectedVillage = villages.find((village) => `village:${village.slug}` === point);
   const countriesCount = new Set(marks.map((mark) => mark.country)).size;
   // Отметки переписи без аккаунтов, поэтому счётчик показывает фамилии на карте, а не зарегистрированных участников.
   const familiesCount = new Set(marks.map((mark) => mark.family_id)).size;
   const countries = [...new Set(data.marks.map((mark) => mark.country))].sort();
-  const selectedCenter = selectedMonument ? { latitude: selectedMonument.lat, longitude: selectedMonument.lng } : selectedVillage ? villageCenter(selectedVillage.name, selectedVillage.region) : selectedMark?.latitude != null && selectedMark.longitude != null ? { latitude: selectedMark.latitude, longitude: selectedMark.longitude } : null;
+  const selectedCenter = selectedAbandoned && !selectedVillage ? { latitude: selectedAbandoned.lat, longitude: selectedAbandoned.lng } : selectedMonument ? { latitude: selectedMonument.lat, longitude: selectedMonument.lng } : selectedVillage ? villageCenter(selectedVillage.name, selectedVillage.region) : selectedMark?.latitude != null && selectedMark.longitude != null ? { latitude: selectedMark.latitude, longitude: selectedMark.longitude } : null;
   const path = pathFamily && mode === "families" ? familyPath(pathFamily, data.details.find((row) => row.family_id === pathFamily.id), points.filter((item) => item.latitude != null && item.longitude != null).map((item) => ({ country: item.country, city: item.city, latitude: item.latitude, longitude: item.longitude }))) : null;
   const closePath = () => void navigate({ search: (prev) => ({ ...prev, q: "", family: undefined, point: undefined }), replace: true });
   const focus =
     mode === "settlements" || mode === "monuments"
       ? selectedCenter
         ? placeFocus(selectedCenter.latitude, selectedCenter.longitude)
-        : (mode === "settlements" ? boundsFocus(villagePins, 1.2, 1.6) : mode === "monuments" ? boundsFocus(monumentPins, 1.2, 1.6) : null) ?? ossetiaFocus
+        : (mode === "settlements" ? boundsFocus(settlementPins, 1.2, 1.6) : mode === "monuments" ? boundsFocus(monumentPins, 1.2, 1.6) : null) ?? ossetiaFocus
       : selectedCenter
         ? placeFocus(selectedCenter.latitude, selectedCenter.longitude)
         : marksFocus(points);
@@ -170,6 +192,24 @@ function MapHome() {
             </Button>
           ))}
         </div>
+        {mode === "settlements" && (
+          <div className="monument-chips village-chips" role="group" aria-label="Какие селения показать">
+            {VILLAGE_FILTERS.map((item) => {
+              const active = (villageFilter ?? "all") === item.id;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  className="monument-chip"
+                  aria-pressed={active}
+                  onClick={() => void navigate({ search: (prev) => ({ ...prev, villages: item.id === "all" ? undefined : item.id, point: undefined }), replace: true })}
+                >
+                  {item.label}
+                </button>
+              );
+            })}
+          </div>
+        )}
         {mode === "monuments" && (
           <div className="monument-chips" role="group" aria-label="Тип памятника">
             {MONUMENT_FILTERS.map((item) => {
@@ -270,6 +310,68 @@ function MapHome() {
               <X />
             </Button>
           </div>
+        ) : selectedAbandoned ? (
+          <div className="selected-point-row monument-card abandoned-card">
+            <span className="min-w-0">
+              <strong>{selectedVillage?.name ?? abandonedName(selectedAbandoned)}</strong>
+              <small className="monument-meta">
+                <span className={`abandoned-glyph is-${selectedAbandoned.state}`} aria-hidden />
+                Покинутое село · {ABANDONED_STATE_LABEL[selectedAbandoned.state]}
+              </small>
+              {(selectedAbandoned.gorge || selectedAbandoned.society) && (
+                <small className="monument-meta">
+                  <MapPin />
+                  {[selectedAbandoned.gorge, selectedAbandoned.society].filter(Boolean).join(" · ")}
+                </small>
+              )}
+              {!!selectedAbandoned.families?.length && (
+                <span className="monument-families">
+                  <span className="monument-families-label">Здесь жили:</span>{" "}
+                  {selectedAbandoned.families.map((item, index) => {
+                    const family = item.f ? familyByKey.get(familyKeyOf(item.f)) : undefined;
+                    return (
+                      <span key={`${index}:${item.n}`}>
+                        {index ? ", " : ""}
+                        {family ? (
+                          <Link to="/surname/$slug" params={{ slug: family.slug }}>
+                            {item.n}
+                          </Link>
+                        ) : (
+                          item.n
+                        )}
+                      </span>
+                    );
+                  })}
+                </span>
+              )}
+              {!!selectedAbandoned.monuments?.length && (
+                <span className="monument-families abandoned-monuments">
+                  <span className="monument-families-label">Памятники:</span>{" "}
+                  {selectedAbandoned.monuments.map((item, index) => (
+                    <span key={item.id}>
+                      {index ? ", " : ""}
+                      <Link to="/" search={{ mode: "monuments", point: `monument:${item.id}` }}>
+                        {item.name.replace(/^[^.]+\.\s*/, "") || item.name}
+                      </Link>
+                    </span>
+                  ))}
+                </span>
+              )}
+              {selectedVillage && (
+                <Link className="family-path-link" to="/village/$slug" params={{ slug: selectedVillage.slug }}>
+                  Страница селения
+                  <ChevronRight />
+                </Link>
+              )}
+              <a className="family-path-link" href={abandonedUrl(selectedAbandoned)} target="_blank" rel="noreferrer">
+                Смотреть на «Потерянной Осетии»
+                <ExternalLink />
+              </a>
+            </span>
+            <Button variant="ghost" size="icon" aria-label="Закрыть карточку села" onClick={() => void navigate({ search: (prev) => ({ ...prev, point: undefined }) })}>
+              <X />
+            </Button>
+          </div>
         ) : selectedVillage ? (
           <div className="selected-point-row">
             <Link className="selected-point-link" to="/village/$slug" params={{ slug: selectedVillage.slug }} aria-label={`Страница селения ${selectedVillage.name}`}>
@@ -360,11 +462,24 @@ function MapHome() {
         ) : (
           <>
             <p className="sheet-statistics-line">
-              {mode === "settlements" ? (
+              {mode === "settlements" && villageFilter === "abandoned" ? (
                 <>
                   <span>
                     <MapPin />
-                    {villages.length} {plural(villages.length, "селение", "селения", "селений")}
+                    {abandonedData.isPending ? "Загружаем покинутые сёла…" : `${abandonedCount} ${plural(abandonedCount, "покинутое село", "покинутых села", "покинутых сёл")}`}
+                  </span>
+                  <span>·</span>
+                  <a className="monument-source" href="https://lostosetia.ru/" target="_blank" rel="noreferrer">
+                    по «Потерянной Осетии»
+                  </a>
+                </>
+              ) : mode === "settlements" ? (
+                <>
+                  <span>
+                    <MapPin />
+                    {villageFilter === "alive"
+                      ? `${villages.length - abandonedAt.size} ${plural(villages.length - abandonedAt.size, "селение", "селения", "селений")}`
+                      : `${villages.length + abandonedOwn.length} ${plural(villages.length + abandonedOwn.length, "селение", "селения", "селений")}`}
                   </span>
                   <span>·</span>
                   <span>
@@ -427,6 +542,21 @@ function MapHome() {
               ))}
             {mode === "monuments" && monumentData.isSuccess && !monuments.length && <p className="app-empty">Ничего не найдено</p>}
             {mode === "settlements" &&
+              villageFilter === "abandoned" &&
+              [...abandonedAt.entries()].map(([pointId, item]) => ({ pointId, item })).concat(abandonedOwn.map((item) => ({ pointId: abandonedPointId(item), item }))).map(({ pointId, item }) => (
+                <button key={pointId} type="button" className="app-list-row" data-point={pointId} onClick={() => void navigate({ search: (prev) => ({ ...prev, point: pointId }) })}>
+                  <span className="list-copy">
+                    <strong>{abandonedName(item)}</strong>
+                    <small>
+                      {ABANDONED_STATE_LABEL[item.state]}
+                      {item.gorge ? ` · ${item.gorge}` : ""}
+                    </small>
+                  </span>
+                  <ChevronRight />
+                </button>
+              ))}
+            {mode === "settlements" &&
+              villageFilter !== "abandoned" &&
               villages.map((village) => (
                 <Link key={village.slug} className="app-list-row" to="/village/$slug" params={{ slug: village.slug }}>
                   <span className="list-copy">

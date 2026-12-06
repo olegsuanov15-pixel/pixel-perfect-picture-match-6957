@@ -10,6 +10,8 @@ import { Button } from "@/components/ui/button";
 import { catalogQuery, familyQuery } from "@/lib/catalog-query";
 import { groupedCities, sourceKind } from "@/lib/surname-rules";
 import { collectVillages, villageByName } from "@/lib/villages";
+import { homePlaces } from "@/data/village-places";
+import { abandonedFor, abandonedQuery } from "@/lib/abandoned";
 import { LandscapeHero } from "./landscape-hero";
 import { SourceCard } from "./source-card";
 import { StorySubmission } from "./story-submission";
@@ -46,6 +48,10 @@ export function SurnamePage({
   const empty = <p className="app-empty">Пока нет данных — дополните историю</p>;
   // Только точное совпадение названия фамилии по family_key; похожие написания не показываются.
   const monumentData = useQuery(monumentsQuery());
+  // Покинутые сёла («Потерянная Осетия»): родовое селение помечается словом «покинуто».
+  const abandonedData = useQuery(abandonedQuery());
+  const isAbandoned = (raw: string) =>
+    Boolean(abandonedData.data && homePlaces(raw, details?.region ?? "").some((place) => abandonedFor(abandonedData.data, place.name, place.center)));
   const monuments = monumentData.data ? monumentsOfFamily(monumentData.data, family, familiesByKey(catalog.data.allFamilies)) : [];
 
   async function share() {
@@ -150,7 +156,7 @@ export function SurnamePage({
               <MapPin />
               <span className="list-copy">
                 <strong>Основные селения</strong>
-                <small>{details?.home_villages.join(" · ") || "Пока нет данных — дополните историю"}</small>
+                <small>{details?.home_villages.map((name) => (isAbandoned(name) ? `${name} (покинуто)` : name)).join(" · ") || "Пока нет данных — дополните историю"}</small>
               </span>
               <ChevronRight />
             </Button>
@@ -244,7 +250,10 @@ export function SurnamePage({
                 <>
                   <MapPin />
                   <span className="list-copy">
-                    <strong>{name}</strong>
+                    <strong>
+                      {name}
+                      {isAbandoned(name) && <span className="village-abandoned">покинуто</span>}
+                    </strong>
                     {details.region && <small>{details.region}</small>}
                   </span>
                   <ChevronRight />
