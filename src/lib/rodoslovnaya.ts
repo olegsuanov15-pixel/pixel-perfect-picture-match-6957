@@ -259,6 +259,8 @@ export type Label = {
   sub?: string | undefined;
   /** Подпись в две строки (место под именем) или в одну строку (место после имени). */
   stacked: boolean;
+  /** Узел текущей фамилии: обводка и мелкая пометка «вы здесь» после имени. */
+  here?: boolean | undefined;
   role: RodoRole;
   slug?: string | undefined;
   hint?: string | undefined;
@@ -324,7 +326,7 @@ export function radialLayout(tree: RodoTree) {
     // Верхняя дуга шириной до 180°, по центру — вверх-вправо, как главная ветвь в макете.
     const total = deep.reduce((sum, node) => sum + weight(node), 0);
     // Как в макете: дуга заканчивается чуть ниже горизонта справа (+10°) и растёт против часовой стрелки.
-    const arc = Math.min(200, 55 * total);
+    const arc = Math.min(200, Math.max(90, 55 * total));
     let at = 10 - arc;
     for (const node of deep) {
       const span = (arc * weight(node)) / total;
@@ -348,7 +350,7 @@ const overlaps = (a: Box, b: Box) => a.x0 < b.x1 && b.x0 < a.x1 && a.y0 < b.y1 &
 
 function radialLabels(placed: Placed[]): Label[] {
   const taken: Box[] = placed.map((p) => {
-    const r = nodeRadius(p.node.role) + 2;
+    const r = nodeRadius(p.node.role) + (p.node.current ? 6 : 2);
     return { x0: p.x - r, y0: p.y - r, x1: p.x + r, y1: p.y + r };
   });
   taken.push({ x0: CENTER.x - 28, y0: CENTER.y - 28, x1: CENTER.x + 28, y1: CENTER.y + 28 });
@@ -375,17 +377,21 @@ function radialLabels(placed: Placed[]): Label[] {
           : node.role === "unknown"
             ? 12
             : 14;
-    const nameW = textWidth(node.name, size, node.role !== "unknown");
+    const here = Boolean(node.current);
+    const nameW =
+      textWidth(node.name, size, node.role !== "unknown") +
+      (here ? textWidth(" вы здесь", 12, false) : 0);
     const subW = node.sub ? textWidth(node.sub, 12, false) : 0;
     const r = nodeRadius(node.role);
     const right = Math.cos(rad(p.angle)) >= 0;
     const candidates: Omit<Label, "box" | "key" | "name" | "sub" | "role" | "slug">[] = [];
+    // Пометка «вы здесь» стоит после имени, поэтому место у текущей фамилии — второй строкой.
     const side = (toRight: boolean, stacked: boolean) =>
       candidates.push({
-        x: toRight ? p.x + r + LABEL_GAP : p.x - r - LABEL_GAP,
+        x: toRight ? p.x + r + LABEL_GAP + (here ? 3 : 0) : p.x - r - LABEL_GAP - (here ? 3 : 0),
         y: p.y + 5,
         anchor: toRight ? "start" : "end",
-        stacked,
+        stacked: stacked || here,
       });
     if (node.role === "branch") {
       // Ветви фамилий — подпись по центру под и над узлом, как Загой / Дзагоевы / Парастаевы в макете.
@@ -461,6 +467,7 @@ function radialLabels(placed: Placed[]): Label[] {
       role: node.role,
       slug: node.slug,
       hint: node.hint,
+      here,
       box,
     });
   }

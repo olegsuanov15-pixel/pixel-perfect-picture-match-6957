@@ -245,7 +245,7 @@ export function SurnamePage({
           </section>
         </>
       )}
-      {tab === "tree" && <RodoslovnayaTab familySlug={family.slug} familyName={family.name} progenitor={details?.progenitor} lineage={data.lineage} places={places} related={branches} />}
+      {tab === "tree" && <RodoslovnayaTab familyId={family.id} familySlug={family.slug} familyName={family.name} progenitor={details?.progenitor} lineage={data.lineage} places={places} related={branches} />}
       {tab === "villages" && (
         <section className="surname-section">
           <h2 className="section-title">Родовые сёла</h2>

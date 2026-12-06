@@ -22,6 +22,7 @@ import {
 } from "@/lib/rodoslovnaya";
 import { demoLine, LINEAGE_DEMO, type DemoLine } from "@/lib/rodoslovnaya-demo";
 import { sourceKind } from "@/lib/surname-rules";
+import { StorySubmission } from "./story-submission";
 import { knownPlaceNames } from "@/data/village-places";
 
 /* Цвета макета docs/design/rodoslovnaya-vkladka-maket.html. */
@@ -71,10 +72,15 @@ function NodeText({ label, onOpen }: { label: Label; onOpen: (slug: string) => v
   const nameStyle = { font: `${weight} ${size}px Manrope, sans-serif`, fill };
   const subStyle = { font: "500 12px Manrope, sans-serif", fill: C.muted };
   const sub = label.role === "you" ? "это вы" : label.sub;
+  // «вы здесь» — мелко после имени, как «это вы» в макете.
+  const here = label.here ? (
+    <tspan style={{ fontWeight: 500, fontSize: 12, fill: C.muted }}> вы здесь</tspan>
+  ) : null;
   const text = label.stacked ? (
     <>
       <text x={label.x} y={label.y} textAnchor={label.anchor} style={nameStyle}>
         {label.name}
+        {here}
       </text>
       {sub && (
         <text x={label.x} y={label.y + 15} textAnchor={label.anchor} style={subStyle}>
@@ -422,6 +428,20 @@ function CircleView({
         const label = labelOf(p.node.key);
         return label ? <NodeText key={label.key} label={label} onOpen={onOpen} /> : null;
       })}
+      {/* Текущая фамилия: обводка узла. */}
+      {placed
+        .filter((p) => p.node.current)
+        .map((p) => (
+          <circle
+            key={`here:${p.node.key}`}
+            cx={p.x}
+            cy={p.y}
+            r={nodeRadius(p.node.role) + 4}
+            fill="none"
+            stroke={C.main}
+            strokeWidth="2"
+          />
+        ))}
       <circle cx={CENTER.x} cy={CENTER.y} r="26" fill={C.center} />
       <text
         x={CENTER.x}
@@ -525,7 +545,7 @@ function TreeView({ tree, onOpen }: { tree: RodoTree; onOpen: (slug: string) => 
           const label: Label = {
             key: node.key,
             x: p.x,
-            y: p.y + r + 17,
+            y: p.y + r + (node.current ? 21 : 17),
             anchor: "middle",
             name: node.name,
             sub: node.sub,
@@ -533,11 +553,15 @@ function TreeView({ tree, onOpen }: { tree: RodoTree; onOpen: (slug: string) => 
             role: node.role,
             slug: node.slug,
             hint: node.hint,
+            here: node.current,
             box: { x0: 0, y0: 0, x1: 0, y1: 0 },
           };
           return (
             <g key={node.key}>
               {circle}
+              {node.current && (
+                <circle cx={p.x} cy={p.y} r={r + 4} fill="none" stroke={C.main} strokeWidth="2" />
+              )}
               <NodeText label={label} onOpen={onOpen} />
             </g>
           );
@@ -690,8 +714,13 @@ function Kinship({
   const [hidden, setHidden] = useState(false);
   const location = useLocation();
   if (hidden) return null;
-  const line = founder ?? family;
-  const title = state === 1 ? `Найди родню по линии ${line}` : "Возможное родство";
+  // Без родоначальника: «Найди родню среди Каллаговых».
+  const title =
+    state !== 1
+      ? "Возможное родство"
+      : founder
+        ? `Найди родню по линии ${founder}`
+        : `Найди родню среди ${family}`;
   return (
     <div className="rodo-card rodo-kinship">
       <div className="rodo-kinship-head">
@@ -728,8 +757,11 @@ function Kinship({
       {LINEAGE_DEMO && state === 3 && (
         <>
           <p>
-            Пока совпадений нет. Как только кто-то запишет линию от {line}, мы сообщим в
-            колокольчике.
+            Пока совпадений нет. Как только{" "}
+            {founder
+              ? `кто-то запишет линию от ${founder}`
+              : `кто-то из ${family} запишет свою линию`}
+            , мы сообщим в колокольчике.
           </p>
           <p className="rodo-kinship-count">
             Линий {family} на сайте: {linesCount}
@@ -789,6 +821,27 @@ function KinPreviewSwitch({
 
 type RootCard = { key: string; name: string; slug: string; sub: string; color: string };
 
+/** Короткая ссылка на источник: «Гутнов Ф. Х., «Осетинские фамилии», 2012» → «Гутнов». */
+function shortSource(title: string) {
+  const head = title.split(",")[0]!.trim();
+  const words = head.split(/\s+/);
+  if (words.length > 1 && /^[А-ЯЁ]\.$/.test(words[1]!)) return words[0]!;
+  return head.split(/[:«]/)[0]!.trim() || head;
+}
+
+/** «Версия 1 · Гутнов, с. 124»: источник связи текущей фамилии с её старшей фамилией в этой версии. */
+function versionLabel(index: number, root: LineageNode) {
+  const find = (node: LineageNode): LineageNode | null =>
+    node.current
+      ? node
+      : node.children.reduce<LineageNode | null>((hit, child) => hit ?? find(child), null);
+  const evidence = find(root)?.evidence[0];
+  if (!evidence) return `Версия ${index + 1}`;
+  const title = evidence.card.source_title ?? "";
+  const page = evidence.page ? `, с. ${evidence.page}` : "";
+  return `Версия ${index + 1} · ${shortSource(title) || "источник"}${page}`;
+}
+
 /** «Фамилии одного корня»: все фамилии схемы, кроме этой; сначала братья, затем ветви. */
 function rootCards(
   tree: RodoTree,
@@ -803,7 +856,8 @@ function rootCards(
       // Место как на круге: из связи (именительный падеж), иначе родовое село.
       const village = node.place ?? place(node.slug);
       const parts = [village];
-      if (node.role === "brother")
+      if (node.role === "main") parts.push("главная ветвь");
+      else if (node.role === "brother")
         parts.push(
           tree.ringOneAncestors && tree.mainAncestor
             ? `братья ${personGenitive(tree.mainAncestor)}`
@@ -833,7 +887,7 @@ function rootCards(
   return cards;
 }
 
-function SourcePlate({ evidence }: { evidence: Evidence[] }) {
+function SourcePlate({ evidence, familySlug }: { evidence: Evidence[]; familySlug: string }) {
   const [open, setOpen] = useState(false);
   const bySource = new Map<string, Evidence[]>();
   for (const item of evidence)
@@ -894,6 +948,15 @@ function SourcePlate({ evidence }: { evidence: Evidence[] }) {
               </li>
             );
           })}
+          <li className="rodo-sources-all">
+            <Link
+              to="/surname/$slug"
+              params={{ slug: familySlug }}
+              search={{ tab: "sources" } as never}
+            >
+              Все источники фамилии
+            </Link>
+          </li>
         </ul>
       )}
     </>
@@ -901,6 +964,7 @@ function SourcePlate({ evidence }: { evidence: Evidence[] }) {
 }
 
 export function RodoslovnayaTab({
+  familyId,
   familySlug,
   familyName,
   progenitor,
@@ -908,6 +972,7 @@ export function RodoslovnayaTab({
   places,
   related,
 }: {
+  familyId: string;
   familySlug: string;
   familyName: string;
   progenitor?: string | null | undefined;
@@ -1020,7 +1085,7 @@ export function RodoslovnayaTab({
               aria-pressed={index === version}
               onClick={() => setVersion(index)}
             >
-              Версия {index + 1}: {item.label}
+              {versionLabel(index, item.root)}
             </button>
           ))}
         </div>
@@ -1038,7 +1103,15 @@ export function RodoslovnayaTab({
               <Legend tree={tree} demo={demo} />
             </>
           ) : (
-            <p className="rodo-empty">Пока нет данных — дополните историю</p>
+            <div className="rodo-empty">
+              <p>Связи этого рода пока не найдены в источниках. Знаешь историю фамилии? Расскажи</p>
+              <StorySubmission
+                familyId={familyId}
+                kind="share"
+                label="Рассказать историю"
+                className="rodo-dark rodo-story-btn"
+              />
+            </div>
           )}
         </div>
         <aside className="rodo-aside">
@@ -1094,7 +1167,7 @@ export function RodoslovnayaTab({
 
       {related.length > 0 && (
         <section>
-          <h3 className="rodo-section-title">Родственные фамилии</h3>
+          <h3 className="rodo-section-title">Родственные фамилии (ӕрвадӕлтӕ)</h3>
           <div className="rodo-grid">
             {related.map((item) => (
               <Link
@@ -1133,6 +1206,7 @@ export function RodoslovnayaTab({
 
       {tree?.evidence.length || related.length ? (
         <SourcePlate
+          familySlug={familySlug}
           evidence={[...(tree?.evidence ?? []), ...related.flatMap((item) => item.evidence)]}
         />
       ) : null}
