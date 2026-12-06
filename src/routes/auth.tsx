@@ -1,11 +1,13 @@
-import { createFileRoute, Link } from '@tanstack/react-router';
+import { createFileRoute, Link, useNavigate } from '@tanstack/react-router';
+import { useQueryClient } from '@tanstack/react-query';
+import { participantQuery } from '@/lib/participant-query';
 import { useState, type FormEvent } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import { Button } from '@/components/ui/button';
 import { GoogleButton, AuthDivider } from '@/components/ironkarta/google-button';
 import { useSocialLogin } from '@/hooks/use-social-login';
 import { useParticipant } from '@/hooks/use-participant';
-import { safeReturnPath } from '@/lib/auth-flow';
+import { destinationAfterLogin, safeReturnPath } from '@/lib/auth-flow';
 import { pageHead } from '@/data/demo';
 export const Route = createFileRoute('/auth')({
   validateSearch: (search: Record<string, unknown>): { returnTo?: string | undefined } => ({ returnTo: safeReturnPath(search['returnTo']) }),
@@ -17,12 +19,19 @@ function Auth() {
   const social = useSocialLogin(returnTo ?? '/');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const qc = useQueryClient();
+  const navigate = useNavigate();
   async function emailLogin(e: FormEvent<HTMLFormElement>) {
     e.preventDefault(); setBusy(true); setError('');
     try {
       const f = new FormData(e.currentTarget);
       const result = await supabase.auth.signInWithPassword({ email: String(f.get('email')), password: String(f.get('password')) });
-      if (result.error) setError('Неверный email или пароль');
+      if (result.error) { setError('Неверный email или пароль'); return; }
+      // Как у Google: пустой профиль идёт в редактирование, иначе туда, откуда пришёл.
+      // Профиль не загрузился: всё равно возвращаем туда, откуда пришёл.
+      const data = await qc.fetchQuery({ ...participantQuery(), retry: false }).catch(() => null);
+      const to = data ? destinationAfterLogin(data.profile, returnTo) : safeReturnPath(returnTo);
+      await navigate({ href: to, replace: true });
     } catch { setError('Не удалось войти. Попробуйте ещё раз.'); }
     finally { setBusy(false); }
   }

@@ -16,14 +16,17 @@ export function useSocialLogin(returnTo: string) {
     if (!user || sessionStorage.getItem(OAUTH_PENDING_KEY) !== 'google') return;
     let active = true;
     setBusy(true);
-    void qc.fetchQuery(participantQuery()).then(data => {
+    const saved = sessionStorage.getItem(AUTH_RETURN_KEY) ?? returnTo;
+    // Профиль не загрузился: всё равно возвращаем туда, откуда пришёл.
+    void qc.fetchQuery({ ...participantQuery(), retry: false }).then(
+      data => destinationAfterLogin(data.profile, saved),
+      () => safeReturnPath(saved),
+    ).then(destination => {
       if (!active) return;
-      const destination = destinationAfterLogin(data.profile, sessionStorage.getItem(AUTH_RETURN_KEY) ?? returnTo);
       sessionStorage.removeItem(OAUTH_PENDING_KEY);
       sessionStorage.removeItem(AUTH_RETURN_KEY);
-      void navigate({ to: destination, replace: true });
-    }).catch(() => { if (active) setError('Не удалось открыть профиль. Попробуйте ещё раз.'); })
-      .finally(() => { if (active) setBusy(false); });
+      void navigate({ href: destination, replace: true });
+    }).finally(() => { if (active) setBusy(false); });
     return () => { active = false; };
   }, [user?.id, qc, navigate, returnTo]);
   async function signIn() {
