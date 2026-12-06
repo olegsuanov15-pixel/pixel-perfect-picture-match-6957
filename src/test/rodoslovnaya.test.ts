@@ -107,3 +107,35 @@ describe("rodoslovnaya", () => {
     for (const p of placed) expect(p.y).toBe(50 + p.depth * 96);
   });
 });
+
+describe("chain through an ancestor", () => {
+  it("shows Загой as its own node on the next ring, with the place from the quote", () => {
+    const card = {
+      id: "g",
+      type: "version",
+      source_title: "Гутнов Ф. Х., «Осетинские фамилии», 2012",
+      source_url: "",
+    };
+    const quote = "Суанов Загой поселился в Кемульти. От Загоя пошла фамилия Дзагоевых";
+    const zagoy: LineageNode = {
+      key: "ancestor:z",
+      kind: "ancestor",
+      name: "Загой",
+      evidence: [{ claimId: "z", quote, page: "365", card }],
+      children: [fam("Дзагоевы", "dzagoevy", [], true)],
+    };
+    const chainRoot: LineageNode = {
+      ...root,
+      children: [anc("Суан", [fam("Суановы", "suanovy", [zagoy])]), ...root.children.slice(1)],
+    };
+    const tree = rodoTree(chainRoot, places, null, new Set());
+    const main = tree.root[0]!;
+    expect(main.role).toBe("main");
+    expect(main.children[0]).toMatchObject({ name: "Загой", role: "branch", sub: "Кемульта" });
+    expect(main.children[0]!.children[0]).toMatchObject({ name: "Дзагоевы", current: true });
+    const { placed, step } = radialLayout(tree);
+    expect(placed.find((p) => p.node.name === "Загой")!.depth).toBe(2);
+    expect(placed.find((p) => p.node.name === "Дзагоевы")!.depth).toBe(3);
+    expect(step).toBeGreaterThan(0);
+  });
+});

@@ -140,7 +140,7 @@ export function rodoTree(
     slug: node.slug,
     current: node.current,
     children: node.children
-      .filter((child) => child.kind === "family")
+      .filter((child) => child.kind !== "group")
       .map((child) => familyNode(child, role === "main" ? "branch" : role)),
   });
 
@@ -158,7 +158,7 @@ export function rodoTree(
       if (single) {
         const place = placeOf(single);
         const children = single.children
-          .filter((child) => child.kind === "family")
+          .filter((child) => child.kind !== "group")
           .map((child) => familyNode(child, role === "main" ? "branch" : role));
         // Главная ветвь подписана именем предка («Суан, ушёл в Тли»), братья — фамилией и местом.
         const sub =
