@@ -15,7 +15,7 @@ export function placeKey(value: string) {
   return value.trim().toLocaleLowerCase("ru").replace(/ё/g, "е").replace(/\s+/g, " ");
 }
 
-function slugPart(value: string) {
+export function slugPart(value: string) {
   return placeKey(value)
     .replace(/[^0-9a-zа-я-]+/gi, "-")
     .replace(/^-|-$/g, "");

@@ -503,6 +503,9 @@ h1 {
 .ik-list li { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding: 0 18px; }
 .ik-list li a, .ik-list li span { display: block; padding: 7px 0; font-size: 15px; font-weight: 600; color: var(--ik-accent, #8b1e24); }
 .ik-list li a:hover { text-decoration: underline; text-underline-offset: 3px; }
+.ik-list li .ik-list-village { display: block; padding: 7px 0; min-height: 36px; border: 0; background: none; font: inherit; font-size: 15px; font-weight: 600; color: var(--ik-accent, #8b1e24); text-align: left; cursor: pointer; }
+.ik-list li .ik-list-village:hover { text-decoration: underline; text-underline-offset: 3px; }
+.ik-list li .ik-list-village:focus-visible { outline: 2px solid var(--ik-accent, #8b1e24); outline-offset: 2px; border-radius: 4px; }
 .ik-list li small { font-size: 13px; color: var(--ik-muted, #6b5b4a); font-variant-numeric: tabular-nums; }
 .ik-list-backdrop { position: fixed; inset: 0; z-index: 70; background: rgba(43, 33, 24, 0.32); }
 .ik-list.is-sheet { position: fixed; z-index: 71; left: 0; right: 0; bottom: 0; max-height: 70dvh; display: flex; flex-direction: column; border-radius: 22px 22px 0 0; box-shadow: 0 -8px 30px rgba(60, 40, 20, 0.22); padding-bottom: env(safe-area-inset-bottom); }

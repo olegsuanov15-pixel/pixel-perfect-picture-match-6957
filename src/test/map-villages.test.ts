@@ -1,0 +1,88 @@
+import { describe, expect, it } from "vitest";
+import { distanceKm, groupVillages, villageEntries, type VillageEntry } from "@/lib/map-villages";
+
+const fam = (name: string, slug = name) => ({ id: slug, name, slug });
+const at = (name: string, latitude: number, longitude: number, family: string): VillageEntry => ({
+  name,
+  latitude,
+  longitude,
+  family: fam(family),
+});
+
+describe("одно село = одна точка", () => {
+  it("записи одного названия в пределах 1 км сливаются, фамилии без повторов и по алфавиту", () => {
+    const villages = groupVillages([
+      at("Холст", 42.82836, 44.1497, "Теховы"),
+      at("Холст", 42.82836, 44.1497, "Дзгоевы"),
+      at("холст", 42.8312, 44.1497, "Джимиевы"), // ~300 м, регистр не важен
+      at("Холст", 42.82836, 44.1497, "Дзгоевы"),
+    ]);
+    expect(villages).toHaveLength(1);
+    expect(villages[0]!.name).toBe("Холст");
+    expect(villages[0]!.families.map((f) => f.name)).toEqual(["Джимиевы", "Дзгоевы", "Теховы"]);
+  });
+
+  it("одно название дальше 1 км: разные сёла", () => {
+    const villages = groupVillages([at("Сба", 42.6, 44.3, "А"), at("Сба", 42.7, 44.3, "Б")]);
+    expect(villages).toHaveLength(2);
+    expect(new Set(villages.map((v) => v.id)).size).toBe(2);
+  });
+
+  it("Верхний, Нижний и Стыр — другие сёла, даже в одной точке", () => {
+    const villages = groupVillages([
+      at("Мизур", 42.85068, 44.05513, "Таболовы"),
+      at("Стыр Мизур", 42.85068, 44.05513, "Бутаевы"),
+      at("Верхний Мизур", 42.86571, 44.07879, "Зангиевы"),
+    ]);
+    expect(villages.map((v) => v.name)).toEqual(["Верхний Мизур", "Мизур", "Стыр Мизур"]);
+  });
+
+  it("считает расстояние в километрах", () => {
+    expect(
+      distanceKm({ latitude: 42.8, longitude: 44.1 }, { latitude: 42.809, longitude: 44.1 }),
+    ).toBeCloseTo(1, 1);
+  });
+});
+
+describe("подписи сёл", () => {
+  const families = [fam("Кадзаевы"), fam("Суановы"), fam("Хубаевы"), fam("Бесаевы")];
+
+  it("в названии нет скобок и переселения после «→»", () => {
+    const { entries } = villageEntries(families, [
+      {
+        family_id: "Кадзаевы",
+        home_villages: ["Луар (Алагирское ущелье) → Тли"],
+        region: "Алагирское ущелье",
+      },
+      {
+        family_id: "Бесаевы",
+        home_villages: ["Луар"],
+        region: "Алагирское ущелье; Дигорское ущелье",
+      },
+    ]);
+    expect(entries.map((e) => e.name)).toEqual(["Луар", "Луар"]);
+    const villages = groupVillages(entries);
+    expect(villages).toHaveLength(1);
+    expect(villages[0]!.name).toBe("Луар");
+    expect(villages[0]!.families.map((f) => f.name)).toEqual(["Бесаевы", "Кадзаевы"]);
+  });
+
+  it("пояснение после тире в подпись не идёт", () => {
+    const { entries } = villageEntries(families, [
+      {
+        family_id: "Суановы",
+        home_villages: ["Тли (Мамисонское ущелье) — где жили Суановы"],
+        region: "Туальское общество",
+      },
+    ]);
+    expect(entries.every((e) => !/[()—→]/.test(e.name))).toBe(true);
+  });
+
+  it("«Унал» без уточнения не ставится ни в Верхний, ни в Нижний, а уходит в список владельцу", () => {
+    const { entries, unplaced } = villageEntries(families, [
+      { family_id: "Хубаевы", home_villages: ["Унал"], region: "Алагирское ущелье" },
+    ]);
+    expect(entries).toHaveLength(0);
+    expect(unplaced).toEqual([{ name: "Унал", family: "Хубаевы", ambiguous: true }]);
+  });
+});

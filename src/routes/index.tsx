@@ -12,8 +12,9 @@ import { catalogQuery } from "@/lib/catalog-query";
 import { DataError, DataNotFound } from "@/components/ironkarta/data-boundaries";
 import { pageHead } from "@/data/demo";
 import { matchesSurname } from "@/lib/catalog-rules";
-import { collectVillages, placeKey, type VillageRecord } from "@/lib/villages";
-import { inAbkhazia, ossetiaFocus, placeFocus, villageCenter } from "@/data/village-places";
+import { collectVillages, villageByName } from "@/lib/villages";
+import { familiesCount as familiesLabel, groupVillages, villageEntries, type MapVillage } from "@/lib/map-villages";
+import { inAbkhazia, ossetiaFocus, placeFocus } from "@/data/village-places";
 import { boundsFocus, marksFocus } from "@/lib/map-geo";
 import { familyPath } from "@/lib/family-path";
 import { familyKey as familyKeyOf } from "@/lib/family-normalization";
@@ -53,8 +54,8 @@ function plural(n: number, one: string, few: string, many: string) {
   return a > 10 && a < 20 ? many : b === 1 ? one : b > 1 && b < 5 ? few : many;
 }
 
-function matchesVillage(village: VillageRecord, query: string) {
-  const haystack = [village.name, village.region, ...village.families.map((family) => family.name)].join(" ").toLowerCase();
+function matchesVillage(village: MapVillage, query: string) {
+  const haystack = [village.name, ...village.families.map((family) => family.name)].join(" ").toLowerCase();
   return haystack.includes(query.toLowerCase());
 }
 
@@ -79,20 +80,24 @@ function MapHome() {
   const [filters, setFilters] = useState(false);
   const [country, setCountry] = useState("");
   const [expanded, setExpanded] = useState(false);
-  const villages = collectVillages(data.allFamilies, data.details).filter((village) => matchesVillage(village, q));
-  const surnamesAt = (name: string) =>
-    villages
-      .filter((village) => placeKey(village.name) === placeKey(name))
-      .flatMap((village) => village.families.map((family) => family.name))
-      .filter((name, index, list) => list.indexOf(name) === index)
-      .slice(0, 4)
-      .join(", ");
-  const villagePins: MapPoint[] = villages.flatMap((village) => {
-    if (placeKey(village.region).includes("абхаз")) return [];
-    const center = villageCenter(village.name, village.region);
-    if (!center || inAbkhazia(center.latitude, center.longitude)) return [];
-    return [{ id: `village:${village.slug}`, family: village.name, slug: village.slug, country: village.region || "Осетия", city: village.name, latitude: center.latitude, longitude: center.longitude, note: surnamesAt(village.name) }];
-  });
+  // Одно село = одна точка (pravila-ironkarta.md, п. 6): записи фамилий об одном селе слиты, в подписи только название.
+  const villageRecords = collectVillages(data.allFamilies, data.details);
+  const villages = groupVillages(villageEntries(data.allFamilies, data.details).entries).filter(
+    (village) => !inAbkhazia(village.latitude, village.longitude) && matchesVillage(village, q),
+  );
+  // Страница селения есть у записи с тем же названием (страницы селений строятся по записям фамилий).
+  const villagePage = (village: MapVillage) => villageByName(villageRecords, village.name)?.slug ?? null;
+  const villagePins: MapPoint[] = villages.map((village) => ({
+    id: village.id,
+    family: village.name,
+    slug: villagePage(village) ?? "",
+    country: "Осетия",
+    city: village.name,
+    latitude: village.latitude,
+    longitude: village.longitude,
+    note: village.families.map((family) => family.name).join(", "),
+    families: village.families.map(({ name, slug }) => ({ name, slug })),
+  }));
   // Покинутые сёла («Потерянная Осетия»): совпавшее с уже стоящим селением помечает его точку, остальные — свои точки.
   const abandonedData = useQuery({ ...abandonedQuery(), enabled: mode === "settlements" });
   const abandonedAll = (abandonedData.data ?? []).filter((item) => matchesAbandoned(item, q));
@@ -129,12 +134,13 @@ function MapHome() {
   const familyByKey = familiesByKey(data.allFamilies);
   const points = mode === "settlements" ? settlementPins : mode === "monuments" ? monumentPins : marks.filter((mark) => mark.latitude == null || mark.longitude == null || !inAbkhazia(mark.latitude, mark.longitude));
   const selectedMark = marks.find((mark) => mark.id === point);
-  const selectedVillage = villages.find((village) => `village:${village.slug}` === point);
+  const selectedVillage = villages.find((village) => village.id === point);
+  const selectedVillagePage = selectedVillage ? villagePage(selectedVillage) : null;
   const countriesCount = new Set(marks.map((mark) => mark.country)).size;
   // Отметки переписи без аккаунтов, поэтому счётчик показывает фамилии на карте, а не зарегистрированных участников.
   const familiesCount = new Set(marks.map((mark) => mark.family_id)).size;
   const countries = [...new Set(data.marks.map((mark) => mark.country))].sort();
-  const selectedCenter = selectedAbandoned && !selectedVillage ? { latitude: selectedAbandoned.lat, longitude: selectedAbandoned.lng } : selectedMonument ? { latitude: selectedMonument.lat, longitude: selectedMonument.lng } : selectedVillage ? villageCenter(selectedVillage.name, selectedVillage.region) : selectedMark?.latitude != null && selectedMark.longitude != null ? { latitude: selectedMark.latitude, longitude: selectedMark.longitude } : null;
+  const selectedCenter = selectedAbandoned && !selectedVillage ? { latitude: selectedAbandoned.lat, longitude: selectedAbandoned.lng } : selectedMonument ? { latitude: selectedMonument.lat, longitude: selectedMonument.lng } : selectedVillage ? { latitude: selectedVillage.latitude, longitude: selectedVillage.longitude } : selectedMark?.latitude != null && selectedMark.longitude != null ? { latitude: selectedMark.latitude, longitude: selectedMark.longitude } : null;
   const path = pathFamily && mode === "families" ? familyPath(pathFamily, data.details.find((row) => row.family_id === pathFamily.id), points.filter((item) => item.latitude != null && item.longitude != null).map((item) => ({ country: item.country, city: item.city, latitude: item.latitude, longitude: item.longitude }))) : null;
   const closePath = () => void navigate({ search: (prev) => ({ ...prev, q: "", family: undefined, point: undefined }), replace: true });
   const focus =
@@ -324,9 +330,22 @@ function MapHome() {
                   {[selectedAbandoned.gorge, selectedAbandoned.society].filter(Boolean).join(" · ")}
                 </small>
               )}
+              {selectedVillage && (
+                <span className="monument-families">
+                  <span className="monument-families-label">Фамилии отсюда:</span>{" "}
+                  {selectedVillage.families.map((family, index) => (
+                    <span key={family.id}>
+                      {index ? ", " : ""}
+                      <Link to="/surname/$slug" params={{ slug: family.slug }}>
+                        {family.name}
+                      </Link>
+                    </span>
+                  ))}
+                </span>
+              )}
               {!!selectedAbandoned.families?.length && (
                 <span className="monument-families">
-                  <span className="monument-families-label">Здесь жили:</span>{" "}
+                  <span className="monument-families-label">{selectedVillage ? "По «Потерянной Осетии»:" : "Здесь жили:"}</span>{" "}
                   {selectedAbandoned.families.map((item, index) => {
                     const family = item.f ? familyByKey.get(familyKeyOf(item.f)) : undefined;
                     return (
@@ -357,8 +376,8 @@ function MapHome() {
                   ))}
                 </span>
               )}
-              {selectedVillage && (
-                <Link className="family-path-link" to="/village/$slug" params={{ slug: selectedVillage.slug }}>
+              {selectedVillagePage && (
+                <Link className="family-path-link" to="/village/$slug" params={{ slug: selectedVillagePage }}>
                   Страница селения
                   <ChevronRight />
                 </Link>
@@ -373,20 +392,31 @@ function MapHome() {
             </Button>
           </div>
         ) : selectedVillage ? (
-          <div className="selected-point-row">
-            <Link className="selected-point-link" to="/village/$slug" params={{ slug: selectedVillage.slug }} aria-label={`Страница селения ${selectedVillage.name}`}>
-              <span className="min-w-0">
-                <strong>{selectedVillage.name}</strong>
-                <small>
-                  <MapPin />
-                  {selectedVillage.region || "Осетия"}
-                </small>
-                <small>
-                  {selectedVillage.families.length} {plural(selectedVillage.families.length, "фамилия", "фамилии", "фамилий")}
-                </small>
+          <div className="selected-point-row village-card">
+            <span className="min-w-0">
+              <strong>{selectedVillage.name}</strong>
+              <small>
+                <MapPin />
+                {familiesLabel(selectedVillage.families.length)}
+              </small>
+              <span className="monument-families">
+                <span className="monument-families-label">Фамилии отсюда:</span>{" "}
+                {selectedVillage.families.map((family, index) => (
+                  <span key={family.id}>
+                    {index ? ", " : ""}
+                    <Link to="/surname/$slug" params={{ slug: family.slug }}>
+                      {family.name}
+                    </Link>
+                  </span>
+                ))}
               </span>
-              <ChevronRight />
-            </Link>
+              {selectedVillagePage && (
+                <Link className="family-path-link" to="/village/$slug" params={{ slug: selectedVillagePage }}>
+                  Страница селения
+                  <ChevronRight />
+                </Link>
+              )}
+            </span>
             <Button variant="ghost" size="icon" aria-label="Закрыть карточку селения" onClick={() => void navigate({ search: (prev) => ({ ...prev, point: undefined }) })}>
               <X />
             </Button>
@@ -478,8 +508,8 @@ function MapHome() {
                   <span>
                     <MapPin />
                     {villageFilter === "alive"
-                      ? `${villages.length - abandonedAt.size} ${plural(villages.length - abandonedAt.size, "селение", "селения", "селений")}`
-                      : `${villages.length + abandonedOwn.length} ${plural(villages.length + abandonedOwn.length, "селение", "селения", "селений")}`}
+                      ? `${villagePins.length - abandonedAt.size} ${plural(villagePins.length - abandonedAt.size, "селение", "селения", "селений")}`
+                      : `${villagePins.length + abandonedOwn.length} ${plural(villagePins.length + abandonedOwn.length, "селение", "селения", "селений")}`}
                   </span>
                   <span>·</span>
                   <span>
@@ -558,15 +588,13 @@ function MapHome() {
             {mode === "settlements" &&
               villageFilter !== "abandoned" &&
               villages.map((village) => (
-                <Link key={village.slug} className="app-list-row" to="/village/$slug" params={{ slug: village.slug }}>
+                <button key={village.id} type="button" className="app-list-row" data-point={village.id} onClick={() => void navigate({ search: (prev) => ({ ...prev, point: village.id }) })}>
                   <span className="list-copy">
                     <strong>{village.name}</strong>
-                    <small>
-                      {village.region || "Осетия"} · {village.families.length} {plural(village.families.length, "фамилия", "фамилии", "фамилий")}
-                    </small>
+                    <small>{familiesLabel(village.families.length)}: {village.families.map((family) => family.name).join(", ")}</small>
                   </span>
                   <ChevronRight />
-                </Link>
+                </button>
               ))}
             {mode === "history" &&
               data.allFamilies

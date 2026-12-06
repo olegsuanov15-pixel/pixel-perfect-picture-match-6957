@@ -62,3 +62,23 @@ describe("village pulse", () => {
     expect(buckets.size).toBeGreaterThan(5);
   });
 });
+
+describe("кластер сёл", () => {
+  it("каждое село один раз и с числом фамилий", () => {
+    const village = (id: string, name: string, families: string[]) =>
+      ({
+        ...point(id, name, "", 42.85, 44.05, name),
+        id: `village:${id}`,
+        families: families.map((n) => ({ name: n, slug: n })),
+      }) as never;
+    const group = [
+      village("mizur", "Мизур", ["Таболовы", "Марзоевы", "Бекмурзовы"]),
+      village("styr-mizur", "Стыр Мизур", ["Бутаевы"]),
+    ];
+    expect(clusterEntries(group).map((e) => `${e.name} · ${e.sub}`)).toEqual([
+      "Мизур · 3 фамилии",
+      "Стыр Мизур · 1 фамилия",
+    ]);
+    expect(clusterEntries(group).every((e) => e.point && !e.href)).toBe(true);
+  });
+});

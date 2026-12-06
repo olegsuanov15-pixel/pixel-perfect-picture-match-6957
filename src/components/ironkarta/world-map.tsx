@@ -44,6 +44,8 @@ export type MapPoint = {
   monument?: MonumentKind;
   /** Покинутое село («Потерянная Осетия»): развалины — пустой кружок, на грани вымирания — наполовину заполненный. */
   abandoned?: "ruins" | "dying";
+  /** Живое село: фамилии, которые оттуда (список кластера и карточка села). */
+  families?: { name: string; slug: string }[];
 };
 
 export type MonumentKind = "tower" | "crypt" | "shrine" | "dwelling" | "memorial" | "other";
@@ -224,10 +226,26 @@ export function clusterOpensAsList(maplibre: typeof import("maplibre-gl"), group
   return spreadAt(maplibre, group, target) < CLUSTER_RADIUS;
 }
 
-/** Surnames of a cluster: alphabetical, repeats merged into a count. */
-export function clusterEntries(group: MapPoint[]) {
-  const byName = new globalThis.Map<string, { name: string; href: string; count: number }>();
+type ClusterEntry = { name: string; href: string; count: number; sub?: string; point?: MapPoint };
+
+/**
+ * Surnames of a cluster: alphabetical, repeats merged into a count. A village with its surnames is
+ * listed once with their number («Мизур · 3 фамилии») and opens on the map instead of a page.
+ */
+export function clusterEntries(group: MapPoint[]): ClusterEntry[] {
+  const byName = new globalThis.Map<string, ClusterEntry>();
   for (const point of group) {
+    if (point.families) {
+      const count = point.families.length;
+      byName.set(`village|${point.id}`, {
+        name: point.city || point.family,
+        href: "",
+        count: 1,
+        sub: `${count} ${plural(count, "фамилия", "фамилии", "фамилий")}`,
+        point,
+      });
+      continue;
+    }
     const name = point.family || point.city || point.country;
     const href = pointHref(point);
     const key = `${name}|${href}`;
@@ -251,7 +269,7 @@ export function clusterTitle(group: MapPoint[]) {
   return places.size === 1 ? `${[...places][0]} · ${count}` : count;
 }
 
-function clusterListElement(group: MapPoint[], close: () => void) {
+function clusterListElement(group: MapPoint[], close: () => void, pick: (point: MapPoint) => void) {
   const root = document.createElement("div");
   root.className = "ik-list";
   root.setAttribute("role", "dialog");
@@ -270,6 +288,23 @@ function clusterListElement(group: MapPoint[], close: () => void) {
   const list = document.createElement("ul");
   for (const entry of clusterEntries(group)) {
     const item = document.createElement("li");
+    if (entry.point) {
+      // Село: нажатие выбирает его на карте (карта приближается, открывается карточка с фамилиями).
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "ik-list-village";
+      button.textContent = entry.name;
+      const village = entry.point;
+      button.addEventListener("click", () => pick(village));
+      item.append(button);
+      if (entry.sub) {
+        const sub = document.createElement("small");
+        sub.textContent = entry.sub;
+        item.append(sub);
+      }
+      list.append(item);
+      continue;
+    }
     const label = document.createElement(entry.href ? "a" : "span");
     label.textContent = entry.name;
     if (entry.href) (label as HTMLAnchorElement).href = entry.href;
@@ -291,7 +326,7 @@ function clusterListElement(group: MapPoint[], close: () => void) {
 /** One open cluster list per map: a popup on wide screens, a bottom sheet on phones. */
 const openLists = new WeakMap<MapLibreMap, () => void>();
 
-function showClusterList(map: MapLibreMap, maplibre: typeof import("maplibre-gl"), group: MapPoint[], center: [number, number], opener: HTMLElement, fromKeyboard: boolean) {
+function showClusterList(map: MapLibreMap, maplibre: typeof import("maplibre-gl"), group: MapPoint[], center: [number, number], opener: HTMLElement, fromKeyboard: boolean, onSelect: ((point: MapPoint) => void) | undefined) {
   openLists.get(map)?.();
   let closed = false;
   let cleanup = () => {};
@@ -302,7 +337,11 @@ function showClusterList(map: MapLibreMap, maplibre: typeof import("maplibre-gl"
     cleanup();
     if (fromKeyboard && opener.isConnected) opener.focus();
   };
-  const content = clusterListElement(group, close);
+  const content = clusterListElement(group, close, (point) => {
+    close();
+    if (onSelect) onSelect(point);
+    else map.flyTo({ center: [point.longitude as number, point.latitude as number], zoom: Math.max(map.getZoom() + 2, 12) });
+  });
   if (window.matchMedia("(max-width: 640px)").matches) {
     const backdrop = document.createElement("div");
     backdrop.className = "ik-list-backdrop";
@@ -324,7 +363,7 @@ function showClusterList(map: MapLibreMap, maplibre: typeof import("maplibre-gl"
   if (fromKeyboard) content.querySelector<HTMLElement>(".ik-list-close")?.focus();
 }
 
-function makeCluster(map: MapLibreMap, maplibre: typeof import("maplibre-gl"), group: MapPoint[], center: [number, number]) {
+function makeCluster(map: MapLibreMap, maplibre: typeof import("maplibre-gl"), group: MapPoint[], center: [number, number], onSelect: ((point: MapPoint) => void) | undefined) {
   const el = document.createElement("div");
   const count = group.length;
   const asList = clusterOpensAsList(maplibre, group, map.getZoom(), map.getMaxZoom());
@@ -336,7 +375,7 @@ function makeCluster(map: MapLibreMap, maplibre: typeof import("maplibre-gl"), g
   if (asList) el.setAttribute("aria-haspopup", "dialog");
   const open = (fromKeyboard = false) => {
     if (asList) {
-      showClusterList(map, maplibre, group, center, el, fromKeyboard);
+      showClusterList(map, maplibre, group, center, el, fromKeyboard, onSelect);
       return;
     }
     const bounds = new maplibre.LngLatBounds();
@@ -412,7 +451,7 @@ function placeMarkers(
       lat += point.latitude as number;
     }
     const center: [number, number] = [lng / group.members.length, lat / group.members.length];
-    const el = makeCluster(map, maplibre, group.members, center);
+    const el = makeCluster(map, maplibre, group.members, center, onSelect);
     const marker = new maplibre.Marker({ element: el, anchor: "center" }).setLngLat(center);
     marker.addTo(map);
     store.set(`cluster:${group.first.id}`, { marker, el });

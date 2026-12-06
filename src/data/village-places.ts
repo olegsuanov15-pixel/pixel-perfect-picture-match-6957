@@ -10,6 +10,11 @@ type Place = {
   regions?: string[];
   /** «Верхний X» поставлен в точку X: самого селения в OSM нет. */
   approx?: boolean;
+  /**
+   * Название без «Верхний/Нижний», а на месте два селения: какое из них, источник не говорит.
+   * Такая запись не ставится на карту, пока владелец не уточнит (pravila-ironkarta.md, п. 6).
+   */
+  ambiguous?: boolean;
 };
 
 // Settlement centers used to place pins. Names match catalog spellings.
@@ -119,7 +124,7 @@ const places: Place[] = [
   { name: "Тибсли", latitude: 42.68865, longitude: 43.98961 }, // place/isolated_dwelling, ирон.: Тибсыли (Зарамагское сельское поселение, Алагирский район)
   { name: "Тли", latitude: 42.66609, longitude: 43.89311 }, // Тли — place/locality (Зарамагское сельское поселение, Алагирский район)
   { name: "Тменикау", latitude: 42.82898, longitude: 44.494 }, // place/hamlet, ирон.: Тменыхъæу (Кармадонское сельское поселение, Пригородный район)
-  { name: "Унал", latitude: 42.8615, longitude: 44.14891 }, // Нижний Унал — place/village, Унальское с. п.
+  { name: "Унал", latitude: 42.8615, longitude: 44.14891, ambiguous: true }, // Нижний Унал — place/village, Унальское с. п.; «Унал» без уточнения: Верхний или Нижний, не выбираем
   { name: "Урикау", latitude: 42.82947, longitude: 44.28601 }, // place/hamlet, ирон.: Уырыхъæу (Фиагдонское сельское поселение, Алагирский район)
   { name: "Урсдон", latitude: 42.87243, longitude: 44.19647, regions: ["алагир", "урсдон"] }, // Урсдон — place/hamlet, ирон.: Урсдон (Унальское сельское поселение, Алагирский район); lostosetia.ru/object/34 — то же селение Урсдонского ущелья (50 м)
   { name: "Фазикау", latitude: 42.52459, longitude: 43.64319, regions: ["джоджор"] }, // Фæзыхъæу — place/village, ирон.: Фæзыхъæу (Дзауский район, Южная Осетия)
@@ -276,6 +281,8 @@ export type HomePlace = {
   name: string;
   center: { latitude: number; longitude: number } | null;
   approx: boolean;
+  /** Не поставлено: в названии не сказано, Верхнее это селение или Нижнее. */
+  ambiguous: boolean;
 };
 
 /**
@@ -334,10 +341,12 @@ export function homePlaces(
       const base = findPlace(upper[1]!, `${region} ${context}`);
       if (base) place = { ...base, approx: true };
     }
+    const ambiguous = Boolean(place?.ambiguous);
     return {
       name,
-      center: place ? { latitude: place.latitude, longitude: place.longitude } : null,
+      center: place && !ambiguous ? { latitude: place.latitude, longitude: place.longitude } : null,
       approx: Boolean(place?.approx),
+      ambiguous,
     };
   });
 }
