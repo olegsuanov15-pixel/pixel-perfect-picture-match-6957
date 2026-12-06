@@ -373,6 +373,66 @@ export function brothersPhrase(
  * Сводка для анонса на «Обзоре» из одобренных связей: основатель и откуда, братья и их фамилии,
  * фамилии-потомки. Части без данных пропускаются; пустая строка — сказать нечего.
  */
+/** «Кемульта» → «Кемульте», «Нижний Унал» → «Нижнем Унале», «Даргавское ущелье» → «Даргавском ущелье». */
+export function placeLocative(place: string) {
+  const word = (w: string) => {
+    if (/ый$/.test(w)) return w.replace(/ый$/, "ом");
+    if (/[кгхжшчщ]ий$/.test(w)) return w.replace(/ий$/, "ом");
+    if (/ий$/.test(w)) return w.replace(/ий$/, "ем");
+    if (/ая$/.test(w)) return w.replace(/ая$/, "ой");
+    if (/ое$/.test(w)) return w.replace(/ое$/, "ом");
+    if (/ия$/.test(w)) return w.replace(/ия$/, "ии");
+    if (/[ая]$/.test(w)) return w.replace(/[ая]$/, "е");
+    if (/ь$/.test(w)) return w.replace(/ь$/, "и");
+    if (/[бвгджзклмнпрстфхцчшщ]$/.test(w)) return `${w}е`;
+    return w;
+  };
+  return place.split(" ").map(word).join(" ");
+}
+
+/**
+ * Анонс фамилии, которая пошла от другой фамилии (Дзагоевы от Суановых): начинается с неё самой,
+ * братьев главного предка не перечисляет. «Дзагоевы пошли от Суановых: их предок Загой поселился
+ * в Кемульте.» «Парастаевы пошли от Дзагоевых, а те от Суановых.» Null — фамилия страницы не такая.
+ */
+function descendantSummary(
+  tree: RodoTree,
+  families: (node: RodoNode) => RodoNode[],
+): string | null {
+  const pathTo = (node: RodoNode): RodoNode[] | null => {
+    if (node.current) return [node];
+    for (const child of node.children) {
+      const rest = pathTo(child);
+      if (rest) return [node, ...rest];
+    }
+    return null;
+  };
+  const path = tree.root.map(pathTo).find(Boolean);
+  if (!path) return null;
+  const current = path[path.length - 1]!;
+  const above = path.slice(0, -1);
+  const elders = above.filter((node) => node.slug).reverse();
+  if (!elders.length || !current.slug) return null;
+  // Предок между ближайшей старшей фамилией и этой (Загой между Суановыми и Дзагоевыми).
+  const between = above.slice(above.indexOf(elders[0]!) + 1).filter((node) => !node.slug);
+  const forefather = between[between.length - 1];
+  const chain = elders.map((node, i) =>
+    i === 0 ? `от ${familyGenitive(node.name)}` : `а те от ${familyGenitive(node.name)}`,
+  );
+  const settled = forefather
+    ? `их предок ${forefather.name}${forefather.place ? ` поселился в ${placeLocative(forefather.place)}` : ""}`
+    : "";
+  const parts = [
+    elders.length === 1 && settled
+      ? `${current.name} пошли ${chain[0]}: ${settled}`
+      : `${current.name} пошли ${chain.join(", ")}`,
+  ];
+  if (elders.length > 1 && settled) parts.push(settled);
+  const younger = families(current).map((node) => node.name);
+  if (younger.length) parts.push(`от ${familyGenitive(current.name)} пошли ${listRu(younger)}`);
+  return parts.map((part) => `${part.charAt(0).toUpperCase()}${part.slice(1)}.`).join(" ");
+}
+
 export function teaserSummary(tree: RodoTree): string {
   const parts: string[] = [];
   const families = (node: RodoNode): RodoNode[] =>
@@ -380,6 +440,8 @@ export function teaserSummary(tree: RodoTree): string {
       ...(child.slug && child.role !== "unknown" ? [child] : []),
       ...families(child),
     ]);
+  const descendant = descendantSummary(tree, families);
+  if (descendant) return descendant;
   const main = tree.root.find((node) => node.role === "main");
   const mainFamily = main
     ? main.slug

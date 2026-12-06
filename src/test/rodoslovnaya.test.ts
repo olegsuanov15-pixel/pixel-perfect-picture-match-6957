@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
 import type { LineageNode } from "@/lib/lineage";
+import type { RodoNode, RodoTree } from "@/lib/rodoslovnaya";
 import {
   brothersPhrase,
+  placeLocative,
   CENTER,
   radialLayout,
   rodoTree,
@@ -278,5 +280,67 @@ describe("brothers phrase: every count matches the names next to it", () => {
     expect(brothersPhrase("Суан", "Суановы", [b("Даур"), b("Мисик")])).toBe(
       "У Суана было два брата: Даур и Мисик",
     );
+  });
+});
+
+describe("teaser of a family that came from another family", () => {
+  // Суан → Суановы → Загой (Кемульта) → Дзагоевы → Парастаевы, братья Суана рядом.
+  const node = (key: string, name: string, extra: Partial<RodoNode> = {}): RodoNode => ({
+    key,
+    role: "branch",
+    name,
+    children: [],
+    ...extra,
+  });
+  const treeFor = (current: "dzagoevy" | "parastaevy"): RodoTree => {
+    const parastaevy = node("f:parastaevy", "Парастаевы", {
+      slug: "parastaevy",
+      current: current === "parastaevy",
+    });
+    const dzagoevy = node("f:dzagoevy", "Дзагоевы", {
+      slug: "dzagoevy",
+      current: current === "dzagoevy",
+      children: [parastaevy],
+    });
+    const zagoy = node("a:zagoy", "Загой", { place: "Кемульта", children: [dzagoevy] });
+    const suanovy = node("f:suanovy", "Суановы", {
+      role: "main",
+      slug: "suanovy",
+      children: [zagoy],
+    });
+    return {
+      center: "Ксурт",
+      root: [
+        node("a:suan", "Суан", { role: "main", children: [suanovy] }),
+        node("a:daur", "Даур", {
+          role: "brother",
+          children: [node("f:daurovy", "Дауровы", { slug: "daurovy" })],
+        }),
+      ],
+      mainFamily: "Суановы",
+      mainAncestor: "Суан",
+      ringOneAncestors: true,
+      rootFamily: null,
+      evidence: [],
+    } as unknown as RodoTree;
+  };
+
+  it("Дзагоевы start with themselves, their forefather and place, then their descendants", () => {
+    expect(teaserSummary(treeFor("dzagoevy"))).toBe(
+      "Дзагоевы пошли от Суановых: их предок Загой поселился в Кемульте. От Дзагоевых пошли Парастаевы.",
+    );
+  });
+
+  it("Парастаевы name the whole chain of families and not the brothers", () => {
+    const text = teaserSummary(treeFor("parastaevy"));
+    expect(text).toBe("Парастаевы пошли от Дзагоевых, а те от Суановых.");
+    expect(text).not.toMatch(/брат|Даур/);
+  });
+
+  it("puts places in the locative", () => {
+    expect(placeLocative("Кемульта")).toBe("Кемульте");
+    expect(placeLocative("Нижний Унал")).toBe("Нижнем Унале");
+    expect(placeLocative("Тли")).toBe("Тли");
+    expect(placeLocative("Даргавское ущелье")).toBe("Даргавском ущелье");
   });
 });
