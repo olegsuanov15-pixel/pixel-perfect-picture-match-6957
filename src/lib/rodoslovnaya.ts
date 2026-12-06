@@ -1,4 +1,5 @@
 import { fromFamily, type Evidence, type LineageNode } from "./lineage";
+import { placeFromEvidence } from "./lineage-place";
 
 /*
  * Вкладка «Родословная» по макету docs/design/rodoslovnaya-vkladka-maket.html.
@@ -14,6 +15,8 @@ export type RodoNode = {
   role: RodoRole;
   name: string;
   sub?: string | undefined;
+  /** Откуда взято место в подписи (подсказка при наведении). */
+  hint?: string | undefined;
   slug?: string | undefined;
   current?: boolean | undefined;
   children: RodoNode[];
@@ -77,8 +80,33 @@ export function rodoTree(
   root: LineageNode,
   places: Map<string, FamilyPlace>,
   line: PersonalLine | null,
+  known: Set<string> = new Set(),
 ): RodoTree {
-  const placeOf = (node: LineageNode) => (node.slug ? shortPlace(places.get(node.slug)) : "");
+  /**
+   * Место ветви: из самой связи (цитаты), если оно там названо; иначе родовое село из family_details.
+   * `phrase` — как в источнике («в Даргавском ущелье»), для подписи «ушёл в …».
+   */
+  const placeOf = (node: LineageNode): { text: string; phrase: string; hint?: string } => {
+    const fromClaim = placeFromEvidence(node.name, node.evidence, known);
+    if (fromClaim) {
+      const { card, quote, page } = fromClaim.evidence;
+      const pageText =
+        page && !(card.source_title ?? "").includes(`с. ${page}`) ? `, с. ${page}` : "";
+      return {
+        text: fromClaim.name ?? fromClaim.phrase,
+        phrase: fromClaim.phrase,
+        hint: `Место из источника связи: «${quote}» — ${card.source_title || "источник"}${pageText}`,
+      };
+    }
+    const home = node.slug ? shortPlace(places.get(node.slug)) : "";
+    return home
+      ? {
+          text: home,
+          phrase: `в ${home}`,
+          hint: "Место — родовое село из карточки фамилии: в источнике связи место не названо",
+        }
+      : { text: "", phrase: "" };
+  };
   const evidence: Evidence[] = [];
   const collect = (node: LineageNode) => {
     evidence.push(...node.evidence);
@@ -104,7 +132,8 @@ export function rodoTree(
     key: node.key,
     role,
     name: node.name,
-    sub: placeOf(node) || undefined,
+    sub: placeOf(node).text || undefined,
+    hint: placeOf(node).hint,
     slug: node.slug,
     current: node.current,
     children: node.children
@@ -131,15 +160,16 @@ export function rodoTree(
         // Главная ветвь подписана именем предка («Суан, ушёл в Тли»), братья — фамилией и местом.
         const sub =
           role === "main"
-            ? place && place !== node.village
-              ? `ушёл в ${place}`
-              : place || undefined
-            : place || undefined;
+            ? place.text && place.text !== node.village
+              ? `ушёл ${place.phrase}`
+              : place.text || undefined
+            : place.text || undefined;
         return {
           key: node.key,
           role,
           name: role === "main" ? node.name : single.name,
           sub,
+          hint: place.hint,
           slug: single.slug,
           current: single.current,
           children,
@@ -224,6 +254,7 @@ export type Label = {
   stacked: boolean;
   role: RodoRole;
   slug?: string | undefined;
+  hint?: string | undefined;
   box: Box;
 };
 type Box = { x0: number; y0: number; x1: number; y1: number };
@@ -422,6 +453,7 @@ function radialLabels(placed: Placed[]): Label[] {
       sub: node.sub,
       role: node.role,
       slug: node.slug,
+      hint: node.hint,
       box,
     });
   }
@@ -482,4 +514,23 @@ export function topDownLayout(tree: RodoTree) {
   for (const item of [rootItem, ...placed]) item.x += shift;
   const depth = Math.max(1, ...placed.map((p) => p.depth));
   return { root: rootItem, placed, width, height: top + depth * TREE_ROW + 60 };
+}
+
+/** Границы содержимого круга (узлы, подписи, центр) — для телефона, где схема масштабируется пальцами. */
+export function radialBounds(placed: Placed[], labels: Label[], margin = 12) {
+  const xs = [
+    CENTER.x - 28,
+    CENTER.x + 28,
+    ...placed.flatMap((p) => [p.x - 14, p.x + 14]),
+    ...labels.flatMap((l) => [l.box.x0, l.box.x1]),
+  ];
+  const ys = [
+    CENTER.y - 28,
+    CENTER.y + 28,
+    ...placed.flatMap((p) => [p.y - 14, p.y + 14]),
+    ...labels.flatMap((l) => [l.box.y0, l.box.y1]),
+  ];
+  const x0 = Math.min(...xs) - margin;
+  const y0 = Math.min(...ys) - margin;
+  return { x0, y0, width: Math.max(...xs) + margin - x0, height: Math.max(...ys) + margin - y0 };
 }

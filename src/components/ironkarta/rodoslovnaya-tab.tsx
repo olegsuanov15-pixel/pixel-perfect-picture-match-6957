@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import type { Evidence, Lineage, LineageNode } from "@/lib/lineage";
 import {
@@ -6,8 +6,10 @@ import {
   familyGenitive,
   nodeRadius,
   personGenitive,
+  radialBounds,
   radialLayout,
   radialViewBox,
+  shortPlace,
   rodoTree,
   topDownLayout,
   type FamilyPlace,
@@ -19,6 +21,7 @@ import {
 } from "@/lib/rodoslovnaya";
 import { demoLine, LINEAGE_DEMO } from "@/lib/rodoslovnaya-demo";
 import { sourceKind } from "@/lib/surname-rules";
+import { knownPlaceNames } from "@/data/village-places";
 
 /* Цвета макета docs/design/rodoslovnaya-vkladka-maket.html. */
 const C = {
@@ -84,7 +87,17 @@ function NodeText({ label, onOpen }: { label: Label; onOpen: (slug: string) => v
       {sub && <tspan style={{ fontWeight: 500, fontSize: 12, fill: C.muted }}> {sub}</tspan>}
     </text>
   );
-  if (!label.slug) return text;
+  // Подсказка при наведении: откуда взято место (цитата связи или карточка фамилии).
+  const titled =
+    label.hint && sub ? (
+      <g>
+        <title>{label.hint}</title>
+        {text}
+      </g>
+    ) : (
+      text
+    );
+  if (!label.slug) return titled;
   const slug = label.slug;
   return (
     <a
@@ -95,14 +108,189 @@ function NodeText({ label, onOpen }: { label: Label; onOpen: (slug: string) => v
         onOpen(slug);
       }}
     >
-      {text}
+      {titled}
     </a>
   );
 }
 
-function CircleView({ tree, onOpen }: { tree: RodoTree; onOpen: (slug: string) => void }) {
-  const { placed, labels } = useMemo(() => radialLayout(tree), [tree]);
+type RadialLayout = ReturnType<typeof radialLayout>;
+
+/** Телефон: схема на всю ширину карточки, по умолчанию не мельче 12 px. */
+const PHONE = "(max-width: 639px)";
+const PAN_HEIGHT = 440;
+const minLabelScale = (tree: RodoTree) => 12 / Math.min(12, centerFont(tree.center));
+
+function usePhone() {
+  const [phone, setPhone] = useState(false);
+  useEffect(() => {
+    const query = window.matchMedia(PHONE);
+    const update = () => setPhone(query.matches);
+    update();
+    query.addEventListener("change", update);
+    return () => query.removeEventListener("change", update);
+  }, []);
+  return phone;
+}
+
+type View = { s: number; x: number; y: number };
+
+/**
+ * Масштаб двумя пальцами и перетаскивание внутри карточки. Начальный масштаб `initial`
+ * (подписи не мельче 12 px), в центре окна — точка `focus`; отдалить можно до схемы целиком.
+ */
+function PanZoom({
+  width,
+  height,
+  initial,
+  focus,
+  label,
+  children,
+}: {
+  width: number;
+  height: number;
+  initial: number;
+  focus: { x: number; y: number };
+  label: string;
+  children: ReactNode;
+}) {
+  const box = useRef<HTMLDivElement>(null);
+  const [vw, setVw] = useState(0);
+  const viewH = Math.min(PAN_HEIGHT, Math.ceil(height * initial));
+  const [view, setView] = useState<View | null>(null);
+  const pointers = useRef(new Map<number, { x: number; y: number }>());
+  const gesture = useRef<{ dist: number; mid: { x: number; y: number }; start: View } | null>(null);
+  const moved = useRef(false);
+
+  const minS = vw ? Math.min(initial, vw / width, viewH / height) : initial;
+  const clamp = (s: number, x: number, y: number): View => {
+    const scale = Math.max(minS, Math.min(3, s));
+    const cw = width * scale;
+    const ch = height * scale;
+    return {
+      s: scale,
+      x: cw <= vw ? (vw - cw) / 2 : Math.min(0, Math.max(vw - cw, x)),
+      y: ch <= viewH ? (viewH - ch) / 2 : Math.min(0, Math.max(viewH - ch, y)),
+    };
+  };
+
+  useEffect(() => {
+    const element = box.current;
+    if (!element) return;
+    const observer = new ResizeObserver(() => setVw(element.clientWidth));
+    observer.observe(element);
+    setVw(element.clientWidth);
+    return () => observer.disconnect();
+  }, []);
+  useEffect(() => {
+    if (!vw) return;
+    setView((current) =>
+      current
+        ? clamp(current.s, current.x, current.y)
+        : clamp(initial, vw / 2 - focus.x * initial, viewH / 2 - focus.y * initial),
+    );
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [vw, width, height, initial]);
+
+  const point = (event: React.PointerEvent) => {
+    const rect = box.current!.getBoundingClientRect();
+    return { x: event.clientX - rect.left, y: event.clientY - rect.top };
+  };
+  const startPinch = () => {
+    const [a, b] = [...pointers.current.values()];
+    if (!a || !b || !view) return;
+    gesture.current = {
+      dist: Math.hypot(a.x - b.x, a.y - b.y) || 1,
+      mid: { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 },
+      start: view,
+    };
+  };
+
+  return (
+    <div
+      ref={box}
+      className="rodo-pan"
+      style={{ height: viewH }}
+      role="group"
+      aria-label={`${label}. Масштаб двумя пальцами, схему можно двигать`}
+      onPointerDown={(event) => {
+        if (pointers.current.size === 0) moved.current = false;
+        pointers.current.set(event.pointerId, point(event));
+        if (pointers.current.size === 2) startPinch();
+      }}
+      onPointerMove={(event) => {
+        const last = pointers.current.get(event.pointerId);
+        if (!last || !view) return;
+        const now = point(event);
+        pointers.current.set(event.pointerId, now);
+        if (pointers.current.size >= 2 && gesture.current) {
+          const [a, b] = [...pointers.current.values()];
+          const { dist, mid, start } = gesture.current;
+          const s = Math.max(
+            minS,
+            Math.min(3, (start.s * Math.hypot(a!.x - b!.x, a!.y - b!.y)) / dist),
+          );
+          const center = { x: (a!.x + b!.x) / 2, y: (a!.y + b!.y) / 2 };
+          // Точка схемы под пальцами остаётся под пальцами.
+          const px = (mid.x - start.x) / start.s;
+          const py = (mid.y - start.y) / start.s;
+          moved.current = true;
+          setView(clamp(s, center.x - px * s, center.y - py * s));
+        } else if (pointers.current.size === 1) {
+          const dx = now.x - last.x;
+          const dy = now.y - last.y;
+          if (Math.abs(dx) + Math.abs(dy) > 0) {
+            if (!moved.current && Math.hypot(dx, dy) < 3) return;
+            moved.current = true;
+            setView(clamp(view.s, view.x + dx, view.y + dy));
+          }
+        }
+      }}
+      onPointerUp={(event) => {
+        pointers.current.delete(event.pointerId);
+        gesture.current = null;
+        if (pointers.current.size === 2) startPinch();
+      }}
+      onPointerCancel={(event) => {
+        pointers.current.delete(event.pointerId);
+        gesture.current = null;
+      }}
+      onClickCapture={(event) => {
+        // После перетаскивания отпускание пальца на подписи не открывает фамилию.
+        if (moved.current) {
+          event.preventDefault();
+          event.stopPropagation();
+        }
+      }}
+    >
+      <div
+        className="rodo-pan-content"
+        style={{
+          width,
+          height,
+          transform: view ? `translate(${view.x}px, ${view.y}px) scale(${view.s})` : undefined,
+          visibility: view ? "visible" : "hidden",
+        }}
+      >
+        {children}
+      </div>
+    </div>
+  );
+}
+
+function CircleView({
+  tree,
+  layout,
+  phone,
+  onOpen,
+}: {
+  tree: RodoTree;
+  layout: RadialLayout;
+  phone: boolean;
+  onOpen: (slug: string) => void;
+}) {
+  const { placed, labels } = layout;
   const view = radialViewBox(placed, labels);
+  const bounds = radialBounds(placed, labels);
   const ring = placed.length
     ? Math.max(...placed.map((p) => Math.hypot(p.x - CENTER.x, p.y - CENTER.y) / p.depth))
     : 56;
@@ -116,15 +304,21 @@ function CircleView({ tree, onOpen }: { tree: RodoTree; onOpen: (slug: string) =
     labels
       .filter((label) => roles.includes(label.role))
       .map((label) => <NodeText key={label.key} label={label} onOpen={onOpen} />);
-  return (
+  const aria = `Круг рода: ${tree.center}, ${placed
+    .filter((p) => p.node.role !== "stub")
+    .map((p) => p.node.name)
+    .join(", ")}`;
+  const svg = (
     <svg
-      viewBox={`0 ${view.top} 760 ${view.height}`}
-      className="rodo-svg"
+      viewBox={
+        phone
+          ? `${bounds.x0} ${bounds.y0} ${bounds.width} ${bounds.height}`
+          : `0 ${view.top} 760 ${view.height}`
+      }
+      className={phone ? "rodo-svg-phone" : "rodo-svg"}
+      {...(phone ? { width: bounds.width, height: bounds.height } : {})}
       role="img"
-      aria-label={`Круг рода: ${tree.center}, ${placed
-        .filter((p) => p.node.role !== "stub")
-        .map((p) => p.node.name)
-        .join(", ")}`}
+      aria-label={aria}
     >
       <g fill="none" stroke={C.ring} strokeWidth="1">
         {[1, 2, 3, 4, 5, 6].map((k) => (
@@ -238,6 +432,23 @@ function CircleView({ tree, onOpen }: { tree: RodoTree; onOpen: (slug: string) =
       </text>
     </svg>
   );
+  if (!phone) return svg;
+  const main = placed.find((p) => p.node.role === "main");
+  // В центре окна — середина между общим корнем и главной ветвью.
+  const focus = main
+    ? { x: (CENTER.x + main.x) / 2 - bounds.x0, y: (CENTER.y + main.y) / 2 - bounds.y0 }
+    : { x: CENTER.x - bounds.x0, y: CENTER.y - bounds.y0 };
+  return (
+    <PanZoom
+      width={bounds.width}
+      height={bounds.height}
+      initial={minLabelScale(tree)}
+      focus={focus}
+      label="Круг рода"
+    >
+      {svg}
+    </PanZoom>
+  );
 }
 
 /** Те же данные деревом: поколения строками, горизонтальная прокрутка внутри карточки. */
@@ -320,6 +531,7 @@ function TreeView({ tree, onOpen }: { tree: RodoTree; onOpen: (slug: string) => 
             stacked: true,
             role: node.role,
             slug: node.slug,
+            hint: node.hint,
             box: { x0: 0, y0: 0, x1: 0, y1: 0 },
           };
           return (
@@ -603,7 +815,10 @@ export function RodoslovnayaTab({
   related: RelatedLink[];
 }) {
   const navigate = useNavigate();
-  const [view, setView] = useState<"circle" | "tree">("circle");
+  const [chosen, setChosen] = useState<"circle" | "tree" | null>(null);
+  const phone = usePhone();
+  const figure = useRef<HTMLDivElement>(null);
+  const [figureWidth, setFigureWidth] = useState(0);
   const [version, setVersion] = useState(0);
   const roots: LineageNode[] = lineage.versions.length
     ? lineage.versions.map((item) => item.root)
@@ -611,10 +826,36 @@ export function RodoslovnayaTab({
       ? [lineage.root]
       : [];
   const root = roots[Math.min(version, roots.length - 1)] ?? null;
-  const tree = useMemo(
-    () => (root ? rodoTree(root, places, LINEAGE_DEMO ? demoLine : null) : null),
-    [root, places],
+  // Известные селения: для именительного падежа мест из цитат («в Нижнем Унале» → «Нижний Унал»).
+  const known = useMemo(
+    () =>
+      new Set(
+        [...knownPlaceNames(), ...[...places.values()].map((value) => shortPlace(value))]
+          .filter(Boolean)
+          .map((name) => name.toLowerCase().replace(/ё/g, "е")),
+      ),
+    [places],
   );
+  const tree = useMemo(
+    () => (root ? rodoTree(root, places, LINEAGE_DEMO ? demoLine : null, known) : null),
+    [root, places, known],
+  );
+  const layout = useMemo(() => (tree ? radialLayout(tree) : null), [tree]);
+  useEffect(() => {
+    const element = figure.current;
+    if (!element) return;
+    const observer = new ResizeObserver(() => setFigureWidth(element.clientWidth));
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, []);
+  // На телефоне круг, который не помещается в ширину карточки с подписями от 12 px, открывается «Сверху вниз».
+  const circleFits = (() => {
+    if (!tree || !layout || !figureWidth) return true;
+    const { width } = radialBounds(layout.placed, layout.labels);
+    return width * minLabelScale(tree) <= figureWidth;
+  })();
+  const view = chosen ?? (phone && !circleFits ? "tree" : "circle");
+  const setView = setChosen;
   const demo =
     LINEAGE_DEMO &&
     Boolean(tree?.root.some((node) => node.role === "main" && node.name === demoLine.anchor));
@@ -672,11 +913,11 @@ export function RodoslovnayaTab({
       )}
 
       <section className="rodo-main">
-        <div className="rodo-figure">
-          {tree ? (
+        <div className="rodo-figure" ref={figure}>
+          {tree && layout ? (
             <>
               {view === "circle" ? (
-                <CircleView tree={tree} onOpen={open} />
+                <CircleView tree={tree} layout={layout} phone={phone} onOpen={open} />
               ) : (
                 <TreeView tree={tree} onOpen={open} />
               )}
