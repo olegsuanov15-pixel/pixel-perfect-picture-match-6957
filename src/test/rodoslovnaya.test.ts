@@ -1,6 +1,13 @@
 import { describe, expect, it } from "vitest";
 import type { LineageNode } from "@/lib/lineage";
-import { CENTER, radialLayout, rodoTree, shortPlace, topDownLayout } from "@/lib/rodoslovnaya";
+import {
+  CENTER,
+  radialLayout,
+  rodoTree,
+  shortPlace,
+  topDownLayout,
+  unknownGenerations,
+} from "@/lib/rodoslovnaya";
 
 const fam = (
   name: string,
@@ -116,7 +123,7 @@ describe("rodoslovnaya", () => {
     expect(tail).toMatchObject({
       role: "unknown",
       tail: true,
-      name: "Суановы · [N] поколений неизвестно",
+      name: "Суановы · поколения неизвестны",
     });
     const { placed } = radialLayout(tree);
     const depth = Math.max(...placed.map((p) => p.depth));
@@ -169,7 +176,7 @@ describe("chain through an ancestor", () => {
     expect(dzag.onLine).toBe(true);
     expect(dzag.children[0]).toMatchObject({
       tail: true,
-      name: "Дзагоевы · [N] поколений неизвестно",
+      name: "Дзагоевы · поколения неизвестны",
     });
     expect(dzag).toMatchObject({ name: "Дзагоевы", current: true, place: "Кемульта" });
     // Место подписано только у первого узла цепочки, где оно появилось.
@@ -178,5 +185,14 @@ describe("chain through an ancestor", () => {
     expect(placed.find((p) => p.node.name === "Загой")!.depth).toBe(3);
     expect(placed.find((p) => p.node.name === "Дзагоевы")!.depth).toBe(4);
     expect(step).toBeGreaterThan(0);
+  });
+});
+
+describe("no mockup placeholders", () => {
+  it("says how many generations are unknown in words", () => {
+    expect(unknownGenerations(null)).toBe("поколения неизвестны");
+    expect(unknownGenerations(1)).toBe("1 поколение неизвестно");
+    expect(unknownGenerations(3)).toBe("3 поколения неизвестны");
+    expect(unknownGenerations(12)).toBe("12 поколений неизвестно");
   });
 });

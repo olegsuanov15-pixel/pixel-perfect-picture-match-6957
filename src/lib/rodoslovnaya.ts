@@ -36,7 +36,7 @@ export type RodoNode = {
 export type PersonalLine = {
   /** Имя предка-родоначальника в дереве, к которому привязан самый ранний известный предок. */
   anchor: string;
-  /** Сколько поколений между ними неизвестно; null — неизвестно сколько («[N]»). */
+  /** Сколько поколений между ними неизвестно; null — неизвестно сколько («поколения неизвестны»). */
   unknownGenerations: number | null;
   /** От самого раннего к пользователю; последний — сам пользователь. */
   people: { name: string; short: string; note?: string; archive?: boolean }[];
@@ -53,6 +53,20 @@ export type RodoTree = {
   rootFamily: string | null;
   evidence: Evidence[];
 };
+
+/** «поколения неизвестны» или «3 поколения неизвестны». Заглушек вида «[N]» людям не показываем. */
+export function unknownGenerations(count: number | null) {
+  if (count === null || count < 1) return "поколения неизвестны";
+  const last = count % 10;
+  const teen = count % 100 >= 11 && count % 100 <= 14;
+  const word =
+    !teen && last === 1
+      ? "поколение неизвестно"
+      : !teen && last >= 2 && last <= 4
+        ? "поколения неизвестны"
+        : "поколений неизвестно";
+  return `${count} ${word}`;
+}
 
 export type FamilyPlace = { home_villages?: string[] | null; region?: string | null };
 
@@ -215,7 +229,7 @@ export function rodoTree(
       const unknown: RodoNode = {
         key: "unknown",
         role: "unknown",
-        name: `${line.unknownGenerations ?? "[N]"} поколений неизвестно`,
+        name: unknownGenerations(line.unknownGenerations),
         children: chain ? [chain] : [],
       };
       main.children = [unknown, ...main.children];
@@ -250,7 +264,7 @@ export function rodoTree(
         {
           key: "tail",
           role: "unknown",
-          name: `${here.family ?? here.name} · [N] поколений неизвестно`,
+          name: `${here.family ?? here.name} · ${unknownGenerations(null)}`,
           tail: true,
           children: [],
         },

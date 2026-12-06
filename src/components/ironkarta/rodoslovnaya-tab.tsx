@@ -12,6 +12,7 @@ import {
   radialViewBox,
   shortPlace,
   rodoTree,
+  unknownGenerations,
   topDownLayout,
   type FamilyPlace,
   type Label,
@@ -674,9 +675,9 @@ function MyLine({ anchorNote, line }: { anchorNote: string; line: DemoLine }) {
             </div>
             <div className="rodo-step-body">
               <div className="rodo-step-name">{person.short}</div>
-              <div className="rodo-step-note">
-                {you ? line.place : (person.note ?? "[годы жизни]")}
-              </div>
+              {(you ? line.place : person.note) && (
+                <div className="rodo-step-note">{you ? line.place : person.note}</div>
+              )}
               {person.archive && <span className="rodo-archive">Архивная запись</span>}
             </div>
           </div>
@@ -689,7 +690,7 @@ function MyLine({ anchorNote, line }: { anchorNote: string; line: DemoLine }) {
         </div>
         <div className="rodo-step-body">
           <div className="rodo-step-name is-muted">
-            {line.unknownGenerations ?? "[N]"} поколений
+            {unknownGenerations(line.unknownGenerations)}
           </div>
         </div>
       </div>
