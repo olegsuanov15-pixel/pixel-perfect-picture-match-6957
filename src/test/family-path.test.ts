@@ -93,4 +93,10 @@ describe("family path", () => {
     expect(path.villages.map((village) => [village.name, village.center?.latitude])).toEqual([["Цымыти", 42.8336], ["Дагом", 42.86132], ["Лезгор", without.villages.find((village) => village.name === "Лезгор")?.center?.latitude]]);
     expect(path.source?.url).toBe("https://lostosetia.ru/object/403/");
   });
+
+  it("tells the village of Dzuarikau from the hamlet of the same name", () => {
+    expect(homePlaces("Дзуарикау (Дзуарикауское сельское поселение, Алагирский район)", "")[0]?.center?.latitude).toBe(43.02206);
+    expect(homePlaces("Дзуарикау (Фиагдонское ущелье, Куртатинское общество)", "")[0]?.center?.latitude).toBe(42.84474);
+    expect(homePlaces("Дзуарикау", "Куртатинское ущелье")[0]?.center?.latitude).toBe(42.84474);
+  });
 });
