@@ -1475,11 +1475,6 @@ h1 {
 .story-cover h2 { display: flex; justify-content: space-between; font-size: 23px; font-weight: 800; }
 .story-cover p { font-size: 13px; line-height: 1.7; margin: 10px 0; }
 .story-cover small { font-size: 11px; color: var(--muted-foreground); }
-.family-tree { margin: 28px auto; text-align: center; max-width: 650px; }
-.tree-root { display: inline-block; border-radius: 24px; background: var(--primary); color: var(--primary-foreground); padding: 10px 36px; font-weight: 700; }
-.tree-branches { display: flex; justify-content: center; flex-wrap: wrap; gap: 12px; padding-top: 35px; position: relative; }
-.tree-branches::before { content: ''; position: absolute; top: 0; height: 35px; width: 1px; background: var(--input); }
-.tree-branch { background: var(--secondary); border: 1px solid var(--border); border-radius: 18px; padding: 12px 18px; font-size: 13px; }
 .surname-source { border-radius: 18px; box-shadow: var(--shadow-soft); }
 .framed-tool { border-radius: 20px; }
 .field input,.field select,.field textarea { border-radius: 12px; }
@@ -1544,8 +1539,6 @@ h1 {
  .point-dialog { width: calc(100% - 24px); max-height: calc(100dvh - 110px); }
  .surname-tabs { gap: 5px; margin-bottom: 20px; }
  .surname-tabs > * { padding-inline: 11px; font-size: 12px; }
- .tree-branches { gap: 8px; }
- .tree-branch { padding: 10px 13px; }
 }
 @media(prefers-reduced-motion:reduce) { * { scroll-behavior: auto !important; } }
 
@@ -1703,41 +1696,7 @@ h1 {
 .overview-links .app-list-row { border: 0; border-radius: 0; box-shadow: none; border-bottom: 1px solid var(--border); grid-template-columns: auto minmax(0,1fr) auto; }
 .overview-links > .app-list-row:last-child { border-bottom: 0; }
 .overview-links > .app-list-row:last-child { grid-template-columns: auto minmax(0,1fr) auto auto; }
-.overview-tree .app-list-row { border-bottom: 0; }
-.overview-tree { border-bottom: 1px solid var(--border); }
-.overview-tree .family-tree { margin: 0 auto; padding: 0 14px 14px; }
-.tree-inline-note { display: inline !important; font-size: 11px !important; color: inherit !important; }
-.tree-root { padding: 5px 28px; font-size: 13px; }
-.tree-branches { gap: 9px; padding-top: 26px; }
-.tree-branches::before { height: 26px; }
-.tree-branch { padding: 8px 13px; border-radius: 12px; position: relative; }
 /* Sourced lineage as an outline tree: connectors are drawn per row, so wrapping never detaches them. */
-.family-lineage { margin: 6px 0 4px; }
-.overview-tree .family-lineage { padding: 0 18px 16px; }
-.lineage-tree, .lineage-tree ol, .lineage-related ul { list-style: none; margin: 0; padding: 0; }
-.lineage-tree ol { margin-left: 16px; }
-.lineage-tree ol > li { position: relative; padding: 6px 0 0 20px; }
-.lineage-tree ol > li::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; border-left: 1px solid var(--input); }
-.lineage-tree ol > li:last-child::before { bottom: auto; height: 26px; }
-.lineage-tree ol > li::after { content: ""; position: absolute; left: 0; top: 26px; width: 14px; border-top: 1px solid var(--input); }
-.lineage-node { display: inline-flex; align-items: baseline; gap: 8px; min-height: 40px; align-content: center; padding: 9px 14px; border-radius: 12px; border: 1px solid var(--border); background: var(--paper); color: var(--foreground); font-size: 14px; font-weight: 700; line-height: 1.5; }
-a.lineage-node:hover { border-color: var(--input); background: var(--secondary); }
-a.lineage-node:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
-.lineage-node.is-root { background: var(--secondary); font-weight: 600; }
-.lineage-node.is-current { background: var(--primary); border-color: var(--primary); color: var(--primary-foreground); font-weight: 800; }
-.lineage-node.is-current small { font-size: 12px; font-weight: 600; opacity: 0.85; }
-.lineage-related { margin-top: 18px; }
-.lineage-versions { display: grid; gap: 16px; }
-.lineage-versions-lede { font-size: 13px; color: var(--muted-foreground); }
-.lineage-version-title { margin: 0 0 6px; font-size: 13px; font-weight: 700; }
-.lineage-other { margin: 4px 0 0; font-size: 12px; color: var(--muted-foreground); }
-.lineage-related-title { font-size: 13px; font-weight: 700; margin-bottom: 8px; }
-.lineage-related-title span { font-weight: 500; color: var(--muted-foreground); }
-.lineage-related ul { display: grid; gap: 8px; }
-.lineage-related li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; }
-.lineage-related li > .lineage-evidence { flex: 0 1 auto; margin: 0; }
-.lineage-related li > .lineage-evidence[open] { flex-basis: 100%; }
-.lineage-related .lineage-node { font-weight: 600; font-size: 13px; }
 .story-feed { display: grid; gap: 14px; }
 .story-post { background: var(--paper); border: 1px solid var(--border); border-radius: 18px; padding: 18px 20px; box-shadow: var(--shadow-soft); }
 .story-post h2 { font-size: 22px; font-weight: 800; margin: 4px 0 8px; }
@@ -1750,7 +1709,6 @@ a.lineage-node:focus-visible { outline: 2px solid var(--ring); outline-offset: 2
 .similar-village small { color: var(--muted-foreground); }
 .hero-bookmark.is-saved { background: var(--primary); color: var(--primary-foreground); }
 @media (max-width: 700px) { .similar-villages { grid-template-columns: 1fr; } }
-.tree-disclaimer { margin-top: 14px; font-size: 12px; line-height: 1.6; color: var(--muted-foreground); }
 .profile-page .prose-page { max-width: 850px; }
 .profile-page [aria-label="Карточка профиля"] { border-radius: 18px; box-shadow: var(--shadow-soft); }
 .profile-page .prose-page > div:first-child { display: flex; justify-content: flex-end; }
@@ -1800,9 +1758,6 @@ a.lineage-node:focus-visible { outline: 2px solid var(--ring); outline-offset: 2
 }
 
 /* Lineage from source claims: ancestors, stub families and per-line sources. */
-.lineage-node.is-ancestor { background: var(--secondary); font-weight: 700; }
-.lineage-node.is-ancestor small, .lineage-node.is-stub small { font-size: 12px; font-weight: 500; color: var(--muted-foreground); }
-.lineage-node.is-stub { border-style: dashed; }
 .lineage-evidence { margin: 4px 0 2px; font-size: 12px; }
 .lineage-evidence > summary { display: inline-flex; align-items: center; min-height: 32px; padding: 0 2px; color: var(--primary); font-weight: 600; cursor: pointer; list-style: none; }
 .lineage-evidence > summary::-webkit-details-marker { display: none; }
