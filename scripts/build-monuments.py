@@ -82,6 +82,9 @@ def resolve(name):
         report["near_left"][name] = near
     return None
 
+# Решение владельца: это две разные фамилии, хотя написания отличаются на одну букву.
+ALWAYS_SPLIT = {"Уртаевы (Муртаевы)"}
+
 def entries(label):
     parts = [p.strip() for p in re.split(r"[()]", label) if p.strip()]
     if len(parts) == 1:
@@ -94,7 +97,7 @@ def entries(label):
     # «Балауевы (Балауовы)», «Элкановы (Елкановы)», «Макиевы (Махъит?)» — одна фамилия в двух написаниях:
     # все части наши и об одной фамилии, или не найденная часть — пометка с «?» либо отличается на одну букву.
     target = name_key[known[0]]
-    same = len(set(known)) == 1 and all(f or "?" in p or one_letter(key(p), target) for p, f in zip(parts, found))
+    same = label not in ALWAYS_SPLIT and len(set(known)) == 1 and all(f or "?" in p or one_letter(key(p), target) for p, f in zip(parts, found))
     if same:
         return [{"n": label, "f": known[0]}]
     report["split"].append([label, [canon(p) for p in parts], found])
@@ -122,7 +125,10 @@ for item in json.load(open(src, encoding="utf-8")):
         print("вне Осетии, пропущен:", item["object_id"], item["name"], file=sys.stderr)
         continue
     purpose = clean(item["purpose"])
-    families = [entry for name in item["families"] if clean(name) for entry in entries(clean(name))]
+    families = []
+    for entry in (entry for name in item["families"] if clean(name) for entry in entries(clean(name))):
+        if entry not in families:  # «Уртаевы» и «Уртаевы (Муртаевы)» в одном списке — одна запись
+            families.append(entry)
     row = {
         "id": item["object_id"],
         "name": clean(item["name"]).rstrip("."),
