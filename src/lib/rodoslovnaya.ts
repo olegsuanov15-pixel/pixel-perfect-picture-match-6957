@@ -288,6 +288,64 @@ export function rodoTree(
   };
 }
 
+/** «Дауровых, Мисиковых и Цаллаговых». */
+const listRu = (items: string[]) =>
+  items.length < 2
+    ? (items[0] ?? "")
+    : `${items.slice(0, -1).join(", ")} и ${items[items.length - 1]}`;
+
+/**
+ * Сводка для анонса на «Обзоре» из одобренных связей: основатель и откуда, братья и их фамилии,
+ * фамилии-потомки. Части без данных пропускаются; пустая строка — сказать нечего.
+ */
+export function teaserSummary(tree: RodoTree): string {
+  const parts: string[] = [];
+  const families = (node: RodoNode): RodoNode[] =>
+    node.children.flatMap((child) => [
+      ...(child.slug && child.role !== "unknown" ? [child] : []),
+      ...families(child),
+    ]);
+  const main = tree.root.find((node) => node.role === "main");
+  const mainFamily = main
+    ? main.slug
+      ? main
+      : main.children.find((child) => child.role === "main" && child.slug)
+    : undefined;
+  if (tree.mainAncestor)
+    parts.push(
+      `Предок ${tree.mainAncestor}${tree.ringOneAncestors && tree.center ? ` из с. ${tree.center}` : ""}`,
+    );
+  else if (tree.rootFamily && tree.mainFamily)
+    parts.push(`${tree.mainFamily} пошли от ${familyGenitive(tree.rootFamily)}`);
+  const brothers = tree.root.filter((node) => node.role === "brother");
+  if (tree.ringOneAncestors && tree.mainAncestor) {
+    const founded = brothers.filter((node) => node.children.some((child) => child.slug));
+    const names = founded.flatMap((node) =>
+      node.children.filter((child) => child.slug).map((child) => child.name),
+    );
+    const n = founded.length;
+    if (n) {
+      const word =
+        n % 10 === 1 && n % 100 !== 11
+          ? "брат основал"
+          : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14)
+            ? "брата основали"
+            : "братьев основали";
+      parts.push(`${n} ${word} ${listRu(names.map(familyGenitive))}`);
+    }
+  } else if (!tree.mainFamily && tree.rootFamily) {
+    const names = tree.root
+      .flatMap((node) => [...(node.slug ? [node] : []), ...families(node)])
+      .map((node) => node.name);
+    if (names.length) parts.push(`от ${familyGenitive(tree.rootFamily)} пошли ${listRu(names)}`);
+  }
+  if (mainFamily) {
+    const names = families(mainFamily).map((node) => node.name);
+    if (names.length) parts.push(`от ${familyGenitive(mainFamily.name)} пошли ${listRu(names)}`);
+  }
+  return parts.map((part) => `${part.charAt(0).toUpperCase()}${part.slice(1)}.`).join(" ");
+}
+
 /* ---------- Круговая раскладка ---------- */
 
 export const RING = 56;

@@ -6,6 +6,7 @@ import {
   rodoTree,
   shortPlace,
   topDownLayout,
+  teaserSummary,
   unknownGenerations,
 } from "@/lib/rodoslovnaya";
 
@@ -194,5 +195,14 @@ describe("no mockup placeholders", () => {
     expect(unknownGenerations(1)).toBe("1 поколение неизвестно");
     expect(unknownGenerations(3)).toBe("3 поколения неизвестны");
     expect(unknownGenerations(12)).toBe("12 поколений неизвестно");
+  });
+});
+
+describe("overview teaser", () => {
+  it("summarises founder, brothers and descendant families", () => {
+    const text = teaserSummary(rodoTree(root, places, null));
+    expect(text).toMatch(/^Предок Суан из с\. Ксурт\. 2 брата основали Дауровых и Мисиковых\./);
+    expect(text).toContain("От Суановых пошли Дзагоевы");
+    expect(text).not.toContain("[");
   });
 });
