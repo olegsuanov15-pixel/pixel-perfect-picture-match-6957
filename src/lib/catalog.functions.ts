@@ -8,6 +8,15 @@ export const getCatalog = createServerFn({ method: "GET" })
   .handler(async ({ data }) => {
     const { publicDatabase } = await import("./catalog.server");
     const db = publicDatabase();
+    // Всё, кроме постраничной выборки фамилий, запрашивается параллельно с ней.
+    const rest = Promise.all([
+      db.from('family_aliases').select('alias,family_id'),
+      db.rpc("public_map_points"),
+      db.from('family_details').select('family_id,home_villages,home_village_sources,region,progenitor'),
+      db.from('surname_cards').select('id,family_id,title,summary,type,sort_order,source_title,source_url').eq('status','published').order('sort_order'),
+      db.rpc('public_participant_count'),
+      db.rpc('public_family_participant_counts'),
+    ]);
     const families = [];
     for (let offset = 0; ; offset += 1000) {
       const response = await db
@@ -19,20 +28,15 @@ export const getCatalog = createServerFn({ method: "GET" })
       families.push(...response.data);
       if (response.data.length < 1000) break;
     }
-    const aliases=await db.from('family_aliases').select('alias,family_id');
+    const [aliases,response,details,cards,participants,counts]=await rest;
     if(aliases.error)throw new Error('Не удалось загрузить варианты фамилий');
     for(const family of families) family.aliases=[...new Set([...family.aliases,...aliases.data.filter(a=>a.family_id===family.id).map(a=>a.alias)])];
-    const response=await db.rpc("public_map_points");
     if(response.error)throw new Error(response.error.message);
     const marks=publicMarks(response.data);
-    const details=await db.from('family_details').select('family_id,home_villages,home_village_sources,region,progenitor');
     if(details.error)throw new Error(details.error.message);
-    const cards=await db.from('surname_cards').select('id,family_id,title,summary,type,sort_order,source_title,source_url').eq('status','published').order('sort_order');
     if(cards.error)throw new Error(cards.error.message);
     const visibleIds=new Set([...marks.map(m=>m.family_id),...details.data.map(d=>d.family_id),...cards.data.map(c=>c.family_id)]);
-    const participants=await db.rpc('public_participant_count');
     if(participants.error)throw new Error('Не удалось загрузить статистику');
-    const counts=await db.rpc('public_family_participant_counts');
     if(counts.error)throw new Error('Не удалось загрузить участников');
     return {participantCounts:counts.data,participantCount:Number(participants.data),families:families.filter(f=>visibleIds.has(f.id)&&matchesSurname(f,data.q)),allFamilies:families.filter(f=>matchesSurname(f,data.q)),details:details.data,cards:cards.data,marks};
   });
@@ -64,24 +68,25 @@ export const getFamily = createServerFn({ method: "GET" })
     }
     if (!familyResponse.data) return null;
     const family = familyResponse.data;
-    const historyResponse = await db
-      .from("family_histories")
-      .select(
-        "id,title,body,published,family_history_sources(id,pages,history_sources(id,title,author_or_organization,url,publication_year,published))",
-      )
-      .eq("family_id", family.id)
-      .eq("published", true)
-      .order("created_at");
-    if (historyResponse.error) throw new Error(historyResponse.error.message);
-    const response=await db.rpc("public_map_points");
-    if(response.error)throw new Error(response.error.message);
-    const [cards,details,related,claims,ancestors]=await Promise.all([
+    // Все запросы фамилии сразу, а не по очереди: каждый ждёт ответа базы (страница фамилии грузилась ~2 с).
+    const [historyResponse,response,cards,details,related,claims,ancestors]=await Promise.all([
+      db
+        .from("family_histories")
+        .select(
+          "id,title,body,published,family_history_sources(id,pages,history_sources(id,title,author_or_organization,url,publication_year,published))",
+        )
+        .eq("family_id", family.id)
+        .eq("published", true)
+        .order("created_at"),
+      db.rpc("public_map_points"),
       db.from('surname_cards').select('id,family_id,type,title,summary,source_title,source_url,sort_order,status,origin').eq('family_id',family.id).eq('status','published').order('sort_order').order('created_at'),
       db.from('family_details').select('home_villages,home_village_sources,region,related_family_ids,related_family_names,progenitor').eq('family_id',family.id).maybeSingle(),
       db.from('families').select('id,name,slug,aliases,is_stub').order('name'),
       db.from('lineage_claims').select('id,relation,subject_family_id,subject_ancestor_id,object_family_id,object_ancestor_id,source_card_id,source_document_id,quote,page').eq('status','approved'),
       db.from('ancestors').select('id,name,village'),
     ]);
+    if (historyResponse.error) throw new Error(historyResponse.error.message);
+    if(response.error)throw new Error(response.error.message);
     if(cards.error||details.error||related.error||claims.error||ancestors.error)throw new Error('Не удалось загрузить источники');
     const claimCardIds=[...new Set(claims.data.flatMap(c=>c.source_card_id?[c.source_card_id]:[]))];
     const hasBooks=claims.data.some(c=>c.source_document_id);

@@ -44,7 +44,13 @@ export default defineConfig(({ command, mode }) => {
         // Серверная точка входа с обёрткой ошибок SSR — src/server.ts.
         server: { entry: "server" },
       }),
-      ...(command === "build" ? [nitro({ preset })] : []),
+      ...(command === "build" ? [
+            nitro({
+              preset,
+              // Функции рядом с базой Supabase (eu-central-1, Франкфурт): иначе каждый запрос идёт через океан.
+              vercel: { functions: { regions: ["fra1"] } },
+            }),
+          ] : []),
       viteReact(),
     ],
   };
