@@ -201,7 +201,7 @@ describe("no mockup placeholders", () => {
 describe("overview teaser", () => {
   it("summarises founder, brothers and descendant families", () => {
     const text = teaserSummary(rodoTree(root, places, null));
-    expect(text).toMatch(/^Предок Суан из с\. Ксурт\. 2 брата основали Дауровых и Мисиковых\./);
+    expect(text).toMatch(/^Предок Суан из с\. Ксурт\. Два брата основали Дауровых и Мисиковых\./);
     expect(text).toContain("От Суановых пошли Дзагоевы");
     expect(text).not.toContain("[");
   });

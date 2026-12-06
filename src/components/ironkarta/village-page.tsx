@@ -53,7 +53,7 @@ export function VillagePage({
   const similar = villages
     .filter((item) => item.slug !== village.slug && item.region && item.region === village.region)
     .slice(0, 3);
-  const empty = <p className="app-empty">Пока нет данных — дополните историю</p>;
+  const empty = <p className="app-empty">Пока нет данных. Дополните историю</p>;
   const tabs = [
     { id: "overview", label: "Обзор", icon: BookOpen },
     { id: "history", label: "История", icon: BookOpen },

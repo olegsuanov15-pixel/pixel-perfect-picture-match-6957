@@ -592,8 +592,8 @@ function MapHome() {
                   <ChevronRight />
                 </Link>
               ))}
-            {mode !== "monuments" && !points.length && mode !== "history" && <p className="app-empty">Пока нет данных — дополните историю</p>}
-            {mode === "settlements" && !villages.length && <p className="app-empty">Пока нет данных — дополните историю</p>}
+            {mode !== "monuments" && !points.length && mode !== "history" && <p className="app-empty">Пока нет данных. Дополните историю</p>}
+            {mode === "settlements" && !villages.length && <p className="app-empty">Пока нет данных. Дополните историю</p>}
           </div>
         )}
       </section>

@@ -56,7 +56,7 @@ export function SurnamePage({
   const documents = cards.filter((card) => card.type === "document");
   const lead = cards[0];
   const leadKind = lead ? sourceKind(lead) : null;
-  const empty = <p className="app-empty">Пока нет данных — дополните историю</p>;
+  const empty = <p className="app-empty">Пока нет данных. Дополните историю</p>;
   // Только точное совпадение названия фамилии по family_key; похожие написания не показываются.
   const monumentData = useQuery(monumentsQuery());
   // Покинутые сёла («Потерянная Осетия»): родовое селение помечается словом «покинуто».
@@ -157,7 +157,7 @@ export function SurnamePage({
               <MapPin />
               <span className="list-copy">
                 <strong>Основные селения</strong>
-                <small>{details?.home_villages.map((name) => (isAbandoned(name) ? `${name} (покинуто)` : name)).join(" · ") || "Пока нет данных — дополните историю"}</small>
+                <small>{details?.home_villages.map((name) => (isAbandoned(name) ? `${name} (покинуто)` : name)).join(" · ") || "Пока нет данных. Дополните историю"}</small>
               </span>
               <ChevronRight />
             </Button>
@@ -165,7 +165,7 @@ export function SurnamePage({
               <ScrollText />
               <span className="list-copy">
                 <strong>Исторические упоминания</strong>
-                <small>{documents[0]?.title || "Пока нет данных — дополните историю"}</small>
+                <small>{documents[0]?.title || "Пока нет данных. Дополните историю"}</small>
               </span>
               <ChevronRight />
             </Button>

@@ -380,7 +380,7 @@ export function buildLineage(
     )
     .map(({ path, founder, root }) => {
       const at = path.findIndex((id, i) => i > 0 && !built.every((other) => other.path[i] === id));
-      if (at < 0 && founder) return { label: `предок — ${ancestorById.get(founder)?.name}`, root };
+      if (at < 0 && founder) return { label: `предок ${ancestorById.get(founder)?.name}`, root };
       const parent = path[at > 0 ? at : 1] as string;
       return { label: fromFamily(nameOf(parent)), root };
     });

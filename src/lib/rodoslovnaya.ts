@@ -126,7 +126,7 @@ export function rodoTree(
       return {
         text: fromClaim.name!,
         phrase: fromClaim.phrase,
-        hint: `Место из источника связи: «${quote}» — ${card.source_title || "источник"}${pageText}`,
+        hint: `Место из источника связи: «${quote}», ${card.source_title || "источник"}${pageText}`,
       };
     }
     const home = node.slug ? shortPlace(places.get(node.slug)) : "";
@@ -134,7 +134,7 @@ export function rodoTree(
       ? {
           text: home,
           phrase: `в ${home}`,
-          hint: "Место — родовое село из карточки фамилии: в источнике связи место не названо",
+          hint: "Место взято из родового села в карточке фамилии: в источнике связи оно не названо",
         }
       : { text: "", phrase: "" };
   };
@@ -305,6 +305,24 @@ const listRu = (items: string[]) =>
  * Сводка для анонса на «Обзоре» из одобренных связей: основатель и откуда, братья и их фамилии,
  * фамилии-потомки. Части без данных пропускаются; пустая строка — сказать нечего.
  */
+/** «Три брата основали»: до десяти числом словом, с заглавной буквы (начало фразы). */
+function countWord(n: number, word: string) {
+  const words = [
+    "",
+    "Один",
+    "Два",
+    "Три",
+    "Четыре",
+    "Пять",
+    "Шесть",
+    "Семь",
+    "Восемь",
+    "Девять",
+    "Десять",
+  ];
+  return n <= 10 ? `${words[n]} ${word}` : `${n} ${word}`;
+}
+
 export function teaserSummary(tree: RodoTree): string {
   const parts: string[] = [];
   const families = (node: RodoNode): RodoNode[] =>
@@ -338,7 +356,7 @@ export function teaserSummary(tree: RodoTree): string {
           : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14)
             ? "брата основали"
             : "братьев основали";
-      parts.push(`${n} ${word} ${listRu(names.map(familyGenitive))}`);
+      parts.push(`${countWord(n, word)} ${listRu(names.map(familyGenitive))}`);
     }
   } else if (!tree.mainFamily && tree.rootFamily) {
     const names = tree.root

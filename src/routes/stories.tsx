@@ -82,7 +82,7 @@ function Stories() {
               </section>
             </Link>
           ))}
-          {!families.length && <p className="app-empty">Пока нет данных — дополните историю</p>}
+          {!families.length && <p className="app-empty">Пока нет данных. Дополните историю</p>}
         </div>
       ) : (
         <div className="story-feed">
@@ -98,7 +98,7 @@ function Stories() {
               {card.source_title && <small>Источник: {card.source_title}</small>}
             </article>
           ))}
-          {!cards.length && <p className="app-empty">Пока нет данных — дополните историю</p>}
+          {!cards.length && <p className="app-empty">Пока нет данных. Дополните историю</p>}
         </div>
       )}
     </main>
