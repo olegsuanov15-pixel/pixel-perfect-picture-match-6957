@@ -18,6 +18,7 @@ import { LandscapeHero } from '@/components/ironkarta/landscape-hero';
 import { googleDisplayName } from '@/lib/auth-flow';
 import { SurnameInput } from '@/components/ironkarta/surname-input';
 import { BookmarksPanel } from '@/components/ironkarta/bookmark-button';
+import { MyLineSummary, DeleteMyLine } from '@/components/ironkarta/my-line-settings';
 
 export const Route = createFileRoute('/_authenticated/profile')({
   head: () => pageHead('Профиль', 'Личные данные участника и управление показом на карте.'),
@@ -121,6 +122,7 @@ function Profile() {
           {mutation.error && <p role="alert" className="mt-3 text-destructive">{mutation.error.message}</p>}
         </form>
       </>}
+      <MyLineSummary />
       <BookmarksPanel />
       <div className="mt-8 flex flex-wrap items-center justify-between gap-3">
         <h2 className="!mt-0">Мои точки</h2>
@@ -141,6 +143,7 @@ function Profile() {
       <Suspense fallback={<p>Загружаем список…</p>}><BlockedList/></Suspense>
       {mode === 'edit' && <section aria-label="Опасная зона" className="mt-10 border-t border-destructive/30 pt-6">
         <h2 className="!mt-0 text-destructive">Опасная зона</h2>
+        <DeleteMyLine />
         <p className="mb-4 mt-2">Удаление аккаунта также удалит профиль, фотографии, все ваши точки, сообщения и диалоги.</p>
         {confirm ? <div><p className="mb-4">Удалить аккаунт без возможности восстановления?</p><div className="flex flex-wrap gap-3"><Button variant="destructive" disabled={deletion.isPending || mutation.isPending} onClick={() => deletion.mutate(undefined)}>Да, удалить аккаунт</Button><Button variant="outline" disabled={deletion.isPending} onClick={() => setConfirm(false)}>Отмена</Button></div></div> : <Button variant="destructive" disabled={mutation.isPending} onClick={() => setConfirm(true)}>Удалить аккаунт</Button>}
         {deletion.error && <p role="alert" className="mt-3 text-destructive">{deletion.error.message}</p>}

@@ -11,14 +11,6 @@ import { nitro } from "nitro/vite";
 import viteReact from "@vitejs/plugin-react";
 
 export default defineConfig(({ command, mode }) => {
-  // Карточки «Моя линия» и «Возможное родство» на тестовых данных: только локально и в превью Vercel,
-  // в рабочей сборке (VERCEL_ENV=production) их нет совсем — таблиц для них пока нет.
-  // LINEAGE_DEMO=0 — локально посмотреть страницу как на проде, без тестовых данных.
-  process.env["VITE_LINEAGE_DEMO"] =
-    process.env["LINEAGE_DEMO"] !== "0" &&
-    (command === "serve" || process.env["VERCEL_ENV"] === "preview")
-      ? "1"
-      : "";
   // Переменные VITE_* вшиваются в сборку и доступны и в браузере, и на сервере.
   const env = loadEnv(mode, process.cwd(), "VITE_");
   const define = Object.fromEntries(

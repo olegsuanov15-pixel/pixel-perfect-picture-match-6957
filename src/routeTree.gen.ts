@@ -24,6 +24,7 @@ import { Route as StoriesRouteImport } from './routes/stories'
 import { Route as AuthenticatedAdminRouteImport } from './routes/_authenticated/admin'
 import { Route as AuthenticatedMessagesRouteImport } from './routes/_authenticated/messages'
 import { Route as AuthenticatedModerationRouteImport } from './routes/_authenticated/moderation'
+import { Route as AuthenticatedMyLineRouteImport } from './routes/_authenticated/my-line'
 import { Route as AuthenticatedProfileRouteImport } from './routes/_authenticated/profile'
 import { Route as FamilySlugRouteImport } from './routes/family.$slug'
 import { Route as SurnameSlugRouteImport } from './routes/surname.$slug'
@@ -103,6 +104,11 @@ const AuthenticatedModerationRoute = AuthenticatedModerationRouteImport.update({
   path: '/moderation',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const AuthenticatedMyLineRoute = AuthenticatedMyLineRouteImport.update({
+  id: '/my-line',
+  path: '/my-line',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
 const AuthenticatedProfileRoute = AuthenticatedProfileRouteImport.update({
   id: '/profile',
   path: '/profile',
@@ -139,6 +145,7 @@ export interface FileRoutesByFullPath {
   '/admin': typeof AuthenticatedAdminRoute
   '/messages': typeof AuthenticatedMessagesRoute
   '/moderation': typeof AuthenticatedModerationRoute
+  '/my-line': typeof AuthenticatedMyLineRoute
   '/profile': typeof AuthenticatedProfileRoute
   '/family/$slug': typeof FamilySlugRoute
   '/surname/$slug': typeof SurnameSlugRoute
@@ -159,6 +166,7 @@ export interface FileRoutesByTo {
   '/admin': typeof AuthenticatedAdminRoute
   '/messages': typeof AuthenticatedMessagesRoute
   '/moderation': typeof AuthenticatedModerationRoute
+  '/my-line': typeof AuthenticatedMyLineRoute
   '/profile': typeof AuthenticatedProfileRoute
   '/family/$slug': typeof FamilySlugRoute
   '/surname/$slug': typeof SurnameSlugRoute
@@ -181,6 +189,7 @@ export interface FileRoutesById {
   '/_authenticated/admin': typeof AuthenticatedAdminRoute
   '/_authenticated/messages': typeof AuthenticatedMessagesRoute
   '/_authenticated/moderation': typeof AuthenticatedModerationRoute
+  '/_authenticated/my-line': typeof AuthenticatedMyLineRoute
   '/_authenticated/profile': typeof AuthenticatedProfileRoute
   '/family/$slug': typeof FamilySlugRoute
   '/surname/$slug': typeof SurnameSlugRoute
@@ -203,6 +212,7 @@ export interface FileRouteTypes {
     | '/admin'
     | '/messages'
     | '/moderation'
+    | '/my-line'
     | '/profile'
     | '/family/$slug'
     | '/surname/$slug'
@@ -223,6 +233,7 @@ export interface FileRouteTypes {
     | '/admin'
     | '/messages'
     | '/moderation'
+    | '/my-line'
     | '/profile'
     | '/family/$slug'
     | '/surname/$slug'
@@ -244,6 +255,7 @@ export interface FileRouteTypes {
     | '/_authenticated/admin'
     | '/_authenticated/messages'
     | '/_authenticated/moderation'
+    | '/_authenticated/my-line'
     | '/_authenticated/profile'
     | '/family/$slug'
     | '/surname/$slug'
@@ -375,6 +387,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedModerationRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/my-line': {
+      id: '/_authenticated/my-line'
+      path: '/my-line'
+      fullPath: '/my-line'
+      preLoaderRoute: typeof AuthenticatedMyLineRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/profile': {
       id: '/_authenticated/profile'
       path: '/profile'
@@ -410,6 +429,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedAdminRoute: typeof AuthenticatedAdminRoute
   AuthenticatedMessagesRoute: typeof AuthenticatedMessagesRoute
   AuthenticatedModerationRoute: typeof AuthenticatedModerationRoute
+  AuthenticatedMyLineRoute: typeof AuthenticatedMyLineRoute
   AuthenticatedProfileRoute: typeof AuthenticatedProfileRoute
 }
 
@@ -417,6 +437,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedAdminRoute: AuthenticatedAdminRoute,
   AuthenticatedMessagesRoute: AuthenticatedMessagesRoute,
   AuthenticatedModerationRoute: AuthenticatedModerationRoute,
+  AuthenticatedMyLineRoute: AuthenticatedMyLineRoute,
   AuthenticatedProfileRoute: AuthenticatedProfileRoute,
 }
 

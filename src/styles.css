@@ -1937,9 +1937,6 @@ h1 {
 }
 .rodo-kinship .rodo-kinship-count { margin: 0; font-size: 13px; color: #6B665D; }
 /* Только превью: переключатель состояний карточки «Возможное родство» на тестовых данных. */
-.rodo-preview-switch { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 10px 12px; border: 1px dashed #C9C0AF; border-radius: 14px; font-size: 12px; color: #6B665D; }
-.rodo-preview-switch button { border: 1px solid #DDD5C6; border-radius: 999px; padding: 4px 10px; background: #FFFFFF; font: 600 12px Manrope, sans-serif; color: #5E5A52; cursor: pointer; }
-.rodo-preview-switch button[aria-pressed="true"] { background: #2B2A26; border-color: #2B2A26; color: #FFFFFF; }
 
 /* Анонс родословной на «Обзоре»: миниатюра круга слева (на телефоне сверху), сводка и переход во вкладку. */
 .rodo-teaser { display: flex; flex-direction: row; align-items: center; gap: 24px; width: 100%; margin: 0 0 24px; padding: 20px 24px; border: 1px solid #E5DED0; border-radius: 22px; background: #FFFFFF; color: #1F1D1A; text-align: left; font: inherit; cursor: pointer; transition: border-color 160ms ease, box-shadow 160ms ease; }
@@ -1957,3 +1954,19 @@ button.rodo-teaser:focus-visible { outline: 2px solid #8E2A25; outline-offset: 3
   .rodo-teaser { flex-direction: column; align-items: stretch; gap: 16px; padding: 18px; }
   .rodo-teaser-mini { width: 100%; max-width: 260px; align-self: center; }
 }
+
+/* «Моя линия»: редактор в кабинете */
+.my-line-lede { margin: 0 0 8px; }
+.my-line-family { margin: 0 0 20px; color: var(--muted-foreground); font-size: 14px; }
+.my-line-list { display: grid; gap: 14px; }
+.my-line-person { border: 1px solid var(--border); border-radius: 12px; background: var(--card); padding: 16px; }
+.my-line-person > header { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 6px; }
+.my-line-person h2 { margin: 0 !important; font-size: 17px; font-weight: 700; }
+.my-line-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0 12px; }
+.my-line-person .field { margin-bottom: 10px; }
+.my-line-person select { width: 100%; min-height: 44px; border: 1px solid var(--input); border-radius: 6px; background: var(--background); padding: 0 10px; }
+.my-line-living { display: inline-flex; align-items: center; gap: 10px; margin: 2px 0 12px; min-height: 44px; }
+.my-line-actions { position: sticky; bottom: 0; display: flex; flex-wrap: wrap; gap: 10px; padding: 14px 0; margin-top: 6px; background: var(--background); }
+.my-line-foot { margin-top: 18px; font-size: 13px; color: var(--muted-foreground); }
+@media (max-width: 520px) { .my-line-grid { grid-template-columns: 1fr; } }
+@media (max-width: 520px) { .my-line-grid.is-pair { grid-template-columns: 1fr 1fr; } }

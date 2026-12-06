@@ -14,6 +14,79 @@ export type Database = {
   }
   public: {
     Tables: {
+      _backup_lineage_claims_20261206: {
+        Row: {
+          checks: Json | null
+          created_at: string | null
+          draft_key: string | null
+          id: string | null
+          object_ancestor_id: string | null
+          object_family_id: string | null
+          object_name: string | null
+          origin: string | null
+          page: string | null
+          quote: string | null
+          reason: string | null
+          relation: string | null
+          reviewed_at: string | null
+          reviewed_by: string | null
+          source_card_id: string | null
+          source_document_id: string | null
+          source_page_index: number | null
+          status: string | null
+          subject_ancestor_id: string | null
+          subject_family_id: string | null
+          subject_name: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          checks?: Json | null
+          created_at?: string | null
+          draft_key?: string | null
+          id?: string | null
+          object_ancestor_id?: string | null
+          object_family_id?: string | null
+          object_name?: string | null
+          origin?: string | null
+          page?: string | null
+          quote?: string | null
+          reason?: string | null
+          relation?: string | null
+          reviewed_at?: string | null
+          reviewed_by?: string | null
+          source_card_id?: string | null
+          source_document_id?: string | null
+          source_page_index?: number | null
+          status?: string | null
+          subject_ancestor_id?: string | null
+          subject_family_id?: string | null
+          subject_name?: string | null
+        }
+        Update: {
+          checks?: Json | null
+          created_at?: string | null
+          draft_key?: string | null
+          id?: string | null
+          object_ancestor_id?: string | null
+          object_family_id?: string | null
+          object_name?: string | null
+          origin?: string | null
+          page?: string | null
+          quote?: string | null
+          reason?: string | null
+          relation?: string | null
+          reviewed_at?: string | null
+          reviewed_by?: string | null
+          source_card_id?: string | null
+          source_document_id?: string | null
+          source_page_index?: number | null
+          status?: string | null
+          subject_ancestor_id?: string | null
+          subject_family_id?: string | null
+          subject_name?: string | null
+        }
+        Relationships: []
+      }
       allowed_source_sites: {
         Row: {
           created_at: string
@@ -1219,6 +1292,59 @@ export type Database = {
           },
         ]
       }
+      user_lineage_people: {
+        Row: {
+          birth_year: number | null
+          created_at: string
+          death_year: number | null
+          evidence_kind: string | null
+          evidence_url: string | null
+          generation: number
+          given_name: string
+          id: string
+          is_living: boolean
+          note: string | null
+          owner_id: string
+          patronymic: string | null
+          place: string | null
+          updated_at: string
+          lineage_person_is_living: boolean | null
+        }
+        ComputedFields: "lineage_person_is_living"
+        Insert: {
+          birth_year?: number | null
+          created_at?: string
+          death_year?: number | null
+          evidence_kind?: string | null
+          evidence_url?: string | null
+          generation: number
+          given_name: string
+          id?: string
+          is_living?: boolean
+          note?: string | null
+          owner_id?: string
+          patronymic?: string | null
+          place?: string | null
+          updated_at?: string
+        }
+        Update: {
+          birth_year?: number | null
+          created_at?: string
+          death_year?: number | null
+          evidence_kind?: string | null
+          evidence_url?: string | null
+          generation?: number
+          given_name?: string
+          id?: string
+          is_living?: boolean
+          note?: string | null
+          owner_id?: string
+          patronymic?: string | null
+          place?: string | null
+          updated_at?: string
+        }
+        Relationships: []
+      }
       user_roles: {
         Row: {
           id: string
@@ -1291,6 +1417,15 @@ export type Database = {
           >
         }
         Returns: Json
+      }
+      lineage_person_is_living: {
+        Args: {
+          p: Omit<
+            Database["public"]["Tables"]["user_lineage_people"]["Row"],
+            Database["public"]["Tables"]["user_lineage_people"]["ComputedFields"]
+          >
+        }
+        Returns: boolean
       }
       lineage_source_is_public: {
         Args: { _card: string; _document: string }
