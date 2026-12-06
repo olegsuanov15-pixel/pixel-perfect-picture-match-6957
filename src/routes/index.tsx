@@ -56,7 +56,7 @@ function matchesVillage(village: VillageRecord, query: string) {
 }
 
 function matchesMonument(monument: Monument, query: string) {
-  const haystack = [monument.name, monument.gorge ?? "", monument.society ?? "", ...(monument.families ?? [])].join(" ").toLowerCase();
+  const haystack = [monument.name, monument.gorge ?? "", monument.society ?? "", ...(monument.families ?? []).map((item) => item.n)].join(" ").toLowerCase();
   return haystack.includes(query.toLowerCase());
 }
 
@@ -248,7 +248,7 @@ function MapHome() {
                 <span className="monument-families">
                   <span className="monument-families-label">{selectedMonument.families.length > 1 ? "Фамилии:" : "Фамилия:"}</span>{" "}
                   {monumentFamilies(selectedMonument, familyByKey).map((item, index) => (
-                    <span key={item.label}>
+                    <span key={`${index}:${item.label}`}>
                       {index ? ", " : ""}
                       {item.family ? (
                         <Link to="/surname/$slug" params={{ slug: item.family.slug }}>

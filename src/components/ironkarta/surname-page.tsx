@@ -17,7 +17,7 @@ import { WorldMap } from "./world-map";
 import { FamilyTree } from "./family-tree";
 import { lineageNames } from "@/lib/lineage";
 import { BookmarkButton } from "./bookmark-button";
-import { MONUMENT_KIND_LABEL, monumentPointId, monumentsOfFamily, monumentsQuery, monumentStatus } from "@/lib/monuments";
+import { familiesByKey, MONUMENT_KIND_LABEL, monumentPointId, monumentsOfFamily, monumentsQuery, monumentStatus } from "@/lib/monuments";
 
 export type SurnameTab = "overview" | "tree" | "villages" | "sources";
 
@@ -46,7 +46,7 @@ export function SurnamePage({
   const empty = <p className="app-empty">Пока нет данных — дополните историю</p>;
   // Только точное совпадение названия фамилии по family_key; похожие написания не показываются.
   const monumentData = useQuery(monumentsQuery());
-  const monuments = monumentData.data ? monumentsOfFamily(monumentData.data, family) : [];
+  const monuments = monumentData.data ? monumentsOfFamily(monumentData.data, family, familiesByKey(catalog.data.allFamilies)) : [];
 
   async function share() {
     const url = window.location.href;

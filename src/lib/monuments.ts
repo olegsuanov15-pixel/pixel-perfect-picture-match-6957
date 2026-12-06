@@ -13,7 +13,8 @@ export type Monument = {
   society?: string;
   status?: string;
   condition?: string;
-  families?: string[];
+  /** n — как в источнике; f — наша фамилия, если связь подтверждена при сборке (см. scripts/build-monuments.py). */
+  families?: { n: string; f?: string }[];
   lat: number;
   lng: number;
 };
@@ -52,25 +53,22 @@ export const monumentsQuery = () =>
     staleTime: Infinity,
   });
 
-/** Фамилии каталога по ключу названия (не по вариантам написания): только точное совпадение. */
+/**
+ * Фамилии каталога по ключу названия и вариантов написания. Связь в monuments.json хранится названием фамилии;
+ * после переименования старое название остаётся вариантом написания, и ссылка не теряется.
+ */
 export function familiesByKey<T extends FamilyRecord>(families: readonly T[]) {
   const map = new Map<string, T>();
+  for (const family of families) for (const alias of family.aliases) if (!map.has(familyKey(alias))) map.set(familyKey(alias), family);
   for (const family of families) map.set(familyKey(family.name), family);
   return map;
 }
 
-/** «Санаевы (Айларовы)» → оба написания; ссылка, если одно из них — наша фамилия. */
+/** Фамилии памятника: ссылка только там, где связь подтверждена при сборке. */
 export function monumentFamilies<T extends FamilyRecord>(monument: Monument, byKey: Map<string, T>) {
-  return (monument.families ?? []).map((label) => {
-    const names = label.split(/[()]/).map((part) => part.trim()).filter(Boolean);
-    const family = names.map((name) => byKey.get(familyKey(name))).find(Boolean) ?? null;
-    return { label, family };
-  });
+  return (monument.families ?? []).map((item) => ({ label: item.n, family: item.f ? (byKey.get(familyKey(item.f)) ?? null) : null }));
 }
 
-export function monumentsOfFamily(monuments: readonly Monument[], family: FamilyRecord) {
-  const key = familyKey(family.name);
-  return monuments.filter((monument) =>
-    (monument.families ?? []).some((label) => label.split(/[()]/).some((part) => part.trim() && familyKey(part) === key)),
-  );
+export function monumentsOfFamily<T extends FamilyRecord>(monuments: readonly Monument[], family: T, byKey: Map<string, T>) {
+  return monuments.filter((monument) => (monument.families ?? []).some((item) => item.f && byKey.get(familyKey(item.f))?.id === family.id));
 }
