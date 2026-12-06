@@ -95,11 +95,28 @@ describe("rodoslovnaya", () => {
     const main = tree.root[0]!;
     expect(main.children[0]!.role).toBe("unknown");
     expect(main.children[0]!.children[0]!.children[0]!.role).toBe("you");
-    expect(
-      rodoTree(root, places, { ...line, anchor: "Нет" }).root[0]!.children.some(
-        (n) => n.role === "unknown",
-      ),
-    ).toBe(false);
+    // Без своей линии у главной ветви только хвост неизвестных поколений.
+    const other = rodoTree(root, places, { ...line, anchor: "Нет" }).root[0]!;
+    expect(other.children.filter((n) => n.role === "unknown").map((n) => n.tail)).toEqual([true]);
+    expect(other.children[0]!.children).toEqual([]);
+  });
+
+  it("main line of the page family goes outward, other families branch off", () => {
+    const tree = rodoTree(root, places, null);
+    const main = tree.root[0]!;
+    const tail = main.children[0]!;
+    expect(tail).toMatchObject({
+      role: "unknown",
+      tail: true,
+      name: "Суановы · [N] поколений неизвестно",
+    });
+    const { placed } = radialLayout(tree);
+    const depth = Math.max(...placed.map((p) => p.depth));
+    expect(placed.find((p) => p.node.key === "tail")!.depth).toBe(depth);
+    // Ветвь в другую фамилию уходит в сторону от луча главной линии.
+    const at = (name: string) => placed.find((p) => p.node.name === name)!.angle;
+    const tailAngle = placed.find((p) => p.node.key === "tail")!.angle;
+    expect(Math.abs(at("Дзагоевы") - tailAngle)).toBeGreaterThan(20);
   });
 
   it("lays the tree out by generation rows", () => {
@@ -137,7 +154,14 @@ describe("chain through an ancestor", () => {
     const main = tree.root[0]!;
     expect(main.role).toBe("main");
     expect(main.children[0]).toMatchObject({ name: "Загой", role: "branch", sub: "Кемульта" });
+    // На странице Дзагоевых их линия Суан → Загой → Дзагоевы тёмная, хвост — от Дзагоевых.
+    expect(main.children[0]!.onLine).toBe(true);
     const dzag = main.children[0]!.children[0]!;
+    expect(dzag.onLine).toBe(true);
+    expect(dzag.children[0]).toMatchObject({
+      tail: true,
+      name: "Дзагоевы · [N] поколений неизвестно",
+    });
     expect(dzag).toMatchObject({ name: "Дзагоевы", current: true, place: "Кемульта" });
     // Место подписано только у первого узла цепочки, где оно появилось.
     expect(dzag.sub).toBeUndefined();

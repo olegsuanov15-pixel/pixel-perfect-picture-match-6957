@@ -21,6 +21,12 @@ export type RodoNode = {
   place?: string | undefined;
   slug?: string | undefined;
   current?: boolean | undefined;
+  /** Узел на главной линии фамилии страницы (от корня к ней): тёмный, как главная ветвь. */
+  onLine?: boolean | undefined;
+  /** Фамилия узла, если он подписан именем предка («Суан» — Суановы). */
+  family?: string | undefined;
+  /** Хвост главной линии: неизвестные поколения до последнего кольца. */
+  tail?: boolean | undefined;
   children: RodoNode[];
 };
 
@@ -186,6 +192,7 @@ export function rodoTree(
           place: place.text || undefined,
           slug: single.slug,
           current: single.current,
+          family: single.name,
           children,
         };
       }
@@ -224,6 +231,42 @@ export function rodoTree(
       };
       main.children = [unknown, ...main.children];
     }
+  }
+
+  /*
+   * Главная линия фамилии страницы идёт своим лучом наружу: от корня через предков к ней самой
+   * (тёмная), дальше пунктир неизвестных поколений до последнего кольца. Потомки, основавшие другие
+   * фамилии, — боковые ветви. Линия раскладывается первой (против часовой стрелки), ветви — в сторону.
+   */
+  const main = mainIndex >= 0 ? ringNodes[mainIndex] : undefined;
+  const pathTo = (node: RodoNode): RodoNode[] | null => {
+    if (node.current) return [node];
+    for (const child of node.children) {
+      const rest = pathTo(child);
+      if (rest) return [node, ...rest];
+    }
+    return null;
+  };
+  const path = main ? pathTo(main) : null;
+  if (path) {
+    path.forEach((node, i) => {
+      if (i > 0) node.onLine = true;
+      const next = path[i + 1];
+      if (next) node.children = [next, ...node.children.filter((child) => child !== next)];
+    });
+    const here = path[path.length - 1]!;
+    const personal = here === main && main.children[0]?.role === "unknown";
+    if (!personal)
+      here.children = [
+        {
+          key: "tail",
+          role: "unknown",
+          name: `${here.family ?? here.name} · [N] поколений неизвестно`,
+          tail: true,
+          children: [],
+        },
+        ...here.children,
+      ];
   }
 
   // Брат без известных потомков: пунктир к пустому кружку следующего кольца.
@@ -293,6 +336,8 @@ export function radialLayout(tree: RodoTree) {
   const maxDepth = Math.max(1, ...tree.root.map(depthOf));
   const step = maxDepth > 6 ? (RING * 6) / maxDepth : RING;
   const placed: Placed[] = [];
+  // Хвост главной линии доходит до последнего кольца схемы.
+  const lastRing = Math.max(1, ...tree.root.map(depthOf));
   const place = (
     node: RodoNode,
     depth: number,
@@ -301,6 +346,7 @@ export function radialLayout(tree: RodoTree) {
     parent: Placed | null,
   ) => {
     const angle = (from + to) / 2;
+    if (node.tail) depth = Math.max(depth, lastRing);
     const r = step * depth;
     const item: Placed = {
       node,
@@ -412,15 +458,23 @@ function radialLabels(placed: Placed[]): Label[] {
       side(right, true);
       side(!right, true);
     } else if (node.role === "main") {
-      // Главный предок: подпись над узлом, к центру.
+      // Главный предок: подпись над узлом, к центру; у текущей фамилии — за обводкой.
+      const lift = 17 + (here ? 5 : 0);
       candidates.push({
-        x: right ? p.x - 17 : p.x + 17,
+        x: right ? p.x - lift : p.x + lift,
         y: p.y - 20,
         anchor: right ? "end" : "start",
         stacked: true,
       });
+      // Чуть выше, если рядом подпись брата.
       candidates.push({
-        x: right ? p.x + 17 : p.x - 17,
+        x: right ? p.x - lift : p.x + lift,
+        y: p.y - 32,
+        anchor: right ? "end" : "start",
+        stacked: true,
+      });
+      candidates.push({
+        x: right ? p.x + lift : p.x - lift,
         y: p.y - 20,
         anchor: right ? "start" : "end",
         stacked: true,
@@ -429,7 +483,7 @@ function radialLabels(placed: Placed[]): Label[] {
       side(right, true);
       candidates.push({ x: p.x, y: p.y + 30, anchor: "middle", stacked: true });
       candidates.push({
-        x: right ? p.x - 17 : p.x + 17,
+        x: right ? p.x - lift : p.x + lift,
         y: p.y + 26,
         anchor: right ? "end" : "start",
         stacked: true,

@@ -307,6 +307,8 @@ function CircleView({
     (p) => p.node.role === "unknown" || p.node.role === "person" || p.node.role === "you",
   );
   const labelOf = (key: string) => labels.find((label) => label.key === key);
+  const sideBranches = by(["branch"]).filter((p) => !p.node.onLine);
+  const mainLine = by(["branch"]).filter((p) => p.node.onLine);
   const draw = (roles: RodoNode["role"][]) =>
     labels
       .filter((label) => roles.includes(label.role))
@@ -363,17 +365,24 @@ function CircleView({
         />
       ))}
       <g stroke={C.branch} strokeWidth="2.5" fill="none">
-        {by(["branch"]).map((p) => (
-          <path
-            key={p.node.key}
-            d={`M${from(p).x} ${from(p).y}L${p.x} ${p.y}`}
-            stroke={p.parent ? C.branch : C.branch}
-          />
+        {sideBranches.map((p) => (
+          <path key={p.node.key} d={`M${from(p).x} ${from(p).y}L${p.x} ${p.y}`} />
         ))}
       </g>
       <g fill={C.branch}>
-        {by(["branch"]).map((p) => (
+        {sideBranches.map((p) => (
           <circle key={p.node.key} cx={p.x} cy={p.y} r="8" />
+        ))}
+      </g>
+      {/* Главная линия фамилии страницы через предков (Загой → Дзагоевы) — тёмная. */}
+      <g stroke={C.main} strokeWidth="3" fill="none">
+        {mainLine.map((p) => (
+          <path key={p.node.key} d={`M${from(p).x} ${from(p).y}L${p.x} ${p.y}`} />
+        ))}
+      </g>
+      <g fill={C.main}>
+        {mainLine.map((p) => (
+          <circle key={p.node.key} cx={p.x} cy={p.y} r="9" />
         ))}
       </g>
       {draw(["branch"])}
@@ -501,7 +510,7 @@ function TreeView({ tree, onOpen }: { tree: RodoTree; onOpen: (slug: string) => 
     const r = role(p);
     if (r === "stub") return { stroke: C.stub, strokeWidth: 1.5, strokeDasharray: "4 4" };
     if (r === "brother") return { stroke: C.brother, strokeWidth: 2 };
-    if (r === "branch") return { stroke: C.branch, strokeWidth: 2.5 };
+    if (r === "branch" && !p.node?.onLine) return { stroke: C.branch, strokeWidth: 2.5 };
     const dashed = r === "unknown" || p.parent?.node?.role === "unknown";
     return { stroke: C.main, strokeWidth: 3, ...(dashed ? { strokeDasharray: "4 5" } : {}) };
   };
@@ -539,7 +548,7 @@ function TreeView({ tree, onOpen }: { tree: RodoTree; onOpen: (slug: string) => 
             ) : node.role === "you" ? (
               <circle cx={p.x} cy={p.y} r={r} fill={C.you} stroke={C.main} strokeWidth="3" />
             ) : (
-              <circle cx={p.x} cy={p.y} r={r} fill={nodeFill(node.role)} />
+              <circle cx={p.x} cy={p.y} r={r} fill={node.onLine ? C.main : nodeFill(node.role)} />
             );
           if (node.role === "stub") return <g key={node.key}>{circle}</g>;
           const label: Label = {
@@ -589,10 +598,21 @@ function Legend({ tree, demo }: { tree: RodoTree; demo: boolean }) {
   tree.root.forEach(walk);
   const items: { key: string; label: string; dot: React.CSSProperties }[] = [];
   const main = tree.mainFamily ?? tree.mainAncestor;
+  // Фамилия страницы дальше по цепочке (Дзагоевы): тёмная линия — её, а не главной ветви.
+  let deeper: string | null = null;
+  const find = (node: RodoNode) => {
+    if (node.onLine && node.current) deeper = node.name;
+    node.children.forEach(find);
+  };
+  tree.root.forEach(find);
   if (roles.has("main") && main)
     items.push({
       key: "main",
-      label: demo && roles.has("you") ? `${main} и ваша линия` : main,
+      label: deeper
+        ? `Линия ${familyGenitive(deeper)}`
+        : demo && roles.has("you")
+          ? `${main} и ваша линия`
+          : main,
       dot: { background: C.main },
     });
   const branchOf = main && roles.has("main") ? main : tree.rootFamily;
