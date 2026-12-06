@@ -6,8 +6,6 @@ import type { MapFocus } from "@/lib/map-geo";
 import { plural } from "@/lib/family-normalization";
 import { introAllowed, introStart, runIntro, type IntroStats } from "./map-intro";
 import { runFamilyPath } from "./family-path-map";
-import { COUNTRY_ZOOM, createCountryMarks, type CountryMarks } from "./country-marks";
-import type { CountryStat } from "@/lib/map-countries";
 import type { FamilyPath } from "@/lib/family-path";
 
 /* Палитра Иронкарты. Меняется здесь, остальной код карты трогать не нужно. */
@@ -321,18 +319,6 @@ function makeCluster(map: MapLibreMap, maplibre: typeof import("maplibre-gl"), g
   return el;
 }
 
-/** Клик по метке страны: камера к отметкам страны, не мельче зума, на котором видны кластеры и точки. */
-function flyToCountry(map: MapLibreMap, container: HTMLElement, stat: CountryStat) {
-  const padding = viewInside(null, container).padding;
-  map.setPadding(padding);
-  const camera = map.cameraForBounds(stat.bounds, { padding: window.innerWidth <= 640 ? 32 : 56, maxZoom: 7 });
-  const center = camera?.center ?? ([stat.longitude, stat.latitude] as [number, number]);
-  const zoom = Math.max(COUNTRY_ZOOM + 0.6, camera?.zoom ?? COUNTRY_ZOOM + 1.5);
-  const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  map.stop();
-  map.flyTo({ center, zoom, padding, essential: true, duration: reduce ? 0 : 1400 });
-}
-
 function placeMarkers(
   map: MapLibreMap,
   maplibre: typeof import("maplibre-gl"),
@@ -457,7 +443,6 @@ export function WorldMap({
   const introRef = useRef(intro);
   const introReplayRef = useRef(introReplay);
   const introActive = useRef(false);
-  const countriesRef = useRef<CountryMarks | null>(null);
   introRef.current = intro;
   introReplayRef.current = introReplay;
   const [ready, setReady] = useState(false);
@@ -527,16 +512,6 @@ export function WorldMap({
         } catch (error) {
           console.error(error);
         }
-        try {
-          // Метки стран на общем виде; во время интро и пути фамилии выключены.
-          const current = map;
-          countriesRef.current = createCountryMarks(current, { container, onPick: (stat) => flyToCountry(current, container, stat) });
-          countriesRef.current.update(pointsRef.current);
-          countriesRef.current.setEnabled(!playIntro && !pathRef.current);
-        } catch (error) {
-          console.error(error);
-          countriesRef.current = null;
-        }
         if (!playIntro) placeMarkers(map, maplibre, pointsRef.current, selectedRef.current, showPopupRef.current, onSelectRef.current, markersRef.current);
         map.on("zoomend", () => {
           if (!map || introActive.current) return;
@@ -551,10 +526,7 @@ export function WorldMap({
             points: pointsRef.current.flatMap((point) => (point.latitude === null || point.longitude === null ? [] : [{ latitude: point.latitude, longitude: point.longitude, country: point.country }])),
             finalView: () => viewInside(focusRef.current, container),
             paper: IK.road,
-            showMarkers: () => {
-              placeMarkers(current, maplibre, pointsRef.current, selectedRef.current, showPopupRef.current, onSelectRef.current, markersRef.current);
-              countriesRef.current?.setEnabled(!pathRef.current);
-            },
+            showMarkers: () => placeMarkers(current, maplibre, pointsRef.current, selectedRef.current, showPopupRef.current, onSelectRef.current, markersRef.current),
             onFinish: () => {
               introActive.current = false;
             },
@@ -569,7 +541,6 @@ export function WorldMap({
       observer.disconnect();
       setReady(false);
       mapRef.current = null;
-      countriesRef.current = null;
       appliedFocus.current = null;
       if (map) openLists.get(map)?.();
       map?.remove();
@@ -584,18 +555,12 @@ export function WorldMap({
     if (!ready || !map || !maplibre || !current) return;
     appliedFocus.current = focusKey;
     const container = map.getContainer();
-    // Путь фамилии показывает свои места точками на любом зуме: метки стран на это время выключены.
-    countriesRef.current?.setEnabled(false);
-    const stop = runFamilyPath({
+    return runFamilyPath({
       map,
       path: current,
       padding: () => viewInside(null, container).padding,
       reduce: window.matchMedia("(prefers-reduced-motion: reduce)").matches,
     });
-    return () => {
-      stop();
-      if (!introActive.current) countriesRef.current?.setEnabled(true);
-    };
     // focusKey читается только в момент запуска пути.
   }, [pathKey, ready]);
 
@@ -619,9 +584,7 @@ export function WorldMap({
   useEffect(() => {
     const map = mapRef.current;
     const maplibre = libRef.current;
-    if (!ready || !map || !maplibre) return;
-    countriesRef.current?.update(pointsRef.current);
-    if (introActive.current) return;
+    if (!ready || !map || !maplibre || introActive.current) return;
     placeMarkers(map, maplibre, pointsRef.current, selectedRef.current, showPopupRef.current, onSelectRef.current, markersRef.current);
   }, [pointsKey, ready]);
 
