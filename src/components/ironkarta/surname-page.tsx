@@ -1,5 +1,5 @@
 import { toast } from "sonner";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { useQuery, useSuspenseQuery } from "@tanstack/react-query";
 import { ArrowLeft, BookOpen, ChevronRight, GitBranch, Landmark, Layers, MapPin, MoreHorizontal, Plus, ScrollText, Share2 } from "lucide-react";
@@ -17,6 +17,8 @@ import { SourceCard } from "./source-card";
 import { StorySubmission } from "./story-submission";
 import { WorldMap } from "./world-map";
 import { FamilyTree } from "./family-tree";
+import { RodoslovnayaTab } from "./rodoslovnaya-tab";
+import type { FamilyPlace } from "@/lib/rodoslovnaya";
 import { lineageNames } from "@/lib/lineage";
 import { BookmarkButton } from "./bookmark-button";
 import { familiesByKey, MONUMENT_KIND_LABEL, monumentPointId, monumentsOfFamily, monumentsQuery, monumentStatus } from "@/lib/monuments";
@@ -40,6 +42,16 @@ export function SurnamePage({
   // Only approved links with a source; free-text related names in family_details are scanner hints, not shown.
   const inTree = lineageNames(data.lineage);
   const branches = data.relatedLinks.filter((item) => item.name !== family.name && !inTree.has(item.name));
+  // Место каждой фамилии схемы (family_details.home_villages / region) — по slug.
+  const places = useMemo(() => {
+    const slugById = new Map(catalog.data.allFamilies.map((item) => [item.id, item.slug]));
+    return new Map<string, FamilyPlace>(
+      catalog.data.details.flatMap((row) => {
+        const slugOf = slugById.get(row.family_id);
+        return slugOf ? [[slugOf, { home_villages: row.home_villages, region: row.region }] as const] : [];
+      }),
+    );
+  }, [catalog.data]);
   const villages = collectVillages(catalog.data.allFamilies, catalog.data.details);
   const choose = (value: SurnameTab) => onTab?.(value);
   const documents = cards.filter((card) => card.type === "document");
@@ -233,13 +245,7 @@ export function SurnamePage({
           </section>
         </>
       )}
-      {tab === "tree" && (
-        <section className="surname-section">
-          <h2 className="section-title">Родословная</h2>
-          <FamilyTree ancestor={details?.progenitor} trunk={family.name} lineage={data.lineage} related={branches} />
-          {!details?.progenitor && !branches.length && !inTree.size && empty}
-        </section>
-      )}
+      {tab === "tree" && <RodoslovnayaTab familySlug={family.slug} lineage={data.lineage} places={places} related={branches} />}
       {tab === "villages" && (
         <section className="surname-section">
           <h2 className="section-title">Родовые сёла</h2>

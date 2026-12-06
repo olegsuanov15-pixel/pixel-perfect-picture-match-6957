@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>Макет: вкладка «Родословная» (часть под кнопками вкладок)</title>
+
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#F7F3EC}
+a{color:#8E2A25;text-decoration:none}a:hover{color:#6E1F1B}
+</style>
+</head>
+<body>
+<div style="min-height: 100vh; background: #F7F3EC; color: #1F1D1A; font-family: Manrope, system-ui, sans-serif; font-size: 16px; line-height: 1.55">
+
+<main style="max-width: 1200px; margin: 0 auto; padding: 32px 24px 64px; display: flex; flex-direction: column; gap: 28px">
+
+<div style="display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 16px">
+<div style="flex: 999 1 480px; min-width: 0">
+<h2 style="margin: 0 0 6px; font-weight: 800; font-size: 30px">Родословная</h2>
+<p style="margin: 0; color: #5E5A52">Только по мужской линии. В центре общий корень, каждое кольцо это следующее поколение.</p>
+</div>
+<div style="display: flex; gap: 4px; padding: 4px; background: #EDE6D9; border-radius: 999px" role="group" aria-label="Вид схемы">
+<button style="border: 0; border-radius: 999px; padding: 10px 18px; background: #FFFFFF; color: #1F1D1A; font: 700 14px Manrope, sans-serif; cursor: pointer">Круг рода</button>
+<button style="border: 0; border-radius: 999px; padding: 10px 18px; background: transparent; color: #5E5A52; font: 600 14px Manrope, sans-serif; cursor: pointer">Сверху вниз</button>
+</div>
+</div>
+
+<section style="display: flex; flex-wrap: wrap; gap: 24px; align-items: flex-start">
+
+<div style="flex: 999 1 620px; min-width: 0; background: #FBF8F2; border: 1px solid #E5DED0; border-radius: 22px; padding: 24px">
+<svg viewBox="0 0 760 470" style="width: 100%; display: block" role="img" aria-label="Круг рода: братья из Ксурта, от Суана Суановы и ветвь Загоя к Дзагоевым и Парастаевым, линия Давид, Харитон, Валерий, Олег">
+<g transform="translate(0,-40)">
+<g fill="none" stroke="#E5DED0" stroke-width="1">
+<circle cx="380" cy="380" r="56"/><circle cx="380" cy="380" r="112"/><circle cx="380" cy="380" r="168"/><circle cx="380" cy="380" r="224"/><circle cx="380" cy="380" r="280"/><circle cx="380" cy="380" r="336"/>
+</g>
+<g stroke="#A79E8E" stroke-width="2" fill="none">
+<path d="M380 380L399.2 432.6"/><path d="M380 380L331.5 408"/><path d="M380 380L337.1 344"/>
+</g>
+<g stroke="#C9C0AF" stroke-width="1.5" stroke-dasharray="4 4" fill="none">
+<path d="M399.2 432.6L418.3 485.3"/><path d="M331.5 408L283 436"/><path d="M337.1 344L294.2 308"/>
+</g>
+<g fill="#FFFFFF" stroke="#C9C0AF" stroke-width="1.5"><circle cx="418.3" cy="485.3" r="6"/><circle cx="283" cy="436" r="6"/><circle cx="294.2" cy="308" r="6"/></g>
+<g fill="#A79E8E"><circle cx="399.2" cy="432.6" r="9"/><circle cx="331.5" cy="408" r="9"/><circle cx="337.1" cy="344" r="9"/></g>
+<text x="413" y="438" style="font: 700 14px Manrope, sans-serif; fill: #1F1D1A">Дауровы</text>
+<text x="413" y="454" style="font: 500 12px Manrope, sans-serif; fill: #6B665D">Даргавское ущелье</text>
+<text x="322" y="398" text-anchor="end" style="font: 700 14px Manrope, sans-serif; fill: #1F1D1A">Цаллаговы <tspan style="font-weight: 500; font-size: 12px; fill: #6B665D">Нижний Унал</tspan></text>
+<text x="326" y="364" text-anchor="end" style="font: 700 14px Manrope, sans-serif; fill: #1F1D1A">Мисиковы <tspan style="font-weight: 500; font-size: 12px; fill: #6B665D">равнина</tspan></text>
+<path d="M380 380L422.9 344" stroke="#8E2A25" stroke-width="3" fill="none"/>
+<path d="M422.9 344L491.6 389.8L547.4 394.6L603.1 399.5" stroke="#B9766F" stroke-width="2.5" fill="none"/>
+<g fill="#B9766F"><circle cx="491.6" cy="389.8" r="8"/><circle cx="547.4" cy="394.6" r="8"/><circle cx="603.1" cy="399.5" r="8"/></g>
+<text x="491" y="414" text-anchor="middle" style="font: 700 13px Manrope, sans-serif; fill: #1F1D1A">Загой</text>
+<text x="491" y="429" text-anchor="middle" style="font: 500 12px Manrope, sans-serif; fill: #6B665D">Кемульта</text>
+<text x="547" y="377" text-anchor="middle" style="font: 700 13px Manrope, sans-serif; fill: #1F1D1A">Дзагоевы</text>
+<text x="603" y="424" text-anchor="middle" style="font: 700 13px Manrope, sans-serif; fill: #1F1D1A">Парастаевы</text>
+<path d="M422.9 344L414.6 273.5" stroke="#8E2A25" stroke-width="3" stroke-dasharray="4 5" fill="none"/>
+<path d="M414.6 273.5L431.9 220.2" stroke="#8E2A25" stroke-width="3" stroke-dasharray="4 5" fill="none"/>
+<path d="M431.9 220.2L483.8 60.5" stroke="#8E2A25" stroke-width="3" fill="none"/>
+<circle cx="414.6" cy="273.5" r="8" fill="#FBF8F2" stroke="#8E2A25" stroke-width="2" stroke-dasharray="3 3"/>
+<text x="429" y="278" style="font: 600 12px Manrope, sans-serif; fill: #6B665D">[N] поколений неизвестно</text>
+<g fill="#8E2A25"><circle cx="431.9" cy="220.2" r="8"/><circle cx="449.2" cy="167" r="8"/><circle cx="466.5" cy="113.7" r="8"/></g>
+<text x="446" y="225" style="font: 700 14px Manrope, sans-serif; fill: #1F1D1A">Давид</text>
+<text x="463" y="172" style="font: 700 14px Manrope, sans-serif; fill: #1F1D1A">Харитон</text>
+<text x="481" y="118" style="font: 700 14px Manrope, sans-serif; fill: #1F1D1A">Валерий</text>
+<circle cx="483.8" cy="60.5" r="12" fill="#E3A93A" stroke="#8E2A25" stroke-width="3"/>
+<text x="502" y="66" style="font: 800 15px Manrope, sans-serif; fill: #1F1D1A">Олег <tspan style="font-weight: 500; font-size: 12px; fill: #6B665D">это вы</tspan></text>
+<circle cx="422.9" cy="344" r="13" fill="#8E2A25"/>
+<text x="406" y="324" text-anchor="end" style="font: 800 15px Manrope, sans-serif; fill: #8E2A25">Суан</text>
+<text x="406" y="339" text-anchor="end" style="font: 500 12px Manrope, sans-serif; fill: #6B665D">ушёл в Тли</text>
+<circle cx="380" cy="380" r="26" fill="#2B2A26"/>
+<text x="380" y="384" text-anchor="middle" style="font: 700 11px Manrope, sans-serif; fill: #FFFFFF">Ксурт</text>
+</g>
+</svg>
+<div style="display: flex; flex-wrap: wrap; gap: 18px; font-size: 13px; color: #5E5A52; margin-top: 4px">
+<span style="display: flex; align-items: center; gap: 8px"><span style="width: 12px; height: 12px; border-radius: 50%; background: #8E2A25"></span>Суановы и ваша линия</span>
+<span style="display: flex; align-items: center; gap: 8px"><span style="width: 12px; height: 12px; border-radius: 50%; background: #B9766F"></span>Фамилии от Суановых</span>
+<span style="display: flex; align-items: center; gap: 8px"><span style="width: 12px; height: 12px; border-radius: 50%; background: #A79E8E"></span>Фамилии братьев Суана</span>
+<span style="display: flex; align-items: center; gap: 8px"><span style="width: 12px; height: 12px; border-radius: 50%; border: 1.5px dashed #8E2A25"></span>Пока неизвестно</span>
+</div>
+</div>
+
+<aside style="flex: 1 1 340px; min-width: 0; display: flex; flex-direction: column; gap: 20px">
+
+<div style="background: #FFFFFF; border: 1px solid #E5DED0; border-radius: 22px; padding: 24px">
+<h3 style="margin: 0 0 4px; font-weight: 800; font-size: 20px">Моя линия</h3>
+<p style="margin: 0 0 18px; font-size: 14px; color: #6B665D">От вас к Суану</p>
+<div style="display: flex; gap: 14px"><div style="display: flex; flex-direction: column; align-items: center"><span style="width: 14px; height: 14px; border-radius: 50%; background: #E3A93A; border: 2px solid #8E2A25"></span><span style="flex: 1; width: 2px; background: #8E2A25; min-height: 24px"></span></div><div style="padding-bottom: 14px"><div style="font-weight: 700">Олег Валерьевич</div><div style="font-size: 13px; color: #6B665D">Барселона</div></div></div>
+<div style="display: flex; gap: 14px"><div style="display: flex; flex-direction: column; align-items: center"><span style="width: 14px; height: 14px; border-radius: 50%; background: #8E2A25"></span><span style="flex: 1; width: 2px; background: #8E2A25; min-height: 24px"></span></div><div style="padding-bottom: 14px"><div style="font-weight: 700">Валерий Харитонович</div><div style="font-size: 13px; color: #6B665D">[годы жизни]</div></div></div>
+<div style="display: flex; gap: 14px"><div style="display: flex; flex-direction: column; align-items: center"><span style="width: 14px; height: 14px; border-radius: 50%; background: #8E2A25"></span><span style="flex: 1; width: 2px; background: #8E2A25; min-height: 24px"></span></div><div style="padding-bottom: 14px"><div style="font-weight: 700">Харитон Давидович</div><div style="font-size: 13px; color: #6B665D">87-й гв. отдельный авиаполк, 36 боевых вылетов</div><span style="display: inline-block; margin-top: 6px; padding: 2px 9px; border: 1px solid #DDD5C6; border-radius: 6px; font-size: 12px; font-weight: 700">Архивная запись</span></div></div>
+<div style="display: flex; gap: 14px"><div style="display: flex; flex-direction: column; align-items: center"><span style="width: 14px; height: 14px; border-radius: 50%; background: #8E2A25"></span><span style="flex: 1; width: 0; border-left: 2px dashed #8E2A25; min-height: 24px"></span></div><div style="padding-bottom: 14px"><div style="font-weight: 700">Давид</div><div style="font-size: 13px; color: #6B665D">[годы жизни]</div></div></div>
+<div style="display: flex; gap: 14px"><div style="display: flex; flex-direction: column; align-items: center"><span style="width: 14px; height: 14px; border-radius: 50%; border: 2px dashed #8E2A25"></span><span style="flex: 1; width: 0; border-left: 2px dashed #8E2A25; min-height: 24px"></span></div><div style="padding-bottom: 14px"><div style="font-weight: 700; color: #6B665D">[N] поколений</div></div></div>
+<div style="display: flex; gap: 14px"><div><span style="display: block; width: 14px; height: 14px; border-radius: 50%; background: #8E2A25"></span></div><div><div style="font-weight: 800; color: #8E2A25">Суан</div><div style="font-size: 13px; color: #6B665D">из с. Ксурт, ушёл в Тли</div></div></div>
+<a href="#" style="display: flex; justify-content: center; align-items: center; min-height: 46px; margin-top: 20px; border-radius: 999px; background: #8E2A25; color: #FFFFFF; font-weight: 700; font-size: 15px">Добавить предка</a>
+</div>
+
+<div style="background: #FFFFFF; border: 1px solid #E5DED0; border-radius: 22px; padding: 22px 24px">
+<div style="display: flex; align-items: center; gap: 10px; margin-bottom: 8px"><span style="width: 9px; height: 9px; border-radius: 50%; background: #8E2A25"></span><h3 style="margin: 0; font-weight: 800; font-size: 17px">Возможное родство</h3></div>
+<p style="margin: 0 0 14px; font-size: 15px">Дзагоев из [город] может быть вашим дальним родственником по линии Суана.</p>
+<div style="display: flex; gap: 8px">
+<a href="#" style="flex: 1; display: flex; justify-content: center; align-items: center; min-height: 44px; border-radius: 999px; background: #2B2A26; color: #FFFFFF; font-weight: 700; font-size: 14px">Посмотреть</a>
+<button style="flex: 1; min-height: 44px; border-radius: 999px; border: 1px solid #DDD5C6; background: #FFFFFF; font: 700 14px Manrope, sans-serif; cursor: pointer">Скрыть</button>
+</div>
+</div>
+
+</aside>
+</section>
+
+<section>
+<h3 style="margin: 0 0 14px; font-weight: 800; font-size: 22px">Фамилии одного корня</h3>
+<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 12px">
+<a href="#" style="display: flex; align-items: center; gap: 12px; padding: 16px; border: 1px solid #E5DED0; border-radius: 16px; background: #FFFFFF; color: #1F1D1A"><span style="width: 12px; height: 12px; border-radius: 50%; background: #A79E8E; flex: none"></span><span style="flex: 1; min-width: 0"><span style="display: block; font-weight: 700">Дауровы</span><span style="display: block; font-size: 13px; color: #6B665D">Даргавс · братья Суана</span></span><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#8E2A25" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></a>
+<a href="#" style="display: flex; align-items: center; gap: 12px; padding: 16px; border: 1px solid #E5DED0; border-radius: 16px; background: #FFFFFF; color: #1F1D1A"><span style="width: 12px; height: 12px; border-radius: 50%; background: #A79E8E; flex: none"></span><span style="flex: 1; min-width: 0"><span style="display: block; font-weight: 700">Цаллаговы</span><span style="display: block; font-size: 13px; color: #6B665D">Нижний Унал · братья Суана</span></span><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#8E2A25" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></a>
+<a href="#" style="display: flex; align-items: center; gap: 12px; padding: 16px; border: 1px solid #E5DED0; border-radius: 16px; background: #FFFFFF; color: #1F1D1A"><span style="width: 12px; height: 12px; border-radius: 50%; background: #A79E8E; flex: none"></span><span style="flex: 1; min-width: 0"><span style="display: block; font-weight: 700">Мисиковы</span><span style="display: block; font-size: 13px; color: #6B665D">равнина · братья Суана</span></span><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#8E2A25" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></a>
+<a href="#" style="display: flex; align-items: center; gap: 12px; padding: 16px; border: 1px solid #E5DED0; border-radius: 16px; background: #FFFFFF; color: #1F1D1A"><span style="width: 12px; height: 12px; border-radius: 50%; background: #B9766F; flex: none"></span><span style="flex: 1; min-width: 0"><span style="display: block; font-weight: 700">Дзагоевы</span><span style="display: block; font-size: 13px; color: #6B665D">Кемульта · от Суановых</span></span><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#8E2A25" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></a>
+<a href="#" style="display: flex; align-items: center; gap: 12px; padding: 16px; border: 1px solid #E5DED0; border-radius: 16px; background: #FFFFFF; color: #1F1D1A"><span style="width: 12px; height: 12px; border-radius: 50%; background: #B9766F; flex: none"></span><span style="flex: 1; min-width: 0"><span style="display: block; font-weight: 700">Парастаевы</span><span style="display: block; font-size: 13px; color: #6B665D">от Дзагоевых · от Суановых</span></span><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#8E2A25" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></a>
+</div>
+</section>
+
+<section style="display: flex; flex-wrap: wrap; gap: 14px; align-items: center; padding: 16px 20px; border: 1px solid #DDD5C6; border-radius: 14px; background: #FFFFFF">
+<span style="padding: 5px 12px; border: 1px solid #DDD5C6; border-radius: 8px; font-weight: 700; font-size: 14px">Версия · не окончательный факт</span>
+<span style="flex: 999 1 320px; min-width: 0; font-size: 14px; color: #5E5A52">Связи между фамилиями по источнику: Гутнов Ф. Х., «Осетинские фамилии», 2012, с. 365</span>
+<a href="#" style="font-weight: 700; font-size: 14px">Все версии и источники (3)</a>
+</section>
+
+</main>
+</div>
+</body>
+</html>

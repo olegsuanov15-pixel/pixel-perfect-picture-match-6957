@@ -1,0 +1,485 @@
+import { fromFamily, type Evidence, type LineageNode } from "./lineage";
+
+/*
+ * Вкладка «Родословная» по макету docs/design/rodoslovnaya-vkladka-maket.html.
+ * Схема строится только из дерева одобренных связей (buildLineage) и полей family_details; координаты
+ * считаются здесь: кольцо = поколение, углы ветвей по числу потомков, подписи по лучу без наложений.
+ */
+
+/** Роль узла задаёт цвет и размер, как в макете. */
+export type RodoRole = "main" | "branch" | "brother" | "stub" | "unknown" | "person" | "you";
+
+export type RodoNode = {
+  key: string;
+  role: RodoRole;
+  name: string;
+  sub?: string | undefined;
+  slug?: string | undefined;
+  current?: boolean | undefined;
+  children: RodoNode[];
+};
+
+/** Личная линия пользователя (пока только тестовые данные в превью: таблиц для неё нет). */
+export type PersonalLine = {
+  /** Имя предка-родоначальника в дереве, к которому привязан самый ранний известный предок. */
+  anchor: string;
+  /** Сколько поколений между ними неизвестно; null — неизвестно сколько («[N]»). */
+  unknownGenerations: number | null;
+  /** От самого раннего к пользователю; последний — сам пользователь. */
+  people: { name: string; short: string; note?: string; archive?: boolean }[];
+};
+
+export type RodoTree = {
+  center: string;
+  root: RodoNode[];
+  /** Фамилия главной ветви (той, где эта фамилия) и её предок, для легенды и карточек. */
+  mainFamily: string | null;
+  mainAncestor: string | null;
+  /** Кольцо 1 — братья-предки (есть общий корень-село) или фамилии от общей фамилии. */
+  ringOneAncestors: boolean;
+  rootFamily: string | null;
+  evidence: Evidence[];
+};
+
+export type FamilyPlace = { home_villages?: string[] | null; region?: string | null };
+
+/** «Тли (Мамисонское ущелье) — где жили Суановы» → «Тли»; «Дагом, Камунта» → «Дагом». */
+export function shortPlace(details: FamilyPlace | undefined): string {
+  const clean = (value: string) =>
+    value
+      .replace(/\([^)]*\)/g, " ")
+      .split(/\s+[—–-]\s+|[,;·]/)[0]!
+      .replace(/\s+/g, " ")
+      .trim();
+  const village = (details?.home_villages ?? []).map(clean).find(Boolean);
+  return village || clean(details?.region ?? "");
+}
+
+/** Родительный падеж имени предка: Суан → Суана, Мисик → Мисика. */
+export function personGenitive(name: string) {
+  if (/[бвгджзклмнпрстфхцчшщ]$/i.test(name)) return `${name}а`;
+  if (/й$/i.test(name)) return `${name.slice(0, -1)}я`;
+  return name;
+}
+
+/** «от Суановых» → «Суановых». */
+export const familyGenitive = (name: string) => fromFamily(name).replace(/^от (фамилии )?/, "");
+
+function contains(node: LineageNode, test: (node: LineageNode) => boolean): boolean {
+  return test(node) || node.children.some((child) => contains(child, test));
+}
+
+/**
+ * Дерево схемы: центр — общий корень (село братьев, предок или старшая фамилия), кольцо 1 — братья
+ * или ветви. Предок с одной фамилией показывается одним узлом (Даур + Дауровы → «Дауровы»).
+ */
+export function rodoTree(
+  root: LineageNode,
+  places: Map<string, FamilyPlace>,
+  line: PersonalLine | null,
+): RodoTree {
+  const placeOf = (node: LineageNode) => (node.slug ? shortPlace(places.get(node.slug)) : "");
+  const evidence: Evidence[] = [];
+  const collect = (node: LineageNode) => {
+    evidence.push(...node.evidence);
+    node.children.forEach(collect);
+  };
+  collect(root);
+
+  const ringOne = root.children;
+  const center =
+    root.kind === "group"
+      ? (() => {
+          const villages = new Set(root.children.map((child) => child.village ?? ""));
+          return villages.size === 1 && [...villages][0] ? ([...villages][0] as string) : root.name;
+        })()
+      : root.name;
+  const byCurrent = ringOne.findIndex((node) => contains(node, (item) => Boolean(item.current)));
+  const mainIndex =
+    byCurrent >= 0 || !line
+      ? byCurrent
+      : ringOne.findIndex((node) => node.kind === "ancestor" && node.name === line.anchor);
+
+  const familyNode = (node: LineageNode, role: RodoRole): RodoNode => ({
+    key: node.key,
+    role,
+    name: node.name,
+    sub: placeOf(node) || undefined,
+    slug: node.slug,
+    current: node.current,
+    children: node.children
+      .filter((child) => child.kind === "family")
+      .map((child) => familyNode(child, role === "main" ? "branch" : role)),
+  });
+
+  let mainFamily: string | null = null;
+  let mainAncestor: string | null = null;
+  const ringNodes = ringOne.map((node, index): RodoNode => {
+    const role: RodoRole = mainIndex < 0 ? "branch" : index === mainIndex ? "main" : "brother";
+    if (node.kind === "ancestor") {
+      const families = node.children.filter((child) => child.kind === "family");
+      const single = families.length === 1 ? families[0]! : null;
+      if (role === "main") {
+        mainAncestor = node.name;
+        mainFamily = single?.name ?? null;
+      }
+      if (single) {
+        const place = placeOf(single);
+        const children = single.children
+          .filter((child) => child.kind === "family")
+          .map((child) => familyNode(child, role === "main" ? "branch" : role));
+        // Главная ветвь подписана именем предка («Суан, ушёл в Тли»), братья — фамилией и местом.
+        const sub =
+          role === "main"
+            ? place && place !== node.village
+              ? `ушёл в ${place}`
+              : place || undefined
+            : place || undefined;
+        return {
+          key: node.key,
+          role,
+          name: role === "main" ? node.name : single.name,
+          sub,
+          slug: single.slug,
+          current: single.current,
+          children,
+        };
+      }
+      return {
+        key: node.key,
+        role,
+        name: node.name,
+        sub: node.village ? `с. ${node.village}` : undefined,
+        children: families.map((child) => familyNode(child, role === "main" ? "branch" : role)),
+      };
+    }
+    if (role === "main") mainFamily = node.name;
+    return familyNode(node, role);
+  });
+
+  // Личная линия: от главного предка через неизвестные поколения к пользователю.
+  if (line) {
+    const main = ringNodes[mainIndex];
+    if (main && main.name === line.anchor) {
+      const people = [...line.people];
+      let chain: RodoNode | null = null;
+      for (let i = people.length - 1; i >= 0; i--) {
+        const person = people[i]!;
+        chain = {
+          key: `person:${i}`,
+          role: i === people.length - 1 ? "you" : "person",
+          name: person.name,
+          children: chain ? [chain] : [],
+        };
+      }
+      const unknown: RodoNode = {
+        key: "unknown",
+        role: "unknown",
+        name: `${line.unknownGenerations ?? "[N]"} поколений неизвестно`,
+        children: chain ? [chain] : [],
+      };
+      main.children = [unknown, ...main.children];
+    }
+  }
+
+  // Брат без известных потомков: пунктир к пустому кружку следующего кольца.
+  for (const node of ringNodes)
+    if (node.role !== "main" && !node.children.length && mainIndex >= 0)
+      node.children = [{ key: `${node.key}:stub`, role: "stub", name: "", children: [] }];
+
+  return {
+    center,
+    root: ringNodes,
+    mainFamily,
+    mainAncestor,
+    ringOneAncestors: root.kind === "group",
+    rootFamily: root.kind === "family" ? root.name : null,
+    evidence,
+  };
+}
+
+/* ---------- Круговая раскладка ---------- */
+
+export const RING = 56;
+export const CENTER = { x: 380, y: 380 };
+/** Отступ подписи от края кружка (в макете 5–6 px). */
+const LABEL_GAP = 5;
+
+export type Placed = {
+  node: RodoNode;
+  depth: number;
+  x: number;
+  y: number;
+  angle: number;
+  parent: Placed | null;
+};
+export type Label = {
+  key: string;
+  x: number;
+  y: number;
+  anchor: "start" | "middle" | "end";
+  name: string;
+  sub?: string | undefined;
+  /** Подпись в две строки (место под именем) или в одну строку (место после имени). */
+  stacked: boolean;
+  role: RodoRole;
+  slug?: string | undefined;
+  box: Box;
+};
+type Box = { x0: number; y0: number; x1: number; y1: number };
+
+const weight = (node: RodoNode): number =>
+  node.children.length ? node.children.reduce((sum, child) => sum + weight(child), 0) : 1;
+const depthOf = (node: RodoNode): number => 1 + Math.max(0, ...node.children.map(depthOf));
+const rad = (deg: number) => (deg * Math.PI) / 180;
+
+/** Радиус узла по роли, как в макете. */
+export function nodeRadius(role: RodoRole) {
+  return { main: 13, branch: 8, brother: 9, stub: 6, unknown: 8, person: 8, you: 12 }[role];
+}
+
+/**
+ * Глубокие ветви (с потомками) — в верхней дуге: в карточке макета ниже центра видно только два кольца.
+ * Ветви кольца 1 без потомков — в нижней дуге. Внутри ветви угол делится по числу листьев.
+ */
+export function radialLayout(tree: RodoTree) {
+  const maxDepth = Math.max(1, ...tree.root.map(depthOf));
+  const step = maxDepth > 6 ? (RING * 6) / maxDepth : RING;
+  const placed: Placed[] = [];
+  const place = (
+    node: RodoNode,
+    depth: number,
+    from: number,
+    to: number,
+    parent: Placed | null,
+  ) => {
+    const angle = (from + to) / 2;
+    const r = step * depth;
+    const item: Placed = {
+      node,
+      depth,
+      angle,
+      x: CENTER.x + r * Math.cos(rad(angle)),
+      y: CENTER.y + r * Math.sin(rad(angle)),
+      parent,
+    };
+    placed.push(item);
+    const total = weight(node);
+    let at = from;
+    for (const child of node.children) {
+      const span = ((to - from) * weight(child)) / total;
+      place(child, depth + 1, at, at + span, item);
+      at += span;
+    }
+  };
+
+  const deep = tree.root.filter((node) => node.children.some((child) => child.role !== "stub"));
+  const shallow = tree.root.filter((node) => !deep.includes(node));
+  if (!deep.length) {
+    // Только одно кольцо: ровно по кругу, первый узел сверху.
+    const n = shallow.length;
+    shallow.forEach((node, i) => {
+      const angle = -90 + (360 * i) / n;
+      place(node, 1, angle, angle, null);
+    });
+  } else {
+    // Верхняя дуга шириной до 180°, по центру — вверх-вправо, как главная ветвь в макете.
+    const total = deep.reduce((sum, node) => sum + weight(node), 0);
+    // Как в макете: дуга заканчивается чуть ниже горизонта справа (+10°) и растёт против часовой стрелки.
+    const arc = Math.min(200, 55 * total);
+    let at = 10 - arc;
+    for (const node of deep) {
+      const span = (arc * weight(node)) / total;
+      place(node, 1, at, at + span, null);
+      at += span;
+    }
+    const n = shallow.length;
+    // Остальные ветви — снизу и слева (в макете 70°…220°, шаг 75°), по часовой стрелке от главной.
+    const span = n > 1 ? Math.min(200, 75 * (n - 1)) : 0;
+    shallow.forEach((node, i) => {
+      const angle = 145 - span / 2 + (n > 1 ? (span * i) / (n - 1) : 0);
+      place(node, 1, angle, angle, null);
+    });
+  }
+  return { placed, step, labels: radialLabels(placed) };
+}
+
+const textWidth = (text: string, size: number, weightBold: boolean) =>
+  text.length * size * (weightBold ? 0.6 : 0.55);
+const overlaps = (a: Box, b: Box) => a.x0 < b.x1 && b.x0 < a.x1 && a.y0 < b.y1 && b.y0 < a.y1;
+
+function radialLabels(placed: Placed[]): Label[] {
+  const taken: Box[] = placed.map((p) => {
+    const r = nodeRadius(p.node.role) + 2;
+    return { x0: p.x - r, y0: p.y - r, x1: p.x + r, y1: p.y + r };
+  });
+  taken.push({ x0: CENTER.x - 28, y0: CENTER.y - 28, x1: CENTER.x + 28, y1: CENTER.y + 28 });
+  // Линии схемы тоже заняты: подпись не должна ложиться на луч или пунктир.
+  for (const p of placed) {
+    const from = p.parent ?? CENTER;
+    const length = Math.hypot(p.x - from.x, p.y - from.y);
+    for (let t = 0; t <= length; t += 5) {
+      const x = from.x + ((p.x - from.x) * t) / length;
+      const y = from.y + ((p.y - from.y) * t) / length;
+      taken.push({ x0: x - 1.5, y0: y - 1.5, x1: x + 1.5, y1: y + 1.5 });
+    }
+  }
+  const labels: Label[] = [];
+  // Сначала главные узлы, затем по кольцам изнутри наружу.
+  const order = [...placed].filter((p) => p.node.role !== "stub").sort((a, b) => a.depth - b.depth);
+  for (const p of order) {
+    const { node } = p;
+    const size =
+      node.role === "main" || node.role === "you"
+        ? 15
+        : node.role === "branch"
+          ? 13
+          : node.role === "unknown"
+            ? 12
+            : 14;
+    const nameW = textWidth(node.name, size, node.role !== "unknown");
+    const subW = node.sub ? textWidth(node.sub, 12, false) : 0;
+    const r = nodeRadius(node.role);
+    const right = Math.cos(rad(p.angle)) >= 0;
+    const candidates: Omit<Label, "box" | "key" | "name" | "sub" | "role" | "slug">[] = [];
+    const side = (toRight: boolean, stacked: boolean) =>
+      candidates.push({
+        x: toRight ? p.x + r + LABEL_GAP : p.x - r - LABEL_GAP,
+        y: p.y + 5,
+        anchor: toRight ? "start" : "end",
+        stacked,
+      });
+    if (node.role === "branch") {
+      // Ветви фамилий — подпись по центру под и над узлом, как Загой / Дзагоевы / Парастаевы в макете.
+      candidates.push({ x: p.x, y: p.y + 24, anchor: "middle", stacked: true });
+      candidates.push({
+        x: p.x,
+        y: p.y - 13 - (node.sub ? 15 : 0),
+        anchor: "middle",
+        stacked: true,
+      });
+      side(right, true);
+      side(!right, true);
+    } else if (node.role === "main") {
+      // Главный предок: подпись над узлом, к центру.
+      candidates.push({
+        x: right ? p.x - 17 : p.x + 17,
+        y: p.y - 20,
+        anchor: right ? "end" : "start",
+        stacked: true,
+      });
+      candidates.push({
+        x: right ? p.x + 17 : p.x - 17,
+        y: p.y - 20,
+        anchor: right ? "start" : "end",
+        stacked: true,
+      });
+      side(!right, true);
+      side(right, true);
+      candidates.push({ x: p.x, y: p.y + 30, anchor: "middle", stacked: true });
+      candidates.push({
+        x: right ? p.x - 17 : p.x + 17,
+        y: p.y + 26,
+        anchor: right ? "end" : "start",
+        stacked: true,
+      });
+    } else {
+      side(right, right);
+      side(!right, !right);
+      candidates.push({ x: p.x, y: p.y + 24, anchor: "middle", stacked: true });
+      candidates.push({
+        x: p.x,
+        y: p.y - 13 - (node.sub ? 15 : 0),
+        anchor: "middle",
+        stacked: true,
+      });
+    }
+    const boxOf = (c: (typeof candidates)[number]): Box => {
+      const width = c.stacked ? Math.max(nameW, subW) : nameW + (node.sub ? subW + 4 : 0);
+      const height = c.stacked && node.sub ? 31 : 16;
+      const x0 = c.anchor === "start" ? c.x : c.anchor === "end" ? c.x - width : c.x - width / 2;
+      return { x0, y0: c.y - 12, x1: x0 + width, y1: c.y - 12 + height };
+    };
+    const fits = (box: Box) =>
+      box.x0 >= 4 && box.x1 <= 756 && !taken.some((other) => overlaps(box, other));
+    // Первое место без наложений; если такого нет — с наименьшим числом пересечений.
+    const cost = (c: (typeof candidates)[number]) => {
+      const box = boxOf(c);
+      return (
+        (box.x0 < 4 || box.x1 > 756 ? 1000 : 0) +
+        taken.filter((other) => overlaps(box, other)).length
+      );
+    };
+    const choice =
+      candidates.find((c) => fits(boxOf(c))) ??
+      [...candidates].sort((a, b) => cost(a) - cost(b))[0]!;
+    const box = boxOf(choice);
+    taken.push(box);
+    labels.push({
+      ...choice,
+      key: node.key,
+      name: node.name,
+      sub: node.sub,
+      role: node.role,
+      slug: node.slug,
+      box,
+    });
+  }
+  return labels;
+}
+
+/** Видимая область схемы: всё содержимое плюс поля; ширина как в макете (760). */
+export function radialViewBox(placed: Placed[], labels: Label[]) {
+  const ys = [
+    CENTER.y - 30,
+    CENTER.y + 30,
+    ...placed.map((p) => p.y - 14),
+    ...placed.map((p) => p.y + 14),
+    ...labels.flatMap((l) => [l.box.y0, l.box.y1]),
+  ];
+  const top = Math.min(...ys) - 16;
+  const bottom = Math.max(...ys) + 16;
+  return { top, height: Math.max(300, bottom - top) };
+}
+
+/* ---------- Сверху вниз ---------- */
+
+export const TREE_COL = 170;
+export const TREE_ROW = 96;
+
+export type TreePlaced = {
+  node: RodoNode | null;
+  depth: number;
+  x: number;
+  y: number;
+  parent: TreePlaced | null;
+};
+
+/** Поколения по строкам, листья по столбцам; родитель над серединой своих детей. */
+export function topDownLayout(tree: RodoTree) {
+  const placed: TreePlaced[] = [];
+  let column = 0;
+  const top = 50;
+  const rootItem: TreePlaced = { node: null, depth: 0, x: 0, y: top, parent: null };
+  const place = (node: RodoNode, depth: number, parent: TreePlaced): TreePlaced => {
+    const item: TreePlaced = { node, depth, x: 0, y: top + depth * TREE_ROW, parent };
+    placed.push(item);
+    if (!node.children.length) {
+      item.x = 100 + column * TREE_COL;
+      column += 1;
+    } else {
+      const kids = node.children.map((child) => place(child, depth + 1, item));
+      item.x = (kids[0]!.x + kids[kids.length - 1]!.x) / 2;
+    }
+    return item;
+  };
+  const first = tree.root.map((node) => place(node, 1, rootItem));
+  rootItem.x = first.length ? (first[0]!.x + first[first.length - 1]!.x) / 2 : 70;
+  const used = column * TREE_COL + 30;
+  const width = Math.max(760, used);
+  // Если схема уже карточки, она стоит по центру.
+  const shift = (width - used) / 2;
+  for (const item of [rootItem, ...placed]) item.x += shift;
+  const depth = Math.max(1, ...placed.map((p) => p.depth));
+  return { root: rootItem, placed, width, height: top + depth * TREE_ROW + 60 };
+}
