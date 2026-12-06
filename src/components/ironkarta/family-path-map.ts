@@ -62,7 +62,6 @@ export function runFamilyPath({
       origin: path.origin,
       destinations: path.destinations,
       width: phone ? 2.5 : 2,
-      opacity: 1,
       duration: ARC_MS,
       stagger: ARC_STAGGER,
       groups: Math.min(12, path.destinations.length),

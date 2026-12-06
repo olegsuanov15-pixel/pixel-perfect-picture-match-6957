@@ -523,7 +523,7 @@ export function WorldMap({
             map: current,
             container,
             stats,
-            points: pointsRef.current.flatMap((point) => (point.latitude === null || point.longitude === null ? [] : [{ latitude: point.latitude, longitude: point.longitude }])),
+            points: pointsRef.current.flatMap((point) => (point.latitude === null || point.longitude === null ? [] : [{ latitude: point.latitude, longitude: point.longitude, country: point.country }])),
             finalView: () => viewInside(focusRef.current, container),
             paper: IK.road,
             showMarkers: () => placeMarkers(current, maplibre, pointsRef.current, selectedRef.current, showPopupRef.current, onSelectRef.current, markersRef.current),

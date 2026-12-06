@@ -1,6 +1,6 @@
 import type { Map as MapLibreMap, PaddingOptions } from "maplibre-gl";
 import { plural } from "@/lib/family-normalization";
-import { FLAG, drawArcs, drawOrigins, isPhone, runComets, uniquePlaces, type ArcSet, type Comets } from "./map-arcs";
+import { FLAG, drawArcs, drawCountryLabels, drawOrigins, isPhone, runComets, type ArcSet, type Comets, type CountryLabel } from "./map-arcs";
 
 /**
  * Интро главной карты (~9 с): глобус медленно поворачивается, камера плавно летит к Владикавказу, точка один раз
@@ -10,7 +10,7 @@ import { FLAG, drawArcs, drawOrigins, isPhone, runComets, uniquePlaces, type Arc
  */
 
 export type IntroStats = { marks: number; countries: number };
-export type IntroPoint = { longitude: number; latitude: number };
+export type IntroPoint = { longitude: number; latitude: number; country?: string };
 type View = { center: [number, number]; zoom: number; padding: PaddingOptions };
 
 export const INTRO_SEEN_KEY = "ironkarta:intro-seen";
@@ -31,6 +31,8 @@ const BAND_FADE_MS = 520;
 const COUNTER_HOLD_MS = 2000;
 const HANDOFF_MS = 500;
 const ARCS_FADE_MS = 1500;
+/** Сколько подписи стран держатся после того, как долетели огоньки. */
+const LABEL_HOLD_MS = 1600;
 
 const SOURCE = "ik-intro-points";
 const layerId = (band: number) => `ik-intro-band-${band}`;
@@ -67,6 +69,50 @@ export function arcFromVladikavkaz(lng: number, lat: number) {
   const [lng0, lat0] = VLADIKAVKAZ;
   const h = Math.sin(((lat - lat0) * rad) / 2) ** 2 + Math.cos(lat * rad) * Math.cos(lat0 * rad) * Math.sin(((lng - lng0) * rad) / 2) ** 2;
   return 2 * Math.asin(Math.min(1, Math.sqrt(h)));
+}
+
+/** Страны рядом со стартом: у них нет дуги, только подпись с числом. */
+const HOME_COUNTRIES = new Set(["россия", "южная осетия"]);
+/** Подписи только у стран, где отметок не меньше этого, чтобы не было каши. */
+const LABEL_MIN = 5;
+
+export type CountryArc = { name: string; count: number; latitude: number; longitude: number; width: number; opacity: number; label: boolean };
+
+/**
+ * Интро рисует дугу не к каждой отметке, а к каждой стране: конец дуги — среднее координат всех её отметок,
+ * толщина (1,5–5 px) и яркость растут с числом отметок по логарифму. Россия и Южная Осетия — без дуги (home).
+ */
+export function countryArcs(points: ReadonlyArray<IntroPoint>) {
+  const byCountry = new Map<string, { names: Map<string, number>; count: number; lat: number; lng: number }>();
+  for (const point of points) {
+    const name = point.country?.trim();
+    if (!name || !Number.isFinite(point.latitude) || !Number.isFinite(point.longitude)) continue;
+    const key = name.toLocaleLowerCase("ru").replace(/ё/g, "е");
+    const entry = byCountry.get(key) ?? { names: new Map(), count: 0, lat: 0, lng: 0 };
+    entry.names.set(name, (entry.names.get(name) ?? 0) + 1);
+    entry.count += 1;
+    entry.lat += point.latitude;
+    entry.lng += point.longitude;
+    byCountry.set(key, entry);
+  }
+  const all = [...byCountry.entries()].map(([key, entry]) => ({
+    key,
+    // Написание, которое встречается чаще всего.
+    name: [...entry.names.entries()].sort((a, b) => b[1] - a[1])[0]![0],
+    count: entry.count,
+    latitude: entry.lat / entry.count,
+    longitude: entry.lng / entry.count,
+  }));
+  const abroad = all.filter((item) => !HOME_COUNTRIES.has(item.key));
+  const max = Math.max(2, ...abroad.map((item) => item.count));
+  const arcs: CountryArc[] = abroad
+    .map((item) => {
+      const k = Math.log(item.count) / Math.log(max);
+      return { name: item.name, count: item.count, latitude: item.latitude, longitude: item.longitude, width: 1.5 + 3.5 * k, opacity: 0.55 + 0.45 * k, label: item.count >= LABEL_MIN };
+    })
+    .sort((a, b) => b.count - a.count);
+  const home = all.filter((item) => HOME_COUNTRIES.has(item.key)).sort((a, b) => b.count - a.count);
+  return { arcs, home };
 }
 
 /** Полоса волны для каждой точки: ближние к Владикавказу раньше; корень сглаживает разрыв до далёких стран. */
@@ -197,17 +243,20 @@ export function runIntro({
   // пролетает огонёк, потом всё гаснет.
   let arcs: ArcSet | null = null;
   let comets: Comets | null = null;
+  let labels: ReturnType<typeof drawCountryLabels> | null = null;
+  const countries = countryArcs(points);
   const ARC_GROUPS = 10;
-  const ARC_MS = 600;
+  const ARC_MS = 700;
   const startArcs = () => {
     const origin = { longitude: VLADIKAVKAZ[0], latitude: VLADIKAVKAZ[1] };
     try {
+      // Одна дуга на страну; на телефоне чуть толще.
+      const phone = isPhone() ? 0.3 : 0;
       arcs = drawArcs(map, {
         id: "ik-intro-arcs",
         origin,
-        destinations: uniquePlaces(points, origin),
-        width: isPhone() ? 1.8 : 1.5,
-        opacity: 0.9,
+        destinations: countries.arcs.map((item) => ({ latitude: item.latitude, longitude: item.longitude, width: Math.min(5, item.width + phone), opacity: item.opacity })),
+        width: 1.5,
         duration: ARC_MS,
         stagger: (WAVE_MS - ARC_MS) / (ARC_GROUPS - 1),
         groups: ARC_GROUPS,
@@ -216,12 +265,24 @@ export function runIntro({
         hiddenUntilStart: true,
         // Слой скрыт, пока летит камера (иначе плитки дуг нарезаются на каждом зуме); выше зума 4 плитки растягиваются.
         maxzoom: 4,
-        segments: 32,
-        mode: "fade",
       });
     } catch {
       arcs = null;
     }
+  };
+  // Подписи «Испания · 140» у концов дуг (страны с ≥ LABEL_MIN отметками, если помещаются), Россия и Южная Осетия — всегда.
+  const addLabels = () => {
+    const list: CountryLabel[] = [
+      ...countries.home.map((item, index) => ({ latitude: item.latitude, longitude: item.longitude, name: item.name, count: item.count, pinned: true, below: index > 0 })),
+      ...countries.arcs.filter((item) => item.label).map((item) => ({ latitude: item.latitude, longitude: item.longitude, name: item.name, count: item.count })),
+    ];
+    if (!list.length) return null;
+    try {
+      labels = drawCountryLabels(map, "ik-intro-labels", list, { fontFamily: getComputedStyle(container).fontFamily || "sans-serif" });
+    } catch {
+      labels = null;
+    }
+    return labels;
   };
   const startWave = () => {
     arcs?.start();
@@ -229,12 +290,13 @@ export function runIntro({
       const { lines, groupOf } = arcs;
       const step = (WAVE_MS - ARC_MS) / (ARC_GROUPS - 1);
       try {
-        // Огонёк вылетает, когда его дуга проявилась наполовину.
-        comets = runComets(map, { id: "ik-intro-comets", lines, loop: false, delays: groupOf.map((group) => group * step + ARC_MS / 2), travel: [700, 1300], scale: isPhone() ? 1.15 : 1 });
+        // Огонёк вылетает, когда его дуга дорисовалась.
+        comets = runComets(map, { id: "ik-intro-comets", lines, loop: false, delays: groupOf.map((group) => group * step + ARC_MS), travel: [800, 1500], scale: isPhone() ? 1.15 : 1 });
       } catch {
         comets = null;
       }
     }
+
     for (let band = 0; band < BANDS; band++) {
       const id = layerId(band);
       if (!map.getLayer(id)) continue;
@@ -281,53 +343,64 @@ export function runIntro({
     );
   };
 
-  /** Обычные кластеры проявляются поверх точек волны, точки гаснут; затем слой волны убирается. */
+  /**
+   * Финал: огоньки долетают, подписи стран держатся LABEL_HOLD_MS, потом дуги, подписи и точка старта гаснут, а точки
+   * волны сменяются обычными кластерами (DOM-кластеры раньше закрыли бы подписи). Движение карты — финал сразу.
+   */
   const handOff = () => {
-    showMarkers();
-    container.classList.add("is-revealing");
-    container.classList.remove("is-intro");
-    fadeWave(HANDOFF_MS);
     const fading = arcs;
     const flying = comets;
     const dot = origin;
-    // Дуги гаснут, когда долетели все огоньки (но не позже чем через 2 с). Обычная mercator ставится после того,
-    // как дуги убраны: смена проекции перенарезает все источники, и сотни дуг с lineMetrics дали бы тяжёлый кадр.
-    // Глобус к этому моменту уже полностью плоский, так что на глаз смена не видна.
+    const names = labels;
     let flat = false;
     const flatten = () => {
       if (flat) return;
       flat = true;
-      map.off("movestart", flatten);
       try {
         map.setProjection({ type: "mercator" });
       } catch {
         /* Карту успели убрать со страницы. */
       }
     };
-    // Если карту сдвинут раньше (выбор фамилии, жест), плоская карта ставится сразу: иначе на малом зуме вернулся бы глобус.
-    map.on("movestart", flatten);
-    void Promise.race([flying?.done ?? Promise.resolve(), new Promise<void>((resolve) => window.setTimeout(resolve, 2000))]).then(() => {
+    let revealed = false;
+    const reveal = () => {
+      if (revealed) return;
+      revealed = true;
+      map.off("movestart", onMove);
+      showMarkers();
+      container.classList.add("is-revealing");
+      container.classList.remove("is-intro");
+      fadeWave(HANDOFF_MS);
       fading?.fadeOut(ARCS_FADE_MS);
       dot?.fadeOut(ARCS_FADE_MS);
+      names?.fadeOut(HANDOFF_MS);
       window.setTimeout(() => {
+        container.classList.remove("is-revealing");
         try {
-          fading?.remove();
-          flying?.remove();
-          dot?.remove();
+          removeWave();
         } catch {
           /* Карту успели убрать со страницы. */
         }
+      }, HANDOFF_MS + 100);
+      // Обычная mercator — после того, как дуги убраны: смена проекции перенарезает все источники, и дуги дали бы
+      // тяжёлый кадр. Глобус к этому моменту уже полностью плоский, на глаз смена не видна.
+      window.setTimeout(() => {
+        names?.remove();
+        fading?.remove();
+        flying?.remove();
+        dot?.remove();
         flatten();
       }, ARCS_FADE_MS + 100);
+    };
+    // Выбор фамилии или жест: финал сразу и плоская карта (иначе на малом зуме вернулся бы глобус).
+    const onMove = () => {
+      reveal();
+      flatten();
+    };
+    map.on("movestart", onMove);
+    void Promise.race([flying?.done ?? Promise.resolve(), new Promise<void>((resolve) => window.setTimeout(resolve, 3000))]).then(() => {
+      window.setTimeout(reveal, names ? LABEL_HOLD_MS : 0);
     });
-    window.setTimeout(() => {
-      container.classList.remove("is-revealing");
-      try {
-        removeWave();
-      } catch {
-        /* Карту успели убрать со страницы. */
-      }
-    }, HANDOFF_MS + 100);
   };
 
   const finish = (skipped: boolean) => {
@@ -343,6 +416,7 @@ export function runIntro({
       timers.length = 0;
       map.stop();
       comets?.remove();
+      labels?.remove();
       origin?.remove();
       arcs?.remove();
       removeWave();
@@ -401,6 +475,8 @@ export function runIntro({
     await landed;
     if (done) return;
     performance.mark("ik-intro-landed");
+    // Подписи стран — когда камера встала: какие из них помещаются, считается по неподвижной карте.
+    addLabels()?.show(450);
     // Волна заканчивается примерно через 0,8 с после остановки камеры; затем кластеры сменяют точки волны.
     await wait(FLY_OUT_MS * WAVE_FROM + WAVE_MS - FLY_OUT_MS);
     if (done) return;
@@ -414,6 +490,7 @@ export function runIntro({
     if (!done) finish(true);
     counter.remove();
     comets?.remove();
+    labels?.remove();
     origin?.remove();
   };
 }
