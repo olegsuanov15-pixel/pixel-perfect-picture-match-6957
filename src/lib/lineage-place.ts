@@ -52,16 +52,25 @@ function adjective(word: string, gender: "m" | "f" | "n") {
  * Имя собственное в именительном падеже. «Тли», «Кемульти», «Цмити» не склоняются; «Унале» → «Унал»,
  * если такое селение известно. Без подтверждения именительный падеж не угадывается (null).
  */
+/**
+ * Формы из книг, именительный падеж которых подтвердил владелец: у Гутнова «в Кемульти» — предлог
+ * и падеж, само село называется Кемульта (06.12.2026).
+ */
+const CONFIRMED: Record<string, string> = { кемульти: "Кемульта" };
+
 function properName(word: string, known: Set<string>) {
-  if (/[иыоуюэ]$/i.test(word)) return word;
+  const confirmed = CONFIRMED[lower(word)];
+  if (confirmed) return confirmed;
+  // «Тли», «Цмити» не склоняются — но только если такое селение известно.
   if (known.has(lower(word))) return word;
-  if (/е$/i.test(word)) {
+  if (/[еи]$/i.test(word)) {
     const stemWord = word.slice(0, -1);
     const found = [stemWord, `${stemWord}а`, `${stemWord}я`, `${stemWord}ь`].filter((item) =>
       known.has(lower(item)),
     );
     if (found.length === 1) return found[0]!;
   }
+  // Именительный падеж не подтверждён — не угадываем.
   return null;
 }
 
@@ -137,7 +146,8 @@ export function placeFromEvidence(
 ): ClaimPlace | null {
   for (const item of evidence) {
     const found = placeFromQuote(family, item.quote, known);
-    if (found) return { ...found, evidence: item };
+    // В подписи — только именительный падеж; форму из цитаты без него не показываем.
+    if (found?.name) return { ...found, evidence: item };
   }
   return null;
 }

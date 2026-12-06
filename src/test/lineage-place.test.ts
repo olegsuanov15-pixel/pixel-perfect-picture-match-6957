@@ -24,7 +24,7 @@ describe("placeFromQuote", () => {
   it("follows the founder named in the quote", () => {
     const quote = "Суанов Загой поселился в Кемульти. От Загоя пошла фамилия Дзагоевых";
     expect(placeFromQuote("Дзагоевы", quote, known)).toEqual({
-      name: "Кемульти",
+      name: "Кемульта",
       phrase: "в Кемульти",
     });
   });

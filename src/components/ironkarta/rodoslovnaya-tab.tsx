@@ -704,7 +704,8 @@ function rootCards(
   const main = tree.mainFamily;
   const visit = (node: RodoNode, parent: RodoNode | null, ring: RodoNode) => {
     if (node.slug && node.slug !== ownSlug && node.role !== "stub") {
-      const village = place(node.slug);
+      // Место как на круге: из связи (именительный падеж), иначе родовое село.
+      const village = node.place ?? place(node.slug);
       const parts = [village];
       if (node.role === "brother")
         parts.push(

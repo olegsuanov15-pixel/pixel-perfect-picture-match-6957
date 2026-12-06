@@ -17,6 +17,8 @@ export type RodoNode = {
   sub?: string | undefined;
   /** Откуда взято место в подписи (подсказка при наведении). */
   hint?: string | undefined;
+  /** Место ветви в именительном падеже — для карточек «Фамилии одного корня». */
+  place?: string | undefined;
   slug?: string | undefined;
   current?: boolean | undefined;
   children: RodoNode[];
@@ -93,7 +95,7 @@ export function rodoTree(
       const pageText =
         page && !(card.source_title ?? "").includes(`с. ${page}`) ? `, с. ${page}` : "";
       return {
-        text: fromClaim.name ?? fromClaim.phrase,
+        text: fromClaim.name!,
         phrase: fromClaim.phrase,
         hint: `Место из источника связи: «${quote}» — ${card.source_title || "источник"}${pageText}`,
       };
@@ -134,6 +136,7 @@ export function rodoTree(
     name: node.name,
     sub: placeOf(node).text || undefined,
     hint: placeOf(node).hint,
+    place: placeOf(node).text || undefined,
     slug: node.slug,
     current: node.current,
     children: node.children
@@ -161,7 +164,10 @@ export function rodoTree(
         const sub =
           role === "main"
             ? place.text && place.text !== node.village
-              ? `ушёл ${place.phrase}`
+              ? // «ушёл в Тли» — только если название не склоняется; иначе просто место в именительном падеже.
+                place.phrase === `в ${place.text}`
+                ? `ушёл ${place.phrase}`
+                : place.text
               : place.text || undefined
             : place.text || undefined;
         return {
@@ -170,6 +176,7 @@ export function rodoTree(
           name: role === "main" ? node.name : single.name,
           sub,
           hint: place.hint,
+          place: place.text || undefined,
           slug: single.slug,
           current: single.current,
           children,
