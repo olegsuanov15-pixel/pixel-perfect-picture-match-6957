@@ -27,6 +27,8 @@ export type RodoNode = {
   family?: string | undefined;
   /** Хвост главной линии: неизвестные поколения до последнего кольца. */
   tail?: boolean | undefined;
+  /** «ушёл в Тли» у фамилии главной ветви — для подписи личной линии. */
+  moved?: string | undefined;
   children: RodoNode[];
 };
 
@@ -168,40 +170,25 @@ export function rodoTree(
         mainAncestor = node.name;
         mainFamily = single?.name ?? null;
       }
-      if (single) {
-        const place = placeOf(single);
-        const children = single.children
-          .filter((child) => child.kind !== "group")
-          .map((child) => familyNode(child, role === "main" ? "branch" : role, place.text));
-        // Главная ветвь подписана именем предка («Суан, ушёл в Тли»), братья — фамилией и местом.
-        const sub =
-          role === "main"
-            ? place.text && place.text !== node.village
-              ? // «ушёл в Тли» — только если название не склоняется; иначе просто место в именительном падеже.
-                place.phrase === `в ${place.text}`
-                ? `ушёл ${place.phrase}`
-                : place.text
-              : place.text || undefined
-            : place.text || undefined;
-        return {
-          key: node.key,
-          role,
-          name: role === "main" ? node.name : single.name,
-          sub,
-          hint: place.hint,
-          place: place.text || undefined,
-          slug: single.slug,
-          current: single.current,
-          family: single.name,
-          children,
-        };
-      }
+      /*
+       * Если у фамилии есть одобренный предок-основатель, на схеме сначала предок, потом фамилия:
+       * Ксурт → Суан → Суановы, Ксурт → Даур → Дауровы. Место (Тли, Даргавское ущелье) — у фамилии.
+       */
+      const children = families.map((child) => {
+        const family = familyNode(child, role, "");
+        family.role = role;
+        const place = placeOf(child);
+        // «ушёл в Тли» — для подписи личной линии, только если название не склоняется.
+        if (role === "main" && place.text && place.phrase === `в ${place.text}`)
+          family.moved = `ушёл ${place.phrase}`;
+        return family;
+      });
       return {
         key: node.key,
         role,
         name: node.name,
-        sub: node.village ? `с. ${node.village}` : undefined,
-        children: families.map((child) => familyNode(child, role === "main" ? "branch" : role)),
+        sub: node.village && node.village !== center ? `с. ${node.village}` : undefined,
+        children,
       };
     }
     if (role === "main") mainFamily = node.name;
@@ -210,8 +197,10 @@ export function rodoTree(
 
   // Личная линия: от главного предка через неизвестные поколения к пользователю.
   if (line) {
-    const main = ringNodes[mainIndex];
-    if (main && main.name === line.anchor) {
+    const anchor = ringNodes[mainIndex];
+    // Линия идёт от фамилии главного предка (Суан → Суановы → …), иначе от самого предка.
+    const main = anchor?.children.find((child) => child.role === "main" && child.slug) ?? anchor;
+    if (anchor && main && anchor.name === line.anchor) {
       const people = [...line.people];
       let chain: RodoNode | null = null;
       for (let i = people.length - 1; i >= 0; i--) {
@@ -255,7 +244,7 @@ export function rodoTree(
       if (next) node.children = [next, ...node.children.filter((child) => child !== next)];
     });
     const here = path[path.length - 1]!;
-    const personal = here === main && main.children[0]?.role === "unknown";
+    const personal = here.children[0]?.role === "unknown";
     if (!personal)
       here.children = [
         {
@@ -324,7 +313,9 @@ const depthOf = (node: RodoNode): number => 1 + Math.max(0, ...node.children.map
 const rad = (deg: number) => (deg * Math.PI) / 180;
 
 /** Радиус узла по роли, как в макете. */
-export function nodeRadius(role: RodoRole) {
+export function nodeRadius(role: RodoRole, depth = 1) {
+  // Предок главной ветви — самый крупный узел; его фамилия на следующем кольце чуть меньше.
+  if (role === "main" && depth > 1) return 10;
   return { main: 13, branch: 8, brother: 9, stub: 6, unknown: 8, person: 8, you: 12 }[role];
 }
 
@@ -366,7 +357,14 @@ export function radialLayout(tree: RodoTree) {
     }
   };
 
-  const deep = tree.root.filter((node) => node.children.some((child) => child.role !== "stub"));
+  // Глубокие — главная ветвь и ветви с потомками дальше своей фамилии (предок → фамилия — ещё не глубокая).
+  const deep = tree.root.filter(
+    (node) =>
+      node.role === "main" ||
+      node.children.some(
+        (child) => child.role !== "stub" && (child.slug ? child.children.length > 0 : true),
+      ),
+  );
   const shallow = tree.root.filter((node) => !deep.includes(node));
   if (!deep.length) {
     // Только одно кольцо: ровно по кругу, первый узел сверху.
@@ -403,7 +401,7 @@ const overlaps = (a: Box, b: Box) => a.x0 < b.x1 && b.x0 < a.x1 && a.y0 < b.y1 &
 
 function radialLabels(placed: Placed[]): Label[] {
   const taken: Box[] = placed.map((p) => {
-    const r = nodeRadius(p.node.role) + (p.node.current ? 6 : 2);
+    const r = nodeRadius(p.node.role, p.depth) + (p.node.current ? 6 : 2);
     return { x0: p.x - r, y0: p.y - r, x1: p.x + r, y1: p.y + r };
   });
   taken.push({ x0: CENTER.x - 28, y0: CENTER.y - 28, x1: CENTER.x + 28, y1: CENTER.y + 28 });
@@ -435,7 +433,7 @@ function radialLabels(placed: Placed[]): Label[] {
       textWidth(node.name, size, node.role !== "unknown") +
       (here ? textWidth(" вы здесь", 12, false) : 0);
     const subW = node.sub ? textWidth(node.sub, 12, false) : 0;
-    const r = nodeRadius(node.role);
+    const r = nodeRadius(node.role, p.depth);
     const right = Math.cos(rad(p.angle)) >= 0;
     const candidates: Omit<Label, "box" | "key" | "name" | "sub" | "role" | "slug">[] = [];
     // Пометка «вы здесь» стоит после имени, поэтому место у текущей фамилии — второй строкой.
@@ -565,15 +563,17 @@ export type TreePlaced = {
 /** Поколения по строкам, листья по столбцам; родитель над серединой своих детей. */
 export function topDownLayout(tree: RodoTree) {
   const placed: TreePlaced[] = [];
-  let column = 0;
+  // Правый край занятой части; длинная подпись (хвост «… поколений неизвестно») получает колонку шире.
+  let edge = 0;
   const top = 50;
   const rootItem: TreePlaced = { node: null, depth: 0, x: 0, y: top, parent: null };
   const place = (node: RodoNode, depth: number, parent: TreePlaced): TreePlaced => {
     const item: TreePlaced = { node, depth, x: 0, y: top + depth * TREE_ROW, parent };
     placed.push(item);
     if (!node.children.length) {
-      item.x = 100 + column * TREE_COL;
-      column += 1;
+      const half = Math.max(TREE_COL / 2, (textWidth(node.name, 12, true) + 24) / 2);
+      item.x = edge === 0 ? Math.max(100, half) : edge + half;
+      edge = item.x + half;
     } else {
       const kids = node.children.map((child) => place(child, depth + 1, item));
       item.x = (kids[0]!.x + kids[kids.length - 1]!.x) / 2;
@@ -582,7 +582,7 @@ export function topDownLayout(tree: RodoTree) {
   };
   const first = tree.root.map((node) => place(node, 1, rootItem));
   rootItem.x = first.length ? (first[0]!.x + first[first.length - 1]!.x) / 2 : 70;
-  const used = column * TREE_COL + 30;
+  const used = edge + 30;
   const width = Math.max(760, used);
   // Если схема уже карточки, она стоит по центру.
   const shift = (width - used) / 2;

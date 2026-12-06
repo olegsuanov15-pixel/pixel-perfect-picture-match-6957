@@ -358,7 +358,7 @@ function CircleView({
       {by(["main"]).map((p) => (
         <path
           key={`line:${p.node.key}`}
-          d={`M${CENTER.x} ${CENTER.y}L${p.x} ${p.y}`}
+          d={`M${from(p).x} ${from(p).y}L${p.x} ${p.y}`}
           stroke={C.main}
           strokeWidth="3"
           fill="none"
@@ -431,7 +431,7 @@ function CircleView({
       ))}
       {draw(["you"])}
       {by(["main"]).map((p) => (
-        <circle key={p.node.key} cx={p.x} cy={p.y} r="13" fill={C.main} />
+        <circle key={p.node.key} cx={p.x} cy={p.y} r={nodeRadius("main", p.depth)} fill={C.main} />
       ))}
       {by(["main"]).map((p) => {
         const label = labelOf(p.node.key);
@@ -445,7 +445,7 @@ function CircleView({
             key={`here:${p.node.key}`}
             cx={p.x}
             cy={p.y}
-            r={nodeRadius(p.node.role) + 4}
+            r={nodeRadius(p.node.role, p.depth) + 4}
             fill="none"
             stroke={C.main}
             strokeWidth="2"
@@ -601,7 +601,7 @@ function Legend({ tree, demo }: { tree: RodoTree; demo: boolean }) {
   // Фамилия страницы дальше по цепочке (Дзагоевы): тёмная линия — её, а не главной ветви.
   let deeper: string | null = null;
   const find = (node: RodoNode) => {
-    if (node.onLine && node.current) deeper = node.name;
+    if (node.onLine && node.current && node.role !== "main") deeper = node.name;
     node.children.forEach(find);
   };
   tree.root.forEach(find);
@@ -1072,8 +1072,9 @@ export function RodoslovnayaTab({
   const anchorNote = (() => {
     if (!tree) return "";
     const node = tree.root.find((item) => item.role === "main");
+    const family = node?.children.find((child) => child.role === "main" && child.slug);
     const from = tree.center && tree.ringOneAncestors ? `из с. ${tree.center}` : "";
-    return [from, node?.sub].filter(Boolean).join(", ");
+    return [from, family?.moved ?? family?.sub ?? node?.sub].filter(Boolean).join(", ");
   })();
   const cards = tree ? rootCards(tree, familySlug, places, place) : [];
 

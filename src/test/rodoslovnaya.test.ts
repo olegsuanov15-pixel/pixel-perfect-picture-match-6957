@@ -58,12 +58,20 @@ describe("rodoslovnaya", () => {
   it("puts the common village in the centre and the current family's ancestor as main", () => {
     const tree = rodoTree(root, places, null);
     expect(tree.center).toBe("Ксурт");
-    expect(tree.root.map((n) => [n.name, n.role])).toEqual([
-      ["Суан", "main"],
-      ["Дауровы", "brother"],
-      ["Мисиковы", "brother"],
+    // Сначала предок, под ним его фамилия — у всех братьев одинаково; место у фамилии.
+    expect(tree.root.map((n) => [n.name, n.role, n.slug])).toEqual([
+      ["Суан", "main", undefined],
+      ["Даур", "brother", undefined],
+      ["Мисик", "brother", undefined],
     ]);
-    expect(tree.root[0]!.sub).toBe("ушёл в Тли");
+    expect(tree.root.map((n) => n.children.find((c) => c.slug)?.name)).toEqual([
+      "Суановы",
+      "Дауровы",
+      "Мисиковы",
+    ]);
+    const suanovy = tree.root[0]!.children[0]!;
+    expect(suanovy).toMatchObject({ role: "main", sub: "Тли", moved: "ушёл в Тли" });
+    expect(tree.root[0]!.sub).toBeUndefined();
     expect(tree.mainFamily).toBe("Суановы");
   });
 
@@ -92,18 +100,18 @@ describe("rodoslovnaya", () => {
       ],
     };
     const tree = rodoTree(root, places, line);
-    const main = tree.root[0]!;
+    const main = tree.root[0]!.children[0]!;
     expect(main.children[0]!.role).toBe("unknown");
     expect(main.children[0]!.children[0]!.children[0]!.role).toBe("you");
     // Без своей линии у главной ветви только хвост неизвестных поколений.
-    const other = rodoTree(root, places, { ...line, anchor: "Нет" }).root[0]!;
+    const other = rodoTree(root, places, { ...line, anchor: "Нет" }).root[0]!.children[0]!;
     expect(other.children.filter((n) => n.role === "unknown").map((n) => n.tail)).toEqual([true]);
     expect(other.children[0]!.children).toEqual([]);
   });
 
   it("main line of the page family goes outward, other families branch off", () => {
     const tree = rodoTree(root, places, null);
-    const main = tree.root[0]!;
+    const main = tree.root[0]!.children[0]!;
     const tail = main.children[0]!;
     expect(tail).toMatchObject({
       role: "unknown",
@@ -151,8 +159,9 @@ describe("chain through an ancestor", () => {
       children: [anc("Суан", [fam("Суановы", "suanovy", [zagoy])]), ...root.children.slice(1)],
     };
     const tree = rodoTree(chainRoot, places, null, new Set());
-    const main = tree.root[0]!;
-    expect(main.role).toBe("main");
+    expect(tree.root[0]!.role).toBe("main");
+    const main = tree.root[0]!.children[0]!;
+    expect(main).toMatchObject({ name: "Суановы", role: "main", onLine: true });
     expect(main.children[0]).toMatchObject({ name: "Загой", role: "branch", sub: "Кемульта" });
     // На странице Дзагоевых их линия Суан → Загой → Дзагоевы тёмная, хвост — от Дзагоевых.
     expect(main.children[0]!.onLine).toBe(true);
@@ -166,8 +175,8 @@ describe("chain through an ancestor", () => {
     // Место подписано только у первого узла цепочки, где оно появилось.
     expect(dzag.sub).toBeUndefined();
     const { placed, step } = radialLayout(tree);
-    expect(placed.find((p) => p.node.name === "Загой")!.depth).toBe(2);
-    expect(placed.find((p) => p.node.name === "Дзагоевы")!.depth).toBe(3);
+    expect(placed.find((p) => p.node.name === "Загой")!.depth).toBe(3);
+    expect(placed.find((p) => p.node.name === "Дзагоевы")!.depth).toBe(4);
     expect(step).toBeGreaterThan(0);
   });
 });
