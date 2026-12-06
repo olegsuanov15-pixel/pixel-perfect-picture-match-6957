@@ -421,6 +421,23 @@ h1 {
 .ik-cluster.is-lg { min-width: 42px; height: 42px; font-size: 15px; }
 .ik-cluster.is-xl { min-width: 52px; height: 52px; font-size: 17px; }
 .ik-cluster:hover { filter: brightness(1.1); }
+/* Слой «Памятники»: тёмно-зелёный цвет сайта (--foreground) и силуэт по типу, без пульса отметок. */
+.ik-pin.ik-monument {
+  --ik-monument: oklch(0.36 0.05 151);
+  width: 26px;
+  height: 26px;
+  display: grid;
+  place-items: center;
+  background: var(--ik-monument);
+  border-width: 2px;
+}
+.ik-pin.ik-monument::after { display: none; }
+.ik-pin.ik-monument svg { width: 15px; height: 15px; fill: var(--ik-paper, #fbf6ee); }
+.ik-pin.ik-monument.is-selected { z-index: 4; transform: scale(1.35); box-shadow: 0 0 0 3px var(--ik-paper, #fbf6ee), 0 0 0 6px oklch(0.36 0.05 151 / 0.55), 0 3px 12px rgba(60, 30, 20, 0.4); }
+.ik-cluster.is-monument {
+  background: oklch(0.36 0.05 151);
+  box-shadow: 0 0 0 4px oklch(0.36 0.05 151 / 0.22), 0 2px 8px rgba(60, 30, 20, 0.35);
+}
 .ik-pin.is-selected { transform: scale(1.35); }
 .ik-popup .maplibregl-popup-content {
   background: var(--ik-paper, #fbf6ee);
@@ -1589,6 +1606,25 @@ h1 {
 .family-path-link svg { width: 16px; height: 16px; }
 .family-path-link:hover { text-decoration: underline; text-underline-offset: 3px; }
 @keyframes ik-path-card { from { opacity: 0; translate: 0 6px; } }
+.monument-chips { display: flex; gap: 6px; margin-top: 8px; overflow-x: auto; scrollbar-width: none; }
+.monument-chip {
+  flex-shrink: 0; height: 28px; padding: 0 12px; border-radius: 999px;
+  border: 1px solid var(--border); background: var(--paper); color: var(--foreground);
+  font-size: 12px; font-weight: 600; box-shadow: var(--shadow-soft);
+  transition: background-color 160ms ease, color 160ms ease, border-color 160ms ease;
+}
+.monument-chip:hover { border-color: oklch(0.36 0.05 151 / 0.5); }
+.monument-chip[aria-pressed="true"] { background: oklch(0.36 0.05 151); border-color: oklch(0.36 0.05 151); color: var(--paper); }
+.monument-chip:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+.monument-card { padding-bottom: 2px; animation: ik-path-card 420ms cubic-bezier(0.22, 1, 0.36, 1) both; }
+.monument-card strong { display: block; font-size: 19px; line-height: 1.25; text-wrap: balance; }
+.monument-card .monument-meta { display: flex; align-items: center; gap: 5px; font-size: 12px; color: var(--muted-foreground); margin-top: 5px; }
+.monument-card .monument-meta svg { width: 13px; height: 13px; flex-shrink: 0; color: oklch(0.36 0.05 151); }
+.monument-families { display: block; margin-top: 10px; font-size: 13px; line-height: 1.55; max-height: 7.8em; overflow-y: auto; }
+.monument-families-label { color: var(--muted-foreground); }
+.monument-families a { color: var(--primary); font-weight: 600; text-decoration: underline; text-underline-offset: 2px; text-decoration-thickness: 1px; }
+.monument-source { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) { .monument-card { animation: none; } }
 @media (prefers-reduced-motion: reduce) {
   .family-path-card { animation: none; }
 }
@@ -1782,3 +1818,13 @@ a.lineage-node:focus-visible { outline: 2px solid var(--ring); outline-offset: 2
 .census-progress progress { width: 100%; height: 10px; accent-color: var(--primary); }
 .census-manual summary { cursor: pointer; font-weight: 600; }
 .census-manual ul { margin-top: 8px; max-height: 320px; overflow: auto; font-size: 14px; }
+
+.family-monuments .app-list { margin-bottom: 8px; }
+.family-monuments .app-list-row > svg:first-child { color: oklch(0.36 0.05 151); }
+.family-monuments-source { font-size: 12px; color: var(--muted-foreground); }
+.family-monuments-source a { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
+@media (max-width: 700px) {
+  /* Чипы типов памятников занимают строку под вкладками: зум и подпись карты опускаются ниже них. */
+  .map-app:has(.monument-chips) .maplibregl-ctrl-top-right,
+  .map-app:has(.monument-chips) .maplibregl-ctrl-bottom-right { top: 222px; }
+}

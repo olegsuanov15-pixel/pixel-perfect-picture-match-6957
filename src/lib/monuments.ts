@@ -1,0 +1,76 @@
+import { queryOptions } from "@tanstack/react-query";
+import type { MonumentKind } from "@/components/ironkarta/world-map";
+import type { FamilyRecord } from "./catalog-rules";
+import { familyKey } from "./family-normalization";
+
+/** Памятник культуры из «Потерянной Осетии» (src/data/monuments.json, собирается scripts/build-monuments.py). */
+export type Monument = {
+  id: number;
+  name: string;
+  kind: MonumentKind;
+  purpose?: string;
+  gorge?: string;
+  society?: string;
+  status?: string;
+  condition?: string;
+  families?: string[];
+  lat: number;
+  lng: number;
+};
+
+export const MONUMENT_KIND_LABEL: Record<MonumentKind, string> = {
+  tower: "Башня, замок",
+  crypt: "Склеп, могильник",
+  shrine: "Святилище",
+  dwelling: "Жилое",
+  memorial: "Памятный знак",
+  other: "Прочее",
+};
+
+/** Чипы фильтра над картой: «Все» и три самых частых типа. */
+export const MONUMENT_FILTERS = [
+  { id: "all", label: "Все" },
+  { id: "tower", label: "Башни" },
+  { id: "crypt", label: "Склепы" },
+  { id: "shrine", label: "Святилища" },
+] as const;
+export type MonumentFilter = (typeof MONUMENT_FILTERS)[number]["id"];
+
+/** «федерального значения» → «Памятник федерального значения»; «вновь выявленный» → «Вновь выявленный». */
+export function monumentStatus(status: string) {
+  return status.endsWith("значения") ? `Памятник ${status}` : (status[0]?.toUpperCase() ?? "") + status.slice(1);
+}
+
+export const monumentUrl = (monument: Pick<Monument, "id">) => `https://lostosetia.ru/object/${monument.id}/`;
+export const monumentPointId = (monument: Pick<Monument, "id">) => `monument:${monument.id}`;
+
+/** Данные грузятся отдельным файлом только на вкладке «Памятники» и на странице фамилии. */
+export const monumentsQuery = () =>
+  queryOptions({
+    queryKey: ["monuments"],
+    queryFn: async () => (await import("@/data/monuments.json")).default as Monument[],
+    staleTime: Infinity,
+  });
+
+/** Фамилии каталога по ключу названия (не по вариантам написания): только точное совпадение. */
+export function familiesByKey<T extends FamilyRecord>(families: readonly T[]) {
+  const map = new Map<string, T>();
+  for (const family of families) map.set(familyKey(family.name), family);
+  return map;
+}
+
+/** «Санаевы (Айларовы)» → оба написания; ссылка, если одно из них — наша фамилия. */
+export function monumentFamilies<T extends FamilyRecord>(monument: Monument, byKey: Map<string, T>) {
+  return (monument.families ?? []).map((label) => {
+    const names = label.split(/[()]/).map((part) => part.trim()).filter(Boolean);
+    const family = names.map((name) => byKey.get(familyKey(name))).find(Boolean) ?? null;
+    return { label, family };
+  });
+}
+
+export function monumentsOfFamily(monuments: readonly Monument[], family: FamilyRecord) {
+  const key = familyKey(family.name);
+  return monuments.filter((monument) =>
+    (monument.families ?? []).some((label) => label.split(/[()]/).some((part) => part.trim() && familyKey(part) === key)),
+  );
+}

@@ -38,7 +38,23 @@ export type MapPoint = {
   latitude: number | null;
   longitude: number | null;
   note?: string;
+  /** Тип памятника (слой «Памятники»): своя иконка и цвет вместо точки отметки. */
+  monument?: MonumentKind;
 };
+
+export type MonumentKind = "tower" | "crypt" | "shrine" | "dwelling" | "memorial" | "other";
+
+/** Простые силуэты 24×24 для меток памятников: башня, склеп, святилище, жильё, памятный знак. */
+const MONUMENT_GLYPH: Record<MonumentKind, string> = {
+  tower: "M7.5 22 8.4 9H7V3h2.5v2h1.75V3h1.5v2h1.75V3H17v6h-1.4l.9 13h-3.5v-4.5a1 1 0 0 0-2 0V22z",
+  crypt: "M4 22V12l8-9 8 9v10h-6v-4a2 2 0 0 0-4 0v4z",
+  shrine: "M10.5 2h3v5h5v3h-5v12h-3V10h-5V7h5z",
+  dwelling: "M3 12 12 4l9 8h-2v10h-5v-6h-4v6H5V12z",
+  memorial: "M10 2h4l1.2 15H17v5H7v-5h1.8z",
+  other: "M12 5a7 7 0 1 1 0 14 7 7 0 0 1 0-14z",
+};
+
+const isMonumentGroup = (group: MapPoint[]) => group.every((point) => point.monument);
 
 function escapeHtml(value: string) {
   return value.replace(/[&<>"']/g, (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[char] ?? char);
@@ -76,6 +92,7 @@ function viewInside(focus: MapFocus | null, container: HTMLElement) {
 }
 
 function pointHref(point: MapPoint) {
+  if (point.monument) return `/?mode=monuments&point=${encodeURIComponent(point.id)}`;
   if (!point.slug) return "";
   return point.id.startsWith("village:") ? `/village/${encodeURIComponent(point.slug)}` : `/surname/${encodeURIComponent(point.slug)}`;
 }
@@ -147,7 +164,8 @@ const CLUSTER_RADIUS = 46;
 
 function makePin(point: MapPoint, selectedId: string, onSelect: ((point: MapPoint) => void) | undefined) {
   const el = document.createElement("div");
-  el.className = `ik-pin${point.id === selectedId ? " is-selected" : ""}`;
+  el.className = `ik-pin${point.monument ? ` ik-monument is-${point.monument}` : ""}${point.id === selectedId ? " is-selected" : ""}`;
+  if (point.monument) el.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${MONUMENT_GLYPH[point.monument]}"/></svg>`;
   el.setAttribute("role", "button");
   el.tabIndex = 0;
   el.setAttribute("aria-label", point.note ? `${point.city || point.family}, ${point.note}` : point.city || point.family);
@@ -211,7 +229,9 @@ export function clusterEntries(group: MapPoint[]) {
 /** «Барселона · 70 отметок»; the place is named only when every point is in it. */
 export function clusterTitle(group: MapPoint[]) {
   const places = new Set(group.map((point) => point.city || point.country));
-  const count = `${group.length} ${plural(group.length, "отметка", "отметки", "отметок")}`;
+  const count = isMonumentGroup(group)
+    ? `${group.length} ${plural(group.length, "памятник", "памятника", "памятников")}`
+    : `${group.length} ${plural(group.length, "отметка", "отметки", "отметок")}`;
   return places.size === 1 ? `${[...places][0]} · ${count}` : count;
 }
 
@@ -292,11 +312,11 @@ function makeCluster(map: MapLibreMap, maplibre: typeof import("maplibre-gl"), g
   const el = document.createElement("div");
   const count = group.length;
   const asList = clusterOpensAsList(maplibre, group, map.getZoom(), map.getMaxZoom());
-  el.className = `ik-cluster${count >= 100 ? " is-xl" : count >= 20 ? " is-lg" : ""}`;
+  el.className = `ik-cluster${count >= 100 ? " is-xl" : count >= 20 ? " is-lg" : ""}${isMonumentGroup(group) ? " is-monument" : ""}`;
   el.textContent = String(count);
   el.setAttribute("role", "button");
   el.tabIndex = 0;
-  el.setAttribute("aria-label", asList ? `${clusterTitle(group)}, показать список` : `${count} ${plural(count, "отметка", "отметки", "отметок")}, приблизить`);
+  el.setAttribute("aria-label", asList ? `${clusterTitle(group)}, показать список` : `${clusterTitle(group)}, приблизить`);
   if (asList) el.setAttribute("aria-haspopup", "dialog");
   const open = (fromKeyboard = false) => {
     if (asList) {
@@ -455,7 +475,7 @@ export function WorldMap({
   pathRef.current = path;
   const pathKey = path?.key ?? "";
   const focusKey = focus ? `${focus.latitude},${focus.longitude},${focus.spanLat},${focus.spanLon}` : "";
-  const pointsKey = points.map((point) => `${point.id}:${point.latitude}:${point.longitude}:${point.family}:${point.note ?? ""}`).join("|");
+  const pointsKey = points.map((point) => `${point.id}:${point.latitude}:${point.longitude}:${point.family}:${point.note ?? ""}:${point.monument ?? ""}`).join("|");
 
   useEffect(() => {
     const container = containerRef.current;

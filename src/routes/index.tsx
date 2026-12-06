@@ -1,7 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useSuspenseQuery } from "@tanstack/react-query";
-import { useState } from "react";
-import { BookOpen, ChevronRight, Globe2, Landmark, Library, MapPin, Plus, Search, SlidersHorizontal, Users, X } from "lucide-react";
+import { useQuery, useSuspenseQuery } from "@tanstack/react-query";
+import { useEffect, useState } from "react";
+import { BookOpen, ChevronRight, ExternalLink, Globe2, Landmark, Library, MapPin, Plus, Search, SlidersHorizontal, Users, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { WorldMap, type MapPoint } from "@/components/ironkarta/world-map";
@@ -16,6 +16,7 @@ import { collectVillages, placeKey, type VillageRecord } from "@/lib/villages";
 import { inAbkhazia, ossetiaFocus, placeFocus, villageCenter } from "@/data/village-places";
 import { boundsFocus, marksFocus } from "@/lib/map-geo";
 import { familyPath } from "@/lib/family-path";
+import { familiesByKey, MONUMENT_FILTERS, MONUMENT_KIND_LABEL, monumentFamilies, monumentPointId, monumentsQuery, monumentStatus, monumentUrl, type Monument, type MonumentFilter } from "@/lib/monuments";
 
 type MapMode = "settlements" | "families" | "history" | "monuments";
 
@@ -28,7 +29,8 @@ function mapMode(value: unknown): MapMode {
 }
 
 export const Route = createFileRoute("/")({
-  validateSearch: (search: Record<string, unknown>): { point?: string | undefined; q?: string; mode?: MapMode; intro?: 1 | undefined; family?: string | undefined } => ({
+  validateSearch: (search: Record<string, unknown>): { point?: string | undefined; q?: string; mode?: MapMode; intro?: 1 | undefined; family?: string | undefined; kind?: MonumentFilter | undefined } => ({
+    kind: MONUMENT_FILTERS.some((item) => item.id !== "all" && item.id === search["kind"]) ? (search["kind"] as MonumentFilter) : undefined,
     point: typeof search["point"] === "string" ? search["point"] : undefined,
     family: typeof search["family"] === "string" && search["family"].trim() ? search["family"].trim().toLocaleLowerCase("ru").slice(0, 120) : undefined,
     intro: search["intro"] === 1 || search["intro"] === "1" ? 1 : undefined,
@@ -53,9 +55,14 @@ function matchesVillage(village: VillageRecord, query: string) {
   return haystack.includes(query.toLowerCase());
 }
 
+function matchesMonument(monument: Monument, query: string) {
+  const haystack = [monument.name, monument.gorge ?? "", monument.society ?? "", ...(monument.families ?? [])].join(" ").toLowerCase();
+  return haystack.includes(query.toLowerCase());
+}
+
 function MapHome() {
   const { data } = useSuspenseQuery(catalogQuery());
-  const { point, q: query = "", mode = "families", intro, family: familySlug } = Route.useSearch();
+  const { point, q: query = "", mode = "families", intro, family: familySlug, kind: monumentKind } = Route.useSearch();
   // ?family=<slug>: путь фамилии. Slug из ссылки сверяется с каталогом (латиница или кириллица).
   const pathFamily = familySlug ? (data.allFamilies.find((item) => item.slug === familySlug || item.name.toLocaleLowerCase("ru") === familySlug) ?? null) : null;
   const q = pathFamily && !query ? pathFamily.name : query;
@@ -92,24 +99,38 @@ function MapHome() {
           [mark.city ?? "", mark.country].some((value) => value.toLowerCase().includes(q.toLowerCase()))) &&
         (mode !== "history" || data.cards.some((card) => card.family_id === mark.family_id)),
     );
-  const points = mode === "settlements" ? villagePins : mode === "monuments" ? [] : marks.filter((mark) => mark.latitude == null || mark.longitude == null || !inAbkhazia(mark.latitude, mark.longitude));
+  // Памятники грузятся отдельным файлом только на этой вкладке.
+  const monumentData = useQuery({ ...monumentsQuery(), enabled: mode === "monuments" });
+  const monuments = (monumentData.data ?? []).filter((item) => (!monumentKind || item.kind === monumentKind) && matchesMonument(item, q));
+  const monumentPins: MapPoint[] = monuments.map((item) => ({ id: monumentPointId(item), family: item.name, slug: "", country: "Осетия", city: item.name, latitude: item.lat, longitude: item.lng, monument: item.kind }));
+  const selectedMonument = mode === "monuments" ? (monumentData.data ?? []).find((item) => monumentPointId(item) === point) : undefined;
+  const familyByKey = familiesByKey(data.allFamilies);
+  const points = mode === "settlements" ? villagePins : mode === "monuments" ? monumentPins : marks.filter((mark) => mark.latitude == null || mark.longitude == null || !inAbkhazia(mark.latitude, mark.longitude));
   const selectedMark = marks.find((mark) => mark.id === point);
   const selectedVillage = villages.find((village) => `village:${village.slug}` === point);
   const countriesCount = new Set(marks.map((mark) => mark.country)).size;
   // Отметки переписи без аккаунтов, поэтому счётчик показывает фамилии на карте, а не зарегистрированных участников.
   const familiesCount = new Set(marks.map((mark) => mark.family_id)).size;
   const countries = [...new Set(data.marks.map((mark) => mark.country))].sort();
-  const selectedCenter = selectedVillage ? villageCenter(selectedVillage.name, selectedVillage.region) : selectedMark?.latitude != null && selectedMark.longitude != null ? { latitude: selectedMark.latitude, longitude: selectedMark.longitude } : null;
+  const selectedCenter = selectedMonument ? { latitude: selectedMonument.lat, longitude: selectedMonument.lng } : selectedVillage ? villageCenter(selectedVillage.name, selectedVillage.region) : selectedMark?.latitude != null && selectedMark.longitude != null ? { latitude: selectedMark.latitude, longitude: selectedMark.longitude } : null;
   const path = pathFamily && mode === "families" ? familyPath(pathFamily, data.details.find((row) => row.family_id === pathFamily.id), points.filter((item) => item.latitude != null && item.longitude != null).map((item) => ({ country: item.country, city: item.city, latitude: item.latitude, longitude: item.longitude }))) : null;
   const closePath = () => void navigate({ search: (prev) => ({ ...prev, q: "", family: undefined, point: undefined }), replace: true });
   const focus =
     mode === "settlements" || mode === "monuments"
       ? selectedCenter
         ? placeFocus(selectedCenter.latitude, selectedCenter.longitude)
-        : (mode === "settlements" ? boundsFocus(villagePins, 1.2, 1.6) : null) ?? ossetiaFocus
+        : (mode === "settlements" ? boundsFocus(villagePins, 1.2, 1.6) : mode === "monuments" ? boundsFocus(monumentPins, 1.2, 1.6) : null) ?? ossetiaFocus
       : selectedCenter
         ? placeFocus(selectedCenter.latitude, selectedCenter.longitude)
         : marksFocus(points);
+  // По ссылке вида /?mode=monuments активная вкладка на телефоне может оказаться за краем строки вкладок.
+  useEffect(() => {
+    const tab = document.querySelector<HTMLElement>('.map-search-panel .pill-tabs [aria-selected="true"]');
+    const row = tab?.parentElement;
+    if (!tab || !row) return;
+    const [t, r] = [tab.getBoundingClientRect(), row.getBoundingClientRect()];
+    if (t.right > r.right || t.left < r.left) row.scrollLeft += t.left - r.left - 8;
+  }, [mode]);
   const tabs = [
     { id: "families", label: "Фамилии", icon: Library },
     { id: "settlements", label: "Селения", icon: MapPin },
@@ -149,6 +170,24 @@ function MapHome() {
             </Button>
           ))}
         </div>
+        {mode === "monuments" && (
+          <div className="monument-chips" role="group" aria-label="Тип памятника">
+            {MONUMENT_FILTERS.map((item) => {
+              const active = (monumentKind ?? "all") === item.id;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  className="monument-chip"
+                  aria-pressed={active}
+                  onClick={() => void navigate({ search: (prev) => ({ ...prev, kind: item.id === "all" ? undefined : item.id, point: undefined }), replace: true })}
+                >
+                  {item.label}
+                </button>
+              );
+            })}
+          </div>
+        )}
         {filters && mode !== "settlements" && mode !== "monuments" && (
           <label className="field country-filter">
             <span>Страна</span>
@@ -189,7 +228,49 @@ function MapHome() {
         <Button variant="ghost" className="sheet-handle" aria-label={expanded ? "Свернуть карточку" : "Развернуть карточку"} onClick={() => setExpanded((value) => !value)}>
           <span />
         </Button>
-        {selectedVillage ? (
+        {selectedMonument ? (
+          <div className="selected-point-row monument-card">
+            <span className="min-w-0">
+              <strong>{selectedMonument.name}</strong>
+              <small className="monument-meta">
+                <Landmark />
+                {MONUMENT_KIND_LABEL[selectedMonument.kind]}
+                {selectedMonument.status ? ` · ${monumentStatus(selectedMonument.status)}` : ""}
+              </small>
+              {(selectedMonument.gorge || selectedMonument.society) && (
+                <small className="monument-meta">
+                  <MapPin />
+                  {[selectedMonument.gorge, selectedMonument.society].filter(Boolean).join(" · ")}
+                </small>
+              )}
+              {selectedMonument.condition && <small className="monument-meta">Состояние: {selectedMonument.condition.replace(/ состояние$/, "")}</small>}
+              {!!selectedMonument.families?.length && (
+                <span className="monument-families">
+                  <span className="monument-families-label">{selectedMonument.families.length > 1 ? "Фамилии:" : "Фамилия:"}</span>{" "}
+                  {monumentFamilies(selectedMonument, familyByKey).map((item, index) => (
+                    <span key={item.label}>
+                      {index ? ", " : ""}
+                      {item.family ? (
+                        <Link to="/surname/$slug" params={{ slug: item.family.slug }}>
+                          {item.label}
+                        </Link>
+                      ) : (
+                        item.label
+                      )}
+                    </span>
+                  ))}
+                </span>
+              )}
+              <a className="family-path-link" href={monumentUrl(selectedMonument)} target="_blank" rel="noreferrer">
+                Смотреть на «Потерянной Осетии»
+                <ExternalLink />
+              </a>
+            </span>
+            <Button variant="ghost" size="icon" aria-label="Закрыть карточку памятника" onClick={() => void navigate({ search: (prev) => ({ ...prev, point: undefined }) })}>
+              <X />
+            </Button>
+          </div>
+        ) : selectedVillage ? (
           <div className="selected-point-row">
             <Link className="selected-point-link" to="/village/$slug" params={{ slug: selectedVillage.slug }} aria-label={`Страница селения ${selectedVillage.name}`}>
               <span className="min-w-0">
@@ -292,10 +373,16 @@ function MapHome() {
                   </span>
                 </>
               ) : mode === "monuments" ? (
-                <span>
-                  <Landmark />
-                  Памятники пока не внесены отдельным слоем
-                </span>
+                <>
+                  <span>
+                    <Landmark />
+                    {monumentData.isPending ? "Загружаем памятники…" : monumentData.isError ? "Не удалось загрузить памятники" : `${monuments.length} ${plural(monuments.length, "памятник", "памятника", "памятников")}`}
+                  </span>
+                  <span>·</span>
+                  <a className="monument-source" href="https://lostosetia.ru/" target="_blank" rel="noreferrer">
+                    по «Потерянной Осетии»
+                  </a>
+                </>
               ) : (
                 <>
                   <span>
@@ -325,7 +412,20 @@ function MapHome() {
         )}
         {expanded && (
           <div className="sheet-results">
-            {mode === "monuments" && <p className="app-empty">Башни и памятники появятся здесь, когда их внесут отдельными карточками. Сёла уже есть во вкладке «Селения».</p>}
+            {mode === "monuments" &&
+              monuments.map((item) => (
+                <button key={item.id} type="button" className="app-list-row" onClick={() => void navigate({ search: (prev) => ({ ...prev, point: monumentPointId(item) }) })}>
+                  <span className="list-copy">
+                    <strong>{item.name}</strong>
+                    <small>
+                      {MONUMENT_KIND_LABEL[item.kind]}
+                      {item.gorge ? ` · ${item.gorge}` : ""}
+                    </small>
+                  </span>
+                  <ChevronRight />
+                </button>
+              ))}
+            {mode === "monuments" && monumentData.isSuccess && !monuments.length && <p className="app-empty">Ничего не найдено</p>}
             {mode === "settlements" &&
               villages.map((village) => (
                 <Link key={village.slug} className="app-list-row" to="/village/$slug" params={{ slug: village.slug }}>

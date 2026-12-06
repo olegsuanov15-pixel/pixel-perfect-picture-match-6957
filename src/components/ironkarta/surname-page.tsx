@@ -1,8 +1,8 @@
 import { toast } from "sonner";
 import { useState } from "react";
 import { Link } from "@tanstack/react-router";
-import { useSuspenseQuery } from "@tanstack/react-query";
-import { ArrowLeft, BookOpen, ChevronRight, GitBranch, Layers, MapPin, MoreHorizontal, Plus, ScrollText, Share2 } from "lucide-react";
+import { useQuery, useSuspenseQuery } from "@tanstack/react-query";
+import { ArrowLeft, BookOpen, ChevronRight, GitBranch, Landmark, Layers, MapPin, MoreHorizontal, Plus, ScrollText, Share2 } from "lucide-react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { AddPoint } from "./add-point";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
@@ -17,6 +17,7 @@ import { WorldMap } from "./world-map";
 import { FamilyTree } from "./family-tree";
 import { lineageNames } from "@/lib/lineage";
 import { BookmarkButton } from "./bookmark-button";
+import { MONUMENT_KIND_LABEL, monumentPointId, monumentsOfFamily, monumentsQuery, monumentStatus } from "@/lib/monuments";
 
 export type SurnameTab = "overview" | "tree" | "villages" | "sources";
 
@@ -43,6 +44,9 @@ export function SurnamePage({
   const lead = cards[0];
   const leadKind = lead ? sourceKind(lead) : null;
   const empty = <p className="app-empty">Пока нет данных — дополните историю</p>;
+  // Только точное совпадение названия фамилии по family_key; похожие написания не показываются.
+  const monumentData = useQuery(monumentsQuery());
+  const monuments = monumentData.data ? monumentsOfFamily(monumentData.data, family) : [];
 
   async function share() {
     const url = window.location.href;
@@ -167,6 +171,33 @@ export function SurnamePage({
               <ChevronRight />
             </Button>
           </div>
+          {monuments.length > 0 && (
+            <section className="surname-section family-monuments">
+              <h2 className="section-title">Памятники рода</h2>
+              <div className="app-list">
+                {monuments.map((item) => (
+                  <Link key={item.id} className="app-list-row" to="/" search={{ mode: "monuments", point: monumentPointId(item) }}>
+                    <Landmark />
+                    <span className="list-copy">
+                      <strong>{item.name}</strong>
+                      <small>
+                        {MONUMENT_KIND_LABEL[item.kind]}
+                        {item.gorge ? ` · ${item.gorge}` : ""}
+                        {item.status ? ` · ${monumentStatus(item.status).toLowerCase()}` : ""}
+                      </small>
+                    </span>
+                    <ChevronRight />
+                  </Link>
+                ))}
+              </div>
+              <p className="family-monuments-source">
+                По данным{" "}
+                <a href="https://lostosetia.ru/" target="_blank" rel="noreferrer">
+                  «Потерянной Осетии»
+                </a>
+              </p>
+            </section>
+          )}
           <section className="surname-section">
             <h2 className="section-title">{family.name} на карте</h2>
             <div className="surname-map">
