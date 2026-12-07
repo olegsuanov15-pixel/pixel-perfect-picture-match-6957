@@ -14,7 +14,7 @@ import { readFileSync, mkdirSync } from "node:fs";
 import { homedir } from "node:os";
 
 const BASE = (process.argv[2] ?? "https://www.ossetia.live").replace(/\/$/, "");
-const EMAIL = "lalalalaa15@gmail.com";
+const EMAIL = "brutusag5545@gmail.com";
 const FAMILY = { name: "Суановы", slug: "suanovy" };
 const PASSWORD = process.env.IRONKARTA_TEST_PASSWORD ?? "";
 delete process.env.IRONKARTA_TEST_PASSWORD;
