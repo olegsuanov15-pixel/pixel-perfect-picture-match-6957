@@ -1,7 +1,13 @@
 import { Link, useRouter, type ErrorComponentProps } from "@tanstack/react-router";
 import { useQueryErrorResetBoundary } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
-export function DataError({ error, reset }: ErrorComponentProps) {
+import { isChunkLoadError } from "@/lib/chunk-reload";
+import { ChunkReloadNotice } from "./chunk-reload-notice";
+export function DataError(props: ErrorComponentProps) {
+  if (isChunkLoadError(props.error)) return <ChunkReloadNotice />;
+  return <DataLoadError {...props} />;
+}
+function DataLoadError({ error, reset }: ErrorComponentProps) {
   const router = useRouter();
   const queryReset = useQueryErrorResetBoundary();
   return (
