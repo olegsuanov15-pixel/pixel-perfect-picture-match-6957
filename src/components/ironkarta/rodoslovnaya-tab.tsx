@@ -490,6 +490,11 @@ function CircleView({
           {tree.center}
         </text>
       )}
+      {!mini && tree.father && tree.place && (
+        <text x={CENTER.x} y={CENTER.y + 42} textAnchor="middle" style={{ font: "500 12px Manrope, sans-serif", fill: C.muted, paintOrder: "stroke", stroke: C.card, strokeWidth: 4, strokeLinejoin: "round" }}>
+          с. {tree.place}
+        </text>
+      )}
     </svg>
   );
   if (mini || !phone) return svg;
@@ -641,6 +646,11 @@ function TreeView({ tree, onOpen }: { tree: RodoTree; onOpen: (slug: string) => 
         >
           {tree.center}
         </text>
+        {tree.father && tree.place && (
+          <text x={root.x} y={root.y + 42} textAnchor="middle" style={{ font: "500 12px Manrope, sans-serif", fill: C.muted, paintOrder: "stroke", stroke: C.card, strokeWidth: 4, strokeLinejoin: "round" }}>
+            с. {tree.place}
+          </text>
+        )}
       </svg>
     </div>
   );
@@ -683,7 +693,9 @@ function Legend({ tree, withLine }: { tree: RodoTree; withLine: boolean }) {
     items.push({
       key: "brother",
       label:
-        tree.ringOneAncestors && tree.mainAncestor
+        tree.father
+          ? `Фамилии сыновей ${personGenitive(tree.father)}`
+          : tree.ringOneAncestors && tree.mainAncestor
           ? `Фамилии братьев ${personGenitive(tree.mainAncestor)}`
           : `Другие ветви от ${tree.center}`,
       dot: { background: C.brother },
@@ -883,7 +895,9 @@ function rootCards(
       if (node.role === "main") parts.push("главная ветвь");
       else if (node.role === "brother")
         parts.push(
-          tree.ringOneAncestors && tree.mainAncestor
+          tree.father
+            ? `сыновья ${personGenitive(tree.father)}`
+            : tree.ringOneAncestors && tree.mainAncestor
             ? `братья ${personGenitive(tree.mainAncestor)}`
             : `от ${familyGenitive(tree.center)}`,
         );
@@ -1166,7 +1180,7 @@ export function RodoslovnayaTab({
     if (!tree) return "";
     const node = tree.root.find((item) => item.role === "main");
     const family = node?.children.find((child) => child.role === "main" && child.slug);
-    const from = tree.center && tree.ringOneAncestors ? `из с. ${tree.center}` : "";
+    const from = tree.place ? `из с. ${tree.place}` : "";
     return [from, family?.moved ?? family?.sub ?? node?.sub].filter(Boolean).join(", ");
   })();
   const cards = tree ? rootCards(tree, familySlug, places, place) : [];
@@ -1377,7 +1391,7 @@ export function useKabinetRodo({
     if (!tree) return "";
     const node = tree.root.find((item) => item.role === "main");
     const family = node?.children.find((child) => child.role === "main" && child.slug);
-    const from = tree.center && tree.ringOneAncestors ? `из с. ${tree.center}` : "";
+    const from = tree.place ? `из с. ${tree.place}` : "";
     return [from, family?.moved ?? family?.sub ?? node?.sub].filter(Boolean).join(", ");
   })();
   return {

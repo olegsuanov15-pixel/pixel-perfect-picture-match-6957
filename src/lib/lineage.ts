@@ -30,6 +30,8 @@ export type LineageNode = {
   village?: string | null;
   stub?: boolean;
   current?: boolean;
+  /** Группа сыновей одного предка-отца («Сахаг» и его сыновья): узел — сам отец. */
+  father?: boolean;
   /** Other families this one went from, by another sourced version (it is shown here under one of them). */
   otherParents?: string[];
   /** Sources for the line that joins this node to its parent. */
@@ -153,6 +155,24 @@ export function buildLineage(
       ancestorById.has(claim.subject_ancestor_id) &&
       ancestorById.has(claim.object_ancestor_id),
   );
+
+  // Предок от предка: «Золо — сын Сахага». Отец становится общим корнем братьев.
+  const fatherClaims = sourced.filter(
+    (claim) =>
+      claim.relation === "descends_from" &&
+      claim.subject_ancestor_id &&
+      claim.object_ancestor_id &&
+      claim.subject_ancestor_id !== claim.object_ancestor_id &&
+      ancestorById.has(claim.subject_ancestor_id) &&
+      ancestorById.has(claim.object_ancestor_id),
+  );
+  const fathersOf = (id: string) => [
+    ...new Set(
+      fatherClaims
+        .filter((claim) => claim.subject_ancestor_id === id)
+        .map((claim) => claim.object_ancestor_id as string),
+    ),
+  ];
 
   const grouped = <T extends LineageClaim>(list: T[], key: (claim: T) => string) => {
     const map = new Map<string, T[]>();
@@ -307,6 +327,35 @@ export function buildLineage(
         : [...brothers].filter((other) => other !== id).flatMap((other) => links(id, other));
     };
     const path = new Set<string>();
+    // Один названный отец у основателя: братья — его сыновья, в центре сам отец.
+    const fathers = fathersOf(founder);
+    const father = fathers.length === 1 ? (fathers[0] as string) : null;
+    if (father) {
+      for (const claim of fatherClaims)
+        if (claim.object_ancestor_id === father) brothers.add(claim.subject_ancestor_id as string);
+      brothers.delete(father);
+      const sonClaims = (id: string) =>
+        fatherClaims.filter(
+          (claim) => claim.subject_ancestor_id === id && claim.object_ancestor_id === father,
+        );
+      const sons = [...brothers]
+        .map((id) =>
+          ancestorNode(id, sonClaims(id).length ? sonClaims(id) : siblingEvidence(id), path),
+        )
+        .sort((a, b) =>
+          a.key === `ancestor:${founder}` ? -1 : b.key === `ancestor:${founder}` ? 1 : byName(a, b),
+        );
+      const ancestor = ancestorById.get(father) as LineageAncestor;
+      return {
+        key: `group:${father}`,
+        kind: "group",
+        name: ancestor.name,
+        village: ancestor.village,
+        father: true,
+        evidence: [],
+        children: sons,
+      };
+    }
     const founderNode = ancestorNode(founder, [], path);
     if (brothers.size === 1) return founderNode;
 
