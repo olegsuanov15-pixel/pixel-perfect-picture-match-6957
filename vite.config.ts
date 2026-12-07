@@ -53,6 +53,13 @@ export default defineConfig(({ command, mode }) => {
   return {
     define,
     css: { transformer: "lightningcss" },
+    // Имена картинок и CSS должны совпадать в браузерной и серверной сборке: сервер подставляет
+    // их в HTML, а файлы лежат из браузерной. Поэтому assetFileNames общий для всех сборок.
+    build: {
+      rolldownOptions: {
+        output: { assetFileNames: `assets/[name]-${ASSET_VERSION}-[hash][extname]` },
+      },
+    },
     environments: {
       client: {
         build: {
@@ -62,6 +69,13 @@ export default defineConfig(({ command, mode }) => {
               chunkFileNames: `assets/[name]-${ASSET_VERSION}-[hash].js`,
               assetFileNames: `assets/[name]-${ASSET_VERSION}-[hash][extname]`,
             },
+          },
+        },
+      },
+      ssr: {
+        build: {
+          rolldownOptions: {
+            output: { assetFileNames: `assets/[name]-${ASSET_VERSION}-[hash][extname]` },
           },
         },
       },
