@@ -293,6 +293,7 @@ function CircleView({
   layout,
   phone,
   mini = false,
+  youLabel = false,
   onOpen,
 }: {
   tree: RodoTree;
@@ -300,10 +301,12 @@ function CircleView({
   phone: boolean;
   /** Миниатюра для анонса: без подписей и без взаимодействия. */
   mini?: boolean;
+  /** В миниатюре оставить одну подпись: своё имя и «это вы» (кабинет «Мой род»). */
+  youLabel?: boolean;
   onOpen: (slug: string) => void;
 }) {
   const { placed } = layout;
-  const labels = mini ? [] : layout.labels;
+  const labels = mini ? (youLabel ? layout.labels.filter((label) => label.role === "you") : []) : layout.labels;
   const view = radialViewBox(placed, labels);
   const fitted = radialBounds(placed, labels);
   // Миниатюра маленького рода не раздувается: окно не меньше трёх колец вокруг содержимого.
@@ -1158,6 +1161,13 @@ export function RodoslovnayaTab({
     return [from, family?.moved ?? family?.sub ?? node?.sub].filter(Boolean).join(", ");
   })();
   const cards = tree ? rootCards(tree, familySlug, places, place) : [];
+  // Из кабинета «Фамилии одного корня»: вкладка открывается сразу на этом разделе.
+  const hasCards = cards.length > 0;
+  useEffect(() => {
+    if (!hasCards || window.location.hash !== "#odnogo-kornya") return;
+    const timer = window.setTimeout(() => document.getElementById("odnogo-kornya")?.scrollIntoView({ block: "start" }), 300);
+    return () => window.clearTimeout(timer);
+  }, [hasCards]);
 
   return (
     <div className="rodo">
@@ -1235,7 +1245,7 @@ export function RodoslovnayaTab({
       </section>
 
       {cards.length > 0 && (
-        <section>
+        <section id="odnogo-kornya">
           <h3 className="rodo-section-title">Фамилии одного корня</h3>
           <div className="rodo-grid">
             {cards.map((card) => (
@@ -1314,6 +1324,140 @@ export function RodoslovnayaTab({
           evidence={[...(tree?.evidence ?? []), ...related.flatMap((item) => item.evidence)]}
         />
       ) : null}
+    </div>
+  );
+}
+
+/* ---------- Кабинет «Мой род» ---------- */
+
+/** Родословная фамилии участника с его линией: те же одобренные связи, что во вкладке «Родословная». */
+export function useKabinetRodo({
+  familyName,
+  progenitor,
+  lineage,
+  places,
+  people,
+}: {
+  familyName: string;
+  progenitor?: string | null | undefined;
+  lineage: Lineage;
+  places: Map<string, FamilyPlace>;
+  people: Parameters<typeof personalLine>[0];
+}) {
+  const known = useKnownPlaces(places);
+  const roots: LineageNode[] = lineage.versions.length
+    ? lineage.versions.map((item) => item.root)
+    : lineage.root
+      ? [lineage.root]
+      : [];
+  const root = roots[0] ?? null;
+  const baseTree = useMemo(() => (root ? rodoTree(root, places, null, known) : null), [root, places, known]);
+  const founderName =
+    baseTree?.mainAncestor ??
+    (progenitor && /^[А-ЯЁ][а-яё]+$/.test(progenitor.trim()) ? progenitor.trim() : null);
+  const own = useMemo(
+    () => (people.length ? personalLine(people, founderName ?? familyName) : null),
+    [people, founderName, familyName],
+  );
+  const tree = useMemo(
+    () => (root && own ? rodoTree(root, places, own, known) : baseTree),
+    [root, places, own, known, baseTree],
+  );
+  const layout = useMemo(() => (tree && tree.root.length ? radialLayout(tree) : null), [tree]);
+  const anchorNote = (() => {
+    if (!tree) return "";
+    const node = tree.root.find((item) => item.role === "main");
+    const family = node?.children.find((child) => child.role === "main" && child.slug);
+    const from = tree.center && tree.ringOneAncestors ? `из с. ${tree.center}` : "";
+    return [from, family?.moved ?? family?.sub ?? node?.sub].filter(Boolean).join(", ");
+  })();
+  return {
+    tree,
+    layout,
+    own,
+    founderName,
+    anchorNote: own && own.anchor === founderName ? anchorNote : "",
+    summary: baseTree ? teaserSummary(baseTree) : "",
+    version: roots.length > 1 && root ? versionLabel(0, root) : "",
+  };
+}
+
+/** Маленький круг рода для кабинета: без подписей, кроме своей («это вы»). */
+export function KabinetCircle({ tree, layout }: { tree: RodoTree; layout: ReturnType<typeof radialLayout> }) {
+  return (
+    <span className="rodo kabinet-circle">
+      <CircleView tree={tree} layout={layout} phone={false} mini youLabel onOpen={() => {}} />
+    </span>
+  );
+}
+
+/**
+ * Карточка «Моя линия» в кабинете: от пользователя через «не записан» и «поколения неизвестны» к главному
+ * предку рода. Те же точки и линии, что в карточке на вкладке «Родословная». Видит только владелец.
+ */
+export function KabinetLine({
+  line,
+  anchorNote,
+  next,
+}: {
+  line: MyLineData;
+  anchorNote: string;
+  /** Следующее поколение, которое ещё не записано: «прадед», и имя, если оно однозначно из отчества. */
+  next: { label: string; name: string | null } | null;
+}) {
+  const people = [...line.people].reverse();
+  return (
+    <div className="rodo kabinet-line">
+      {people.map((person, index) => {
+        const you = index === 0;
+        return (
+          <div key={`${index}-${person.short}`} className="rodo-step">
+            <div className="rodo-step-rail">
+              <span
+                className="rodo-step-dot"
+                style={you ? { background: C.you, border: `2px solid ${C.main}` } : { background: C.main }}
+              />
+              <span className="rodo-step-line" />
+            </div>
+            <div className="rodo-step-body">
+              <div className="rodo-step-name">{person.short}</div>
+              <div className="rodo-step-note">
+                {[you ? "вы" : "", you ? line.place : person.note].filter(Boolean).join(" · ")}
+              </div>
+            </div>
+          </div>
+        );
+      })}
+      {next && (
+        <div className="rodo-step">
+          <div className="rodo-step-rail">
+            <span className="rodo-step-dot" style={{ border: `2px dashed ${C.main}` }} />
+            <span className="rodo-step-line is-dashed" />
+          </div>
+          <div className="rodo-step-body">
+            {next.name && <div className="rodo-step-name is-muted">{next.name}</div>}
+            <div className="rodo-step-note">{next.label} · не записан</div>
+          </div>
+        </div>
+      )}
+      <div className="rodo-step">
+        <div className="rodo-step-rail">
+          <span className="rodo-step-dot" style={{ border: `2px dashed ${C.main}` }} />
+          <span className="rodo-step-line is-dashed" />
+        </div>
+        <div className="rodo-step-body">
+          <div className="rodo-step-name is-muted">{unknownGenerations(line.unknownGenerations)}</div>
+        </div>
+      </div>
+      <div className="rodo-step">
+        <div>
+          <span className="rodo-step-dot is-block" style={{ background: C.main }} />
+        </div>
+        <div>
+          <div className="rodo-step-name is-root">{line.anchor}</div>
+          {anchorNote && <div className="rodo-step-note">{anchorNote}</div>}
+        </div>
+      </div>
     </div>
   );
 }

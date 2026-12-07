@@ -19,9 +19,13 @@ import { googleDisplayName } from '@/lib/auth-flow';
 import { SurnameInput } from '@/components/ironkarta/surname-input';
 import { BookmarksPanel } from '@/components/ironkarta/bookmark-button';
 import { MyLineSummary, DeleteMyLine } from '@/components/ironkarta/my-line-settings';
+import { Kabinet, type KabinetSettings } from '@/components/ironkarta/kabinet';
+import { ArrowLeft } from 'lucide-react';
+import { useEffect } from 'react';
 
 export const Route = createFileRoute('/_authenticated/profile')({
-  head: () => pageHead('Профиль', 'Личные данные участника и управление показом на карте.'),
+  head: () => pageHead('Мой род', 'Личный кабинет: ваш род, линия, родовое село и отметка на карте.'),
+  validateSearch: (s: Record<string, unknown>): { edit?: KabinetSettings } => (['profile', 'visibility', 'blocked', 'delete-line'] as const).includes(s['edit'] as KabinetSettings) ? { edit: s['edit'] as KabinetSettings } : {},
   loader: async ({ context }) => { await context.queryClient.ensureQueryData(participantQuery()); },
   component: Profile,
 });
@@ -37,7 +41,19 @@ function Profile() {
   const navigate = useNavigate();
   const save = useServerFn(saveProfile);
   const remove = useServerFn(deleteAccount);
-  const [mode, setMode] = useState(() => initialProfileMode(data.profile));
+  const { edit: section } = Route.useSearch();
+  const [mode, setModeState] = useState(() => (section ? 'edit' : initialProfileMode(data.profile)));
+  // Режим «редактирование» живёт в адресе (?edit=…), чтобы ссылки кабинета вели к нужному разделу.
+  const setMode = (next: 'view' | 'edit', to: KabinetSettings = 'profile') => {
+    setModeState(next);
+    void navigate({ to: '/profile', search: next === 'edit' ? { edit: to } : {}, replace: true });
+  };
+  useEffect(() => { if (section) setModeState('edit'); else if (initialProfileMode(data.profile) === 'view') setModeState('view'); }, [section]);
+  useEffect(() => {
+    if (mode !== 'edit' || !section || section === 'profile') return;
+    const timer = window.setTimeout(() => document.getElementById(`settings-${section}`)?.scrollIntoView({ block: 'center' }), 50);
+    return () => window.clearTimeout(timer);
+  }, [mode, section]);
   const [show, setShow] = useState(data.profile?.show_on_map ?? true);
   const [allowMessages,setAllowMessages]=useState(data.profile?.allow_messages??true);
   const [emailNotifications,setEmailNotifications]=useState(data.profile?.email_notifications??true);
@@ -73,9 +89,9 @@ function Profile() {
     await qc.cancelQueries(); qc.clear(); await supabase.auth.signOut({ scope: 'local' });
     await navigate({ to: '/auth', replace: true });
   } });
-  function edit() {
+  function edit(to: KabinetSettings = 'profile') {
     mutation.reset(); deletion.reset(); setConfirm(false);
-    setShow(data.profile?.show_on_map ?? true); setAllowMessages(data.profile?.allow_messages??true); setEmailNotifications(data.profile?.email_notifications??true); setMode('edit');
+    setShow(data.profile?.show_on_map ?? true); setAllowMessages(data.profile?.allow_messages??true); setEmailNotifications(data.profile?.email_notifications??true); setMode('edit', to);
   }
   function cancel() {
     mutation.reset(); deletion.reset(); setConfirm(false);
@@ -86,24 +102,14 @@ function Profile() {
   }
   const profile = data.profile;
   const visible = profile?.show_on_map ?? true;
-  return <main className="page-main app-content profile-page"><LandscapeHero title="Мой профиль"/>
+  if (mode === 'view') return <Kabinet data={data} onSettings={to => { edit(to); }} />;
+  return <main className="page-main app-content profile-page"><LandscapeHero title="Профиль и настройки"/>
     <section className="prose-page">
       <div className="mb-7 flex flex-wrap items-center justify-between gap-4">
         
-        {mode === 'view' && <Button variant="outline" onClick={edit}><Pencil className="size-4" />Редактировать</Button>}
+        {initialProfileMode(profile) === 'view' && <Button variant="ghost" onClick={cancel}><ArrowLeft className="size-4" />Мой род</Button>}
       </div>
-      {mode === 'view' ? <article aria-label="Карточка профиля" className="rounded-lg border border-border bg-card p-5 sm:p-8">
-        <div className="flex flex-col gap-5 sm:flex-row sm:items-center">
-          {data.avatarUrl ? <img src={data.avatarUrl} alt="Фото профиля" className="size-24 shrink-0 rounded-full object-cover" /> :
-            <div aria-label="Инициалы" className="flex size-24 shrink-0 items-center justify-center rounded-full bg-secondary text-3xl font-bold text-primary">{profileInitials(profile?.display_name, profile?.family_name)}</div>}
-          <div className="min-w-0 flex-1">
-            <h2 className="!mt-0 text-2xl font-bold [overflow-wrap:anywhere]">{[profile?.display_name, profile?.family_name].filter(Boolean).join(' ') || 'Участник Иронкарты'}</h2>
-            {(profile?.country || profile?.city) && <p className="mt-2 flex items-start gap-2"><MapPin className="mt-1 size-4 shrink-0 text-terra" /><span className="[overflow-wrap:anywhere]">{[profile?.country, profile?.city].filter(Boolean).join(' · ')}</span></p>}
-            <span className="mt-3 inline-flex items-center gap-2 text-sm text-primary">{visible ? <Eye className="size-4 shrink-0" /> : <EyeOff className="size-4 shrink-0" />}{visible ? 'Показан на карте' : 'Скрыт с карты'}</span>
-          </div>
-        </div>
-        {profile?.about && <div className="mt-6 border-t border-border pt-5"><h3 className="text-sm font-semibold">О себе</h3><p className="mt-2 whitespace-pre-wrap [overflow-wrap:anywhere]">{profile.about}</p></div>}
-      </article> : <>
+      <>
         <form onSubmit={submit} className="max-w-md">
           <fieldset disabled={mutation.isPending || deletion.isPending}>
             {data.avatarUrl && <img src={data.avatarUrl} alt="Фото профиля" className="mb-4 size-20 rounded-full object-cover" />}
@@ -113,7 +119,7 @@ function Profile() {
             <label className="field"><span>Город</span><input name="city" maxLength={120} defaultValue={profile?.city ?? ''} /></label>
             <label className="field"><span>О себе · до 300 символов</span><textarea name="about" maxLength={300} defaultValue={profile?.about ?? ''} className="w-full rounded-md border border-input bg-background p-3" /></label>
             <label className="field"><span>Фотография · до 2 МБ</span><input name="avatar" type="file" accept="image/jpeg,image/png,image/webp" className="min-w-0 max-w-full" /></label>
-            <label className="my-5 flex items-center gap-3"><Switch checked={show} onCheckedChange={setShow} aria-label="Показывать меня на карте" /><span>Показывать меня на карте</span></label>
+            <label id="settings-visibility" className="my-5 flex items-center gap-3"><Switch checked={show} onCheckedChange={setShow} aria-label="Показывать меня на карте" /><span>Показывать меня на карте</span></label>
             <label className="my-5 flex items-center gap-3"><Switch checked={allowMessages} onCheckedChange={setAllowMessages} aria-label="Мне можно писать"/><span>Мне можно писать</span></label>
             <label className="my-5 flex items-center gap-3"><Switch checked={emailNotifications} onCheckedChange={setEmailNotifications} aria-label="Уведомления на почту"/><span>Уведомления на почту <small className="text-muted-foreground">· скоро</small></span></label>
             <label className="consent"><input type="checkbox" required defaultChecked={data.consented || Boolean(profile?.processing_consent_at)} /><span>Согласен на обработку данных по <Link to="/privacy" className="underline">политике конфиденциальности</Link></span></label>
@@ -121,7 +127,7 @@ function Profile() {
           </fieldset>
           {mutation.error && <p role="alert" className="mt-3 text-destructive">{mutation.error.message}</p>}
         </form>
-      </>}
+      </>
       <MyLineSummary />
       <BookmarksPanel />
       <div className="mt-8 flex flex-wrap items-center justify-between gap-3">
@@ -140,10 +146,10 @@ function Profile() {
           {mark.moderation_note && <p className="mt-2 [overflow-wrap:anywhere]">Комментарий администратора: {mark.moderation_note}</p>}
         </article>;
       })}</div>
-      <Suspense fallback={<p>Загружаем список…</p>}><BlockedList/></Suspense>
-      {mode === 'edit' && <section aria-label="Опасная зона" className="mt-10 border-t border-destructive/30 pt-6">
+      <div id="settings-blocked"><Suspense fallback={<p>Загружаем список…</p>}><BlockedList/></Suspense></div>
+      {<section aria-label="Опасная зона" className="mt-10 border-t border-destructive/30 pt-6">
         <h2 className="!mt-0 text-destructive">Опасная зона</h2>
-        <DeleteMyLine />
+        <div id="settings-delete-line"><DeleteMyLine /></div>
         <p className="mb-4 mt-2">Удаление аккаунта также удалит профиль, фотографии, все ваши точки, сообщения и диалоги.</p>
         {confirm ? <div><p className="mb-4">Удалить аккаунт без возможности восстановления?</p><div className="flex flex-wrap gap-3"><Button variant="destructive" disabled={deletion.isPending || mutation.isPending} onClick={() => deletion.mutate(undefined)}>Да, удалить аккаунт</Button><Button variant="outline" disabled={deletion.isPending} onClick={() => setConfirm(false)}>Отмена</Button></div></div> : <Button variant="destructive" disabled={mutation.isPending} onClick={() => setConfirm(true)}>Удалить аккаунт</Button>}
         {deletion.error && <p role="alert" className="mt-3 text-destructive">{deletion.error.message}</p>}

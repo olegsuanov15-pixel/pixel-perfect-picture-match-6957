@@ -1425,7 +1425,7 @@ h1 {
 .header-nav { gap: 2px; }
 .nav-link { padding: 10px 15px; border-radius: 24px; font-size: 13px; }
 .notification-bell { position: relative; }
-.unread-dot { position: absolute; top: -4px; right: -7px; min-width: 16px; height: 16px; padding: 0 3px; display: grid; place-items: center; border-radius: 20px; background: var(--primary); color: var(--primary-foreground); font-size: 10px; }
+.unread-dot { position: absolute; top: -4px; right: -7px; min-width: 16px; height: 16px; padding: 0 4px; display: grid; place-items: center; border-radius: 20px; background: #C8453A; color: #fff; font-size: 10px; font-weight: 800; }
 .bottom-navigation { display: none; }
 .page-main { max-width: 1200px; padding: 24px 32px 0; }
 .app-content { padding-top: 0; }
@@ -2011,3 +2011,121 @@ button.rodo-teaser:focus-visible { outline: 2px solid #8E2A25; outline-offset: 3
 .village-monuments + .village-monuments { margin-top: 18px; }
 .village-monuments-title { font-size: 15px; font-weight: 600; margin: 0 0 8px; }
 .village-monuments-note { margin-top: 10px; font-size: 12px; color: var(--muted-foreground); }
+
+/* ---------- Кабинет «Мой род» (/profile) ---------- */
+.kabinet { --kab-ink: #1F1D1A; --kab-text: #4A453E; --kab-muted: #6B655C; --kab-card: #FBF8F2; --kab-line: #E5DDD0; --kab-rule: #ECE4D7; --kab-maroon: #7E1F1F; --kab-new: #C8453A; font-family: Manrope, system-ui, sans-serif; color: var(--kab-ink); max-width: 1240px; margin: 0 auto; padding: 24px 32px 48px; }
+.kabinet a { color: var(--kab-maroon); }
+.kab-hero { position: relative; overflow: hidden; border-radius: 20px; padding: 48px 48px 40px; min-height: 260px; box-sizing: border-box; color: #fff; display: flex; align-items: flex-end; justify-content: space-between; gap: 32px; flex-wrap: wrap; isolation: isolate; }
+.kab-hero > img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: center 40%; z-index: -2; }
+.kab-hero::before { content: ""; position: absolute; inset: 0; z-index: -1; background: linear-gradient(90deg, rgba(24,20,16,.86) 0%, rgba(24,20,16,.55) 55%, rgba(24,20,16,.2) 100%); }
+.kab-hero-person { display: flex; gap: 24px; align-items: center; min-width: 0; }
+.kab-avatar { width: 92px; height: 92px; border-radius: 50%; flex: none; object-fit: cover; background: #F4EFE6; color: var(--kab-maroon); display: flex; align-items: center; justify-content: center; font-size: 34px; font-weight: 800; }
+.kab-hero-text { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.kab-hero h1 { margin: 0; font-size: 46px; line-height: 1.05; font-weight: 800; color: #fff; overflow-wrap: anywhere; }
+.kab-hero-meta { margin: 0; font-size: 17px; opacity: .94; }
+.kab-hero-meta > span + span::before { content: " · "; }
+.kab-hero-meta a, .kab-hero-meta .kab-inline-link { color: #fff; font-weight: 700; }
+.kab-hero .kab-hero-edit { background: transparent; color: #fff; border-color: rgba(255,255,255,.6); }
+.kab-hero .kab-hero-edit:hover { background: rgba(255,255,255,.12); color: #fff; }
+.kab-btn { border-radius: 999px; height: auto; min-height: 44px; padding: 10px 20px; font-size: 15px; font-weight: 700; }
+.kabinet .kab-btn-primary { background: var(--kab-maroon); color: #fff; border: 0; }
+.kabinet .kab-btn-primary:hover { background: #5C1414; color: #fff; }
+.kabinet .kab-btn-ghost { background: transparent; color: var(--kab-ink); border: 1px solid #D6CCBC; font-weight: 600; }
+.kabinet .kab-btn-ghost:hover { background: #F4EFE6; color: var(--kab-ink); }
+.kab-inline-link { background: none; border: 0; padding: 0; font: inherit; color: var(--kab-maroon); text-decoration: underline; cursor: pointer; }
+.kab-grid { display: grid; grid-template-columns: minmax(0, 1.65fr) minmax(0, 1fr); gap: 24px; margin-top: 24px; align-items: start; }
+.kab-card { background: var(--kab-card); border: 1px solid var(--kab-line); border-radius: 20px; padding: 28px; display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+.kab-full { grid-column: 1 / -1; }
+.kab-card h2 { margin: 0; font-size: 24px; font-weight: 800; line-height: 1.2; color: var(--kab-ink); }
+.kab-card p { margin: 0; font-size: 15px; line-height: 1.55; color: var(--kab-text); }
+.kab-card-head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; flex-wrap: wrap; }
+.kab-card-head a { font-size: 14px; font-weight: 600; }
+.kabinet .kab-muted { font-size: 13px; color: var(--kab-muted); display: flex; align-items: center; gap: 6px; }
+.kab-lock { width: 13px; height: 13px; flex: none; }
+.kab-actions { display: flex; gap: 12px; flex-wrap: wrap; }
+/* Входящие */
+.kab-inbox { padding: 20px 28px 8px; gap: 8px; }
+.kab-inbox h2 { font-size: 20px; }
+.kab-inbox ul { list-style: none; margin: 0; padding: 0; }
+.kab-inbox li { display: flex; align-items: center; gap: 14px; padding: 12px 0; border-top: 1px solid var(--kab-rule); flex-wrap: wrap; }
+.kab-new-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--kab-new); flex: none; }
+.kab-face { width: 40px; height: 40px; border-radius: 50%; flex: none; object-fit: cover; background: #F3E4E0; color: var(--kab-maroon); display: flex; align-items: center; justify-content: center; font-size: 14px; font-weight: 800; }
+.kab-face.is-green { background: #E4EEE2; color: #4F7A4A; }
+.kab-inbox-text { flex: 1 1 320px; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.kab-inbox-text strong { font-size: 15px; font-weight: 700; overflow-wrap: anywhere; }
+.kab-inbox-text small { font-size: 13px; color: var(--kab-muted); }
+.kab-when-phone { display: none; }
+.kab-when { font-size: 13px; color: #6F685E; flex: none; }
+.kab-inbox-actions { display: flex; gap: 8px; }
+.kab-inbox-actions .kab-btn { min-height: 40px; padding: 8px 16px; font-size: 14px; }
+/* Мой род */
+.kab-summary { font-size: 15px; }
+.kab-circle-wrap { background: #F4EFE6; border-radius: 16px; display: flex; justify-content: center; padding: 8px; }
+.kabinet-circle { display: block; width: 100%; max-width: 520px; padding: 0; gap: 0; }
+.kabinet-circle .rodo-svg-mini { max-height: 360px; }
+/* Моя линия */
+.kabinet-line { gap: 0; padding: 4px 0 0; font-size: 15px; }
+.kab-hint { background: #F4EFE6; border-radius: 12px; padding: 14px; font-size: 14px; }
+.kab-wide-button { width: 100%; }
+/* По миру */
+.kab-map { height: 220px; border-radius: 16px; overflow: hidden; }
+.kab-map .world-map { height: 100%; aspect-ratio: auto; border: 0; border-radius: 0; }
+.kab-stats { display: flex; gap: 32px; flex-wrap: wrap; }
+.kab-stats > div { display: flex; flex-direction: column; min-width: 0; max-width: 260px; }
+.kab-stats strong { font-size: 28px; font-weight: 800; line-height: 1.15; overflow-wrap: anywhere; }
+.kab-stats span { font-size: 13px; color: var(--kab-muted); }
+.kabinet .kab-own-mark { font-size: 14px; }
+/* Родовое село */
+.kab-village { padding: 0; overflow: hidden; gap: 0; }
+.kab-village-head { position: relative; height: 120px; display: flex; align-items: flex-end; padding: 16px 24px; isolation: isolate; }
+.kab-village-head img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: center 20%; z-index: -2; }
+.kab-village-head::before { content: ""; position: absolute; inset: 0; z-index: -1; background: rgba(24,20,16,.7); }
+.kab-village-head h2 { color: #fff; }
+.kab-village-body { padding: 20px 24px 24px; display: flex; flex-direction: column; gap: 10px; }
+.kab-village-body p { font-size: 14px; }
+.kab-strong-link { font-weight: 700; font-size: 14px; }
+/* Возможное родство */
+.kab-soon { border-style: dashed; border-color: #CFC4B2; padding: 24px 28px; }
+.kab-soon h2 { font-size: 20px; }
+.kab-soon-badge { font-size: 12px; font-weight: 700; color: var(--kab-maroon); background: #F3E4E0; border-radius: 6px; padding: 3px 8px; vertical-align: middle; }
+.kab-soon p { max-width: 760px; font-size: 14px; }
+/* Ссылки настроек */
+.kab-footer { margin-top: 32px; padding-top: 20px; border-top: 1px solid #E0D7C8; display: flex; gap: 24px; flex-wrap: wrap; font-size: 14px; }
+.kab-footer a, .kab-footer button { background: none; border: 0; padding: 0; font: inherit; color: var(--kab-maroon); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+@media (max-width: 860px) {
+  .kabinet { padding: 12px 12px 96px; }
+  .kab-hero { padding: 72px 20px 20px; border-radius: 18px; flex-direction: column; align-items: stretch; gap: 16px; min-height: 0; }
+  .kab-hero-person { flex-direction: column; align-items: flex-start; gap: 12px; }
+  .kab-avatar { width: 64px; height: 64px; font-size: 24px; }
+  .kab-hero h1 { font-size: 32px; }
+  .kab-hero-meta { font-size: 15px; line-height: 1.45; }
+  .kab-hero-meta > span { display: block; }
+  .kab-hero-meta > span + span::before { content: none; }
+  .kab-hero-meta > span:not(:first-child)::first-letter { text-transform: uppercase; }
+  .kab-hero .kab-hero-edit { width: 100%; }
+  .kab-grid { grid-template-columns: minmax(0, 1fr); gap: 12px; margin-top: 12px; }
+  .kab-card { padding: 18px 16px; border-radius: 18px; gap: 12px; }
+  .kab-card h2 { font-size: 20px; }
+  .kab-inbox { padding: 16px 16px 6px; }
+  .kab-inbox h2 { font-size: 18px; }
+  .kab-inbox li { gap: 10px 12px; }
+  .kab-inbox .kab-new-dot { display: none; }
+  .kab-inbox-text { flex: 1 1 0; }
+  .kab-when { display: none; }
+  .kab-when-phone { display: inline; }
+  .kab-inbox-actions { flex: 1 1 100%; }
+  .kab-inbox-actions .kab-btn { flex: 1; min-height: 44px; font-size: 15px; }
+  .kab-actions { flex-direction: column; }
+  .kab-actions .kab-btn { width: 100%; }
+  .kab-map { height: 160px; border-radius: 14px; }
+  .kab-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+  .kab-stats strong { font-size: 22px; }
+  .kab-stats span { font-size: 12px; }
+  .kab-village { padding: 0; }
+  .kab-village-head { height: 100px; padding: 14px 16px; }
+  .kab-village-body { padding: 14px 16px 18px; }
+  .kab-soon { padding: 16px; }
+  .kab-footer { flex-direction: column; gap: 0; margin-top: 8px; padding: 8px 4px 0; border-top: 0; font-size: 15px; }
+  .kab-footer a, .kab-footer button { padding: 12px 0; border-bottom: 1px solid #E0D7C8; text-align: left; text-decoration: none; width: 100%; }
+  .kab-footer > :last-child { border-bottom: 0; }
+}

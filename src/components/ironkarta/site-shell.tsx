@@ -41,7 +41,7 @@ export function SiteHeader() {
           История
         </Link>
         <Link to="/profile" className="nav-link">
-          Профиль
+          Мой род
         </Link>
       </nav>
       <div className="header-account"><NotificationBell/><AccountMenu/></div>
