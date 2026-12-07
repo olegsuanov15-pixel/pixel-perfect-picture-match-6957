@@ -1,27 +1,368 @@
-import { createFileRoute,useNavigate } from '@tanstack/react-router';
-import { useSuspenseQuery,useQuery,useMutation,useQueryClient } from '@tanstack/react-query';
-import { useServerFn } from '@tanstack/react-start';
-import { useEffect,useRef,useState } from 'react';
-import { ArrowLeft,Send,ShieldBan,MessageCircle } from 'lucide-react';
-import { Button } from '@/components/ui/button';
-import { pageHead } from '@/data/demo';
-import { inboxQuery,threadQuery } from '@/lib/messaging-query';
-import { decideConversation,sendMessage,setBlock,readConversation } from '@/lib/messaging.functions';
-import { canSendInConversation,type Conversation } from '@/lib/messaging-rules';
-import { useParticipant } from '@/hooks/use-participant';
-import { profileInitials } from '@/lib/profile-view';
-import { ReportDialog } from '@/components/messaging/report-dialog';
-export const Route=createFileRoute('/_authenticated/messages')({head:()=>pageHead('Сообщения','Личные диалоги и запросы на переписку участников Иронкарты.'),validateSearch:(s:Record<string,unknown>):{conversation?:string}=>typeof s['conversation']==='string'?{conversation:s['conversation']}:{},loader:async({context})=>{await context.queryClient.ensureQueryData(inboxQuery());},component:Messages});
-function Face({row}:{row:Conversation}){return row.avatarUrl?<img src={row.avatarUrl} alt="" className="size-10 shrink-0 rounded-full object-cover"/>:<span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-secondary text-primary">{profileInitials(row.name,row.family)}</span>;}
-function Messages(){const {data}=useSuspenseQuery(inboxQuery());const {user}=useParticipant();const {conversation}=Route.useSearch();const navigate=useNavigate();const [tab,setTab]=useState<'dialogs'|'requests'>('dialogs');
- const requests=data.filter(c=>c.status==='pending'&&c.recipient_id===user?.id);const dialogs=data.filter(c=>!(c.status==='pending'&&c.recipient_id===user?.id));const rows=tab==='requests'?requests:dialogs;const selected=data.find(c=>c.id===conversation);
- return <main className="page-main"><div className="mb-5 flex flex-wrap items-center justify-between gap-3"><h1 className="font-serif text-3xl">Сообщения</h1><div className="flex gap-2" role="tablist" aria-label="Сообщения"><Button role="tab" aria-selected={tab==='dialogs'} variant={tab==='dialogs'?'default':'outline'} onClick={()=>setTab('dialogs')}>Диалоги · {dialogs.length}</Button><Button role="tab" aria-selected={tab==='requests'} variant={tab==='requests'?'default':'outline'} onClick={()=>setTab('requests')}>Запросы · {requests.length}</Button></div></div><div className="messaging-layout"><aside className={`messaging-list ${selected?'messaging-list-hidden':''}`} aria-label="Список диалогов">{!rows.length&&<p className="p-5 text-muted-foreground">{tab==='requests'?'Новых запросов нет.':'Диалогов пока нет.'}</p>}{rows.map(c=><Button key={c.id} variant="ghost" className={`h-auto w-full justify-start gap-3 rounded-none border-b border-border p-4 text-left ${selected?.id===c.id?'bg-secondary':''}`} onClick={()=>void navigate({to:'/messages',search:{conversation:c.id}})}><Face row={c}/><span className="min-w-0 flex-1"><span className="flex items-start justify-between gap-2"><strong className="truncate">{[c.name,c.family].filter(Boolean).join(' ')||'Участник Иронкарты'}</strong><time className="shrink-0 text-xs text-muted-foreground">{new Date(c.updated_at).toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'})}</time></span><span className="block truncate text-xs text-muted-foreground">{c.city}</span><span className="block truncate text-sm font-normal text-muted-foreground">{c.last_body}</span></span>{c.unread>0&&<span aria-label={`${c.unread} непрочитанных`} className="rounded-full bg-primary px-2 py-0.5 text-xs text-primary-foreground">{c.unread}</span>}</Button>)}</aside>{selected?<Chat key={selected.id} row={selected} onBack={()=>void navigate({to:'/messages',search:{}})}/>:<section className="messaging-empty"><MessageCircle className="size-10 text-muted-foreground"/><p>Нет открытого диалога</p></section>}</div></main>;
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { useMutation, useQuery, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
+import { useServerFn } from "@tanstack/react-start";
+import { Fragment, useEffect, useMemo, useRef, useState } from "react";
+import { ArrowLeft, ArrowRight } from "lucide-react";
+import { pageHead } from "@/data/demo";
+import { inboxQuery, threadQuery } from "@/lib/messaging-query";
+import { decideConversation, readConversation, sendMessage, setBlock } from "@/lib/messaging.functions";
+import { canSendInConversation, type Conversation } from "@/lib/messaging-rules";
+import { useParticipant } from "@/hooks/use-participant";
+import { profileInitials } from "@/lib/profile-view";
+import { ReportDialog } from "@/components/messaging/report-dialog";
+import { myLineQuery } from "@/lib/my-line";
+import { catalogQuery, familyQuery } from "@/lib/catalog-query";
+import {
+  acceptedNote,
+  avatarTone,
+  commonAncestor,
+  dayLabel,
+  listWhen,
+  messageTime,
+  peerName,
+  rodGenitive,
+} from "@/lib/messaging-view";
+
+export const Route = createFileRoute("/_authenticated/messages")({
+  head: () => pageHead("Сообщения", "Личные диалоги и запросы на переписку участников Иронкарты."),
+  validateSearch: (s: Record<string, unknown>): { conversation?: string } =>
+    typeof s["conversation"] === "string" ? { conversation: s["conversation"] } : {},
+  loader: async ({ context }) => {
+    await context.queryClient.ensureQueryData(inboxQuery());
+  },
+  component: Messages,
+});
+
+const PHONE = "(max-width: 860px)";
+function usePhone() {
+  const [phone, setPhone] = useState(false);
+  useEffect(() => {
+    const query = window.matchMedia(PHONE);
+    const update = () => setPhone(query.matches);
+    update();
+    query.addEventListener("change", update);
+    return () => query.removeEventListener("change", update);
+  }, []);
+  return phone;
 }
-function Chat({row,onBack}:{row:Conversation;onBack:()=>void}){const {user}=useParticipant();const qc=useQueryClient();const {data,error}=useQuery(threadQuery(row.id));const [body,setBody]=useState('');const end=useRef<HTMLDivElement>(null);const send=useServerFn(sendMessage);const decide=useServerFn(decideConversation);const block=useServerFn(setBlock);const read=useServerFn(readConversation);
- const refresh=()=>{void qc.invalidateQueries({queryKey:['messages']});};const sending=useMutation({mutationFn:send,onSuccess:()=>{setBody('');refresh();}});const decision=useMutation({mutationFn:decide,onSuccess:refresh});const blocking=useMutation({mutationFn:block,onSuccess:refresh});
- const lastId=data?.messages.at(-1)?.id;
- useEffect(()=>{if(!data)return;end.current?.scrollIntoView({block:'nearest'});if(data.messages.some(m=>m.sender_id!==user?.id&&Date.parse(m.created_at)>Date.parse(data.reads.find(r=>r.user_id===user?.id)?.read_at??'1970-01-01')))void read({data:{id:row.id}}).then(refresh).catch(()=>{});},[lastId,row.id,user?.id,data?.reads.find(r=>r.user_id===user?.id)?.read_at]);
- const canSend=canSendInConversation(row.status,row.blocked,row.banned);const peerRead=data?.reads.find(r=>r.user_id===row.peer_id)?.read_at;
- function submit(){if(body.trim()&&!sending.isPending&&canSend)sending.mutate({data:{id:row.id,body}});}
- return <section className="messaging-chat" aria-label="Окно чата"><header className="flex flex-wrap items-center gap-3 border-b border-border p-4"><Button variant="ghost" size="icon" aria-label="Назад к диалогам" onClick={onBack}><ArrowLeft/></Button><Face row={row}/><div className="min-w-0 flex-1"><h2 className="font-semibold [overflow-wrap:anywhere]">{[row.name,row.family].filter(Boolean).join(' ')||'Участник Иронкарты'}</h2><p className="text-sm text-muted-foreground">{row.city}</p></div><ReportDialog id={row.id}/><Button variant="ghost" title="Заблокировать" aria-label="Заблокировать" disabled={blocking.isPending||row.blocked} onClick={()=>{if(window.confirm('Заблокировать этого участника?'))blocking.mutate({data:{target:row.peer_id,blocked:true}});}}><ShieldBan className="size-4"/></Button></header><div className="chat-scroll" aria-label="Сообщения диалога">{error&&<p role="alert" className="text-destructive">{error.message}</p>}{!data&&!error&&<p>Загружаем…</p>}{data?.messages.map(m=>{const own=m.sender_id===user?.id;return <article key={m.id} className={`chat-message ${own?'chat-message-own':''}`}><p className="whitespace-pre-wrap [overflow-wrap:anywhere]">{m.body}</p><div className="mt-1 flex items-center justify-end gap-2 text-xs"><time className="text-muted-foreground">{new Date(m.created_at).toLocaleString('ru-RU',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})}</time>{own&&peerRead&&Date.parse(peerRead)>=Date.parse(m.created_at)&&<span className="text-primary">Прочитано</span>}{!own&&<ReportDialog id={row.id} message={m.id} iconOnly/>}</div></article>;})}<div ref={end}/></div>{row.status==='pending'&&row.recipient_id===user?.id&&!row.blocked&&!row.banned?<div className="flex flex-wrap gap-3 border-t border-border p-4"><Button disabled={decision.isPending} onClick={()=>decision.mutate({data:{id:row.id,decision:'accepted'}})}>Принять</Button><Button variant="outline" disabled={decision.isPending} onClick={()=>decision.mutate({data:{id:row.id,decision:'declined'}})}>Отклонить</Button><ReportDialog id={row.id}/></div>:!canSend?<p className="border-t border-border p-4 text-sm text-muted-foreground">{row.banned?'Участник заблокирован на сайте':row.blocked?'Переписка заблокирована':row.status==='declined'?'Запрос не принят':'Запрос отправлен · ожидает принятия'}</p>:<form className="border-t border-border p-4" onSubmit={e=>{e.preventDefault();submit();}}><div className="flex items-end gap-3"><textarea aria-label="Сообщение" maxLength={2000} value={body} onChange={e=>setBody(e.target.value)} onKeyDown={e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.nativeEvent.isComposing&&window.matchMedia('(pointer:fine)').matches){e.preventDefault();submit();}}} className="max-h-40 min-h-14 min-w-0 flex-1 resize-y rounded-md border border-input bg-background p-3"/><Button type="submit" size="icon" aria-label="Отправить сообщение" disabled={sending.isPending||!body.trim()}><Send/></Button></div><p className="mt-1 text-right text-xs text-muted-foreground">{body.length} / 2000</p></form>}{(sending.error||decision.error||blocking.error)&&<p role="alert" className="px-4 pb-3 text-destructive">{(sending.error||decision.error||blocking.error)?.message}</p>}</section>;
+
+function Face({ row, size }: { row: Conversation; size: "list" | "head" }) {
+  const cls = `msg-face msg-face-${size}`;
+  return row.avatarUrl ? (
+    <img src={row.avatarUrl} alt="" className={cls} />
+  ) : (
+    <span className={`${cls} ${avatarTone(row.peer_id)}`} aria-hidden="true">
+      {profileInitials(row.name, row.family)}
+    </span>
+  );
+}
+
+/** Адрес страницы рода собеседника: из профиля, иначе точное совпадение названия в каталоге. */
+function useFamilySlug(row: Conversation) {
+  const { data } = useQuery({ ...catalogQuery(), enabled: !row.family_slug && Boolean(row.family) });
+  if (row.family_slug) return row.family_slug;
+  const name = row.family.trim();
+  return data?.allFamilies.find((family) => family.name === name)?.slug ?? null;
+}
+
+/** «род Суановых · Москва», род ссылкой на страницу фамилии. */
+function PeerMeta({ row, ancestor, capital }: { row: Conversation; ancestor?: string | null; capital?: boolean }) {
+  const slug = useFamilySlug(row);
+  const family = row.family.trim();
+  const rod = family ? (
+    <span>
+      {capital ? "Род" : "род"}{" "}
+      {slug ? (
+        <Link to="/surname/$slug" params={{ slug }} className="msg-rod-link" onClick={(event) => event.stopPropagation()}>
+          {rodGenitive(family)}
+        </Link>
+      ) : (
+        rodGenitive(family)
+      )}
+    </span>
+  ) : null;
+  const parts = [rod, row.city.trim() ? <span>{row.city.trim()}</span> : null, ancestor ? <span>общий предок: {ancestor}</span> : null].filter(Boolean);
+  if (!parts.length) return null;
+  return (
+    <span className="msg-meta">
+      {parts.map((part, index) => (
+        <Fragment key={index}>
+          {index > 0 && " · "}
+          {part}
+        </Fragment>
+      ))}
+    </span>
+  );
+}
+
+/**
+ * «Общий предок»: только когда линии есть у обоих (своя — из «Моей линии», у собеседника — флаг has_line
+ * в принятом диалоге) и обе фамилии сходятся у предка-человека на одобренной схеме рода.
+ */
+function useCommonAncestor(row: Conversation) {
+  const { user } = useParticipant();
+  const mine = useQuery({ ...myLineQuery(user?.id ?? ""), enabled: Boolean(user) && row.has_line === true });
+  const mySlug = mine.data?.familySlug ?? null;
+  const peerSlug = useFamilySlug(row);
+  const bothLines = row.has_line === true && (mine.data?.people.length ?? 0) > 0;
+  const lineage = useQuery({ ...familyQuery(mySlug ?? ""), enabled: bothLines && Boolean(mySlug && peerSlug) });
+  return bothLines ? commonAncestor(lineage.data?.lineage, mySlug, peerSlug) : null;
+}
+
+function Messages() {
+  const { data } = useSuspenseQuery(inboxQuery());
+  const { user } = useParticipant();
+  const { conversation } = Route.useSearch();
+  const navigate = useNavigate();
+  const phone = usePhone();
+  const requests = data.filter((c) => c.status === "pending" && c.recipient_id === user?.id);
+  const dialogs = data.filter((c) => !(c.status === "pending" && c.recipient_id === user?.id));
+  const opened = data.find((c) => c.id === conversation);
+  const [tab, setTab] = useState<"dialogs" | "requests">(
+    opened && requests.includes(opened) ? "requests" : !dialogs.length && requests.length ? "requests" : "dialogs",
+  );
+  const rows = tab === "requests" ? requests : dialogs;
+  // На компьютере последний диалог открыт сразу; на телефоне — список, диалог по нажатию.
+  const selected = opened ?? (phone ? undefined : rows[0]);
+  const open = (id?: string) => void navigate({ to: "/messages", search: id ? { conversation: id } : {}, replace: !id });
+
+  return (
+    <main className="page-main msg-page">
+      <div className="msg-title">
+        <h1>Сообщения</h1>
+        <p>Писать можно только тем, кто принял ваш запрос</p>
+      </div>
+      <div className={`msg-card ${selected && phone ? "msg-card-chat" : ""}`}>
+        <aside className="msg-aside" aria-label="Список диалогов">
+          <div className="msg-tabs" role="tablist" aria-label="Сообщения">
+            <button type="button" role="tab" aria-selected={tab === "dialogs"} onClick={() => setTab("dialogs")}>
+              Диалоги · {dialogs.length}
+            </button>
+            <button type="button" role="tab" aria-selected={tab === "requests"} onClick={() => setTab("requests")}>
+              Запросы · {requests.length}
+              {requests.length > 0 && <span className="msg-dot" aria-label="есть новые запросы" />}
+            </button>
+          </div>
+          {!rows.length && (
+            <p className="msg-empty">{tab === "requests" ? "Новых запросов нет." : "Диалогов пока нет."}</p>
+          )}
+          <ul className="msg-list">
+            {rows.map((row) => (
+              <li key={row.id}>
+                <div className={`msg-row ${selected?.id === row.id ? "is-active" : ""} ${row.unread > 0 ? "is-unread" : ""}`}>
+                  <Face row={row} size="list" />
+                  <span className="msg-row-text">
+                    <span className="msg-row-top">
+                      <button type="button" className="msg-row-open" onClick={() => open(row.id)}>
+                        {peerName(row)}
+                      </button>
+                      <time>{listWhen(row.last_at ?? row.updated_at)}</time>
+                    </span>
+                    <PeerMeta row={row} />
+                    <span className="msg-row-last">
+                      {row.status === "pending" && row.recipient_id !== user?.id
+                        ? "Запрос отправлен · ждёт ответа"
+                        : row.status === "declined"
+                          ? "Запрос не принят"
+                          : `${row.last_from_me ? "Вы: " : ""}${row.last_body ?? ""}`}
+                    </span>
+                  </span>
+                  {row.unread > 0 && (
+                    <span className="msg-unread" aria-label={`${row.unread} непрочитанных`}>
+                      {row.unread}
+                    </span>
+                  )}
+                </div>
+              </li>
+            ))}
+          </ul>
+          <p className="msg-hint-phone">Писать можно только тем, кто принял ваш запрос.</p>
+        </aside>
+        {selected ? (
+          <Chat key={selected.id} row={selected} phone={phone} onBack={() => open()} />
+        ) : (
+          !phone && (
+            <section className="msg-chat msg-chat-empty">
+              <p>{tab === "requests" ? "Новых запросов нет." : "Диалогов пока нет. Написать можно участнику с отметкой на карте."}</p>
+            </section>
+          )
+        )}
+      </div>
+    </main>
+  );
+}
+
+function Chat({ row, phone, onBack }: { row: Conversation; phone: boolean; onBack: () => void }) {
+  const { user } = useParticipant();
+  const qc = useQueryClient();
+  const { data, error } = useQuery(threadQuery(row.id));
+  const [body, setBody] = useState("");
+  const end = useRef<HTMLDivElement>(null);
+  const send = useServerFn(sendMessage);
+  const decide = useServerFn(decideConversation);
+  const block = useServerFn(setBlock);
+  const read = useServerFn(readConversation);
+  const refresh = () => void qc.invalidateQueries({ queryKey: ["messages"] });
+  const sending = useMutation({
+    mutationFn: send,
+    onSuccess: () => {
+      setBody("");
+      refresh();
+    },
+  });
+  const decision = useMutation({ mutationFn: decide, onSuccess: refresh });
+  const blocking = useMutation({ mutationFn: block, onSuccess: refresh });
+  const ancestor = useCommonAncestor(row);
+  const myRead = data?.reads.find((r) => r.user_id === user?.id)?.read_at;
+  const lastId = data?.messages.at(-1)?.id;
+
+  useEffect(() => {
+    if (!data) return;
+    end.current?.scrollIntoView({ block: "nearest" });
+    const fresh = data.messages.some(
+      (m) => m.sender_id !== user?.id && Date.parse(m.created_at) > Date.parse(myRead ?? "1970-01-01"),
+    );
+    if (fresh) void read({ data: { id: row.id } }).then(refresh).catch(() => {});
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [lastId, row.id, user?.id, myRead]);
+
+  const canSend = canSendInConversation(row.status, row.blocked, row.banned);
+  const peerRead = data?.reads.find((r) => r.user_id === row.peer_id)?.read_at;
+  const note = acceptedNote(row, user?.id);
+  const incoming = row.status === "pending" && row.recipient_id === user?.id && !row.blocked && !row.banned;
+  const days = useMemo(() => data?.messages.map((m) => dayLabel(m.created_at)) ?? [], [data]);
+  function submit() {
+    if (body.trim() && !sending.isPending && canSend) sending.mutate({ data: { id: row.id, body } });
+  }
+
+  return (
+    <section className={`msg-chat ${phone ? "msg-chat-phone" : ""}`} aria-label="Окно чата">
+      <header className="msg-chat-head">
+        {phone && (
+          <button type="button" className="msg-back" aria-label="Назад к сообщениям" onClick={onBack}>
+            <ArrowLeft />
+          </button>
+        )}
+        <Face row={row} size="head" />
+        <div className="msg-chat-who">
+          <h2>{peerName(row)}</h2>
+          <PeerMeta row={row} ancestor={ancestor} capital />
+        </div>
+        <div className="msg-chat-actions">
+          <span className="msg-chat-report">
+            <ReportDialog id={row.id} iconOnly />
+          </span>
+          <button
+            type="button"
+            className="msg-block"
+            disabled={blocking.isPending || row.blocked}
+            onClick={() => {
+              if (window.confirm(`Заблокировать ${peerName(row)}? Переписка с этим участником закроется.`))
+                blocking.mutate({ data: { target: row.peer_id, blocked: true } });
+            }}
+          >
+            {row.blocked ? "Заблокирован" : "Заблокировать"}
+          </button>
+        </div>
+      </header>
+      <div className="msg-scroll" aria-label="Сообщения диалога">
+        {error && (
+          <p role="alert" className="msg-error">
+            {error.message}
+          </p>
+        )}
+        {!data && !error && <p className="msg-day">Загружаем…</p>}
+        {data?.messages.map((m, index) => {
+          const own = m.sender_id === user?.id;
+          const newDay = index === 0 || days[index] !== days[index - 1];
+          return (
+            <Fragment key={m.id}>
+              {newDay && <p className="msg-day">{index === 0 && note ? `${days[index]} · ${note}` : days[index]}</p>}
+              <article className={`msg-bubble ${own ? "is-own" : ""}`}>
+                <p className="msg-bubble-text">{m.body}</p>
+                <p className="msg-bubble-time">
+                  <time dateTime={m.created_at}>{messageTime(m.created_at)}</time>
+                  {own && peerRead && Date.parse(peerRead) >= Date.parse(m.created_at) && " · прочитано"}
+                  {!own && <ReportDialog id={row.id} message={m.id} iconOnly />}
+                </p>
+              </article>
+            </Fragment>
+          );
+        })}
+        <div ref={end} />
+      </div>
+      {incoming ? (
+        <div className="msg-decide">
+          <p>{peerName(row)} хочет познакомиться. Писать друг другу можно будет после того, как вы примете запрос.</p>
+          <div>
+            <button
+              type="button"
+              className="msg-btn msg-btn-primary"
+              disabled={decision.isPending}
+              onClick={() => decision.mutate({ data: { id: row.id, decision: "accepted" } })}
+            >
+              Принять
+            </button>
+            <button
+              type="button"
+              className="msg-btn"
+              disabled={decision.isPending}
+              onClick={() => decision.mutate({ data: { id: row.id, decision: "declined" } })}
+            >
+              Отклонить
+            </button>
+          </div>
+        </div>
+      ) : !canSend ? (
+        <p className="msg-closed">
+          {row.banned
+            ? "Участник заблокирован на сайте"
+            : row.blocked
+              ? "Переписка заблокирована"
+              : row.status === "declined"
+                ? "Запрос не принят"
+                : "Запрос отправлен · ждёт ответа"}
+        </p>
+      ) : (
+        <form
+          className="msg-form"
+          onSubmit={(event) => {
+            event.preventDefault();
+            submit();
+          }}
+        >
+          <label htmlFor="msg-body" className="sr-only">
+            Сообщение
+          </label>
+          <textarea
+            id="msg-body"
+            rows={1}
+            maxLength={2000}
+            placeholder={phone ? "Сообщение" : "Написать сообщение"}
+            value={body}
+            onChange={(event) => setBody(event.target.value)}
+            onKeyDown={(event) => {
+              if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing && window.matchMedia("(pointer:fine)").matches) {
+                event.preventDefault();
+                submit();
+              }
+            }}
+          />
+          <button
+            type="submit"
+            className="msg-send"
+            aria-label="Отправить сообщение"
+            disabled={sending.isPending || !body.trim()}
+          >
+            {phone ? <ArrowRight aria-hidden="true" /> : "Отправить"}
+          </button>
+        </form>
+      )}
+      {(sending.error || decision.error || blocking.error) && (
+        <p role="alert" className="msg-error">
+          {(sending.error || decision.error || blocking.error)?.message}
+        </p>
+      )}
+    </section>
+  );
 }
