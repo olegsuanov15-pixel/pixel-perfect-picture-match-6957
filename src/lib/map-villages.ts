@@ -9,6 +9,8 @@ export type MapVillage = {
   latitude: number;
   longitude: number;
   families: VillageFamily[];
+  /** Подпись к точке, если источник не уточняет, какое из двух сёл («Верхний или Нижний, по источнику не ясно»). */
+  note?: string;
 };
 
 export type VillageEntry = {
@@ -16,7 +18,11 @@ export type VillageEntry = {
   latitude: number;
   longitude: number;
   family: VillageFamily;
+  /** Название без «Верхний/Нижний», а сёл два: точка стоит посередине. */
+  uncertain?: boolean;
 };
+
+export const UNCERTAIN_NOTE = "Верхний или Нижний, по источнику не ясно";
 
 /** Запись родового села, которую нельзя поставить на карту: нет координат или неясно, какое из двух сёл. */
 export type UnplacedVillage = { name: string; family: string; ambiguous: boolean };
@@ -55,7 +61,8 @@ export function villageEntries(
     for (const raw of row.home_villages ?? []) {
       const origin = raw.split("→")[0] ?? "";
       for (const place of homePlaces(origin, row.region ?? "")) {
-        if (place.center) entries.push({ name: place.name, ...place.center, family });
+        if (place.center)
+          entries.push({ name: place.name, ...place.center, family, ...(place.ambiguous ? { uncertain: true } : {}) });
         else unplaced.push({ name: place.name, family: family.name, ambiguous: place.ambiguous });
       }
     }
@@ -86,6 +93,7 @@ export function groupVillages(entries: readonly VillageEntry[]): MapVillage[] {
       latitude: entry.latitude,
       longitude: entry.longitude,
       families: [entry.family],
+      ...(entry.uncertain ? { note: UNCERTAIN_NOTE } : {}),
     });
   }
   const used = new Set<string>();

@@ -97,11 +97,13 @@ function MapHome() {
     longitude: village.longitude,
     note: village.families.map((family) => family.name).join(", "),
     families: village.families.map(({ name, slug }) => ({ name, slug })),
+    ...(village.note ? { caption: village.note } : {}),
   }));
   // Покинутые сёла («Потерянная Осетия»): совпавшее с уже стоящим селением помечает его точку, остальные — свои точки.
   const abandonedData = useQuery({ ...abandonedQuery(), enabled: mode === "settlements" });
   const abandonedAll = (abandonedData.data ?? []).filter((item) => matchesAbandoned(item, q));
-  const { byPoint: abandonedAt, standalone: abandonedOwn } = matchAbandoned(villagePins, abandonedAll);
+  // Точка «Верхний или Нижний» стоит между двумя сёлами: с покинутым селом по названию её не сводим.
+  const { byPoint: abandonedAt, standalone: abandonedOwn } = matchAbandoned(villagePins.filter((pin) => !pin.caption), abandonedAll);
   const settlementPins: MapPoint[] = [
     ...villagePins
       .map((pin) => (abandonedAt.has(pin.id) ? { ...pin, abandoned: abandonedAt.get(pin.id)!.state } : pin))
@@ -395,6 +397,7 @@ function MapHome() {
           <div className="selected-point-row village-card">
             <span className="min-w-0">
               <strong>{selectedVillage.name}</strong>
+              {selectedVillage.note && <small className="village-note">{selectedVillage.note}</small>}
               <small>
                 <MapPin />
                 {familiesLabel(selectedVillage.families.length)}
@@ -591,6 +594,7 @@ function MapHome() {
                 <button key={village.id} type="button" className="app-list-row" data-point={village.id} onClick={() => void navigate({ search: (prev) => ({ ...prev, point: village.id }) })}>
                   <span className="list-copy">
                     <strong>{village.name}</strong>
+                    {village.note && <small>{village.note}</small>}
                     <small>{familiesLabel(village.families.length)}: {village.families.map((family) => family.name).join(", ")}</small>
                   </span>
                   <ChevronRight />

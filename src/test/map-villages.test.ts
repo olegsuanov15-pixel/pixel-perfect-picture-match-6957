@@ -78,11 +78,24 @@ describe("подписи сёл", () => {
     expect(entries.every((e) => !/[()—→]/.test(e.name))).toBe(true);
   });
 
-  it("«Унал» без уточнения не ставится ни в Верхний, ни в Нижний, а уходит в список владельцу", () => {
-    const { entries, unplaced } = villageEntries(families, [
+  it("«Унал» без уточнения: одна точка между Верхним и Нижним с подписью, а не выбор одного из них", () => {
+    const { entries } = villageEntries(families, [
       { family_id: "Хубаевы", home_villages: ["Унал"], region: "Алагирское ущелье" },
+      { family_id: "Суановы", home_villages: ["Унал"], region: "Алагирское ущелье" },
+      { family_id: "Кадзаевы", home_villages: ["Нижний Унал"], region: "Алагирское ущелье" },
+      { family_id: "Бесаевы", home_villages: ["Верхний Унал"], region: "Алагирское ущелье" },
     ]);
-    expect(entries).toHaveLength(0);
-    expect(unplaced).toEqual([{ name: "Унал", family: "Хубаевы", ambiguous: true }]);
+    const villages = groupVillages(entries);
+    expect(villages.map((v) => v.name)).toEqual(["Верхний Унал", "Нижний Унал", "Унал"]);
+    const unal = villages.find((v) => v.name === "Унал")!;
+    expect(unal.note).toBe("Верхний или Нижний, по источнику не ясно");
+    expect(unal.families.map((f) => f.name)).toEqual(["Суановы", "Хубаевы"]);
+    const upper = villages.find((v) => v.name === "Верхний Унал")!;
+    const lower = villages.find((v) => v.name === "Нижний Унал")!;
+    expect(upper.note).toBeUndefined();
+    expect(lower.note).toBeUndefined();
+    // Посередине: до обоих сёл одинаково, и это не точка ни одного из них.
+    expect(distanceKm(unal, upper)).toBeCloseTo(distanceKm(unal, lower), 1);
+    expect(distanceKm(unal, lower)).toBeGreaterThan(0.5);
   });
 });

@@ -12,7 +12,7 @@ type Place = {
   approx?: boolean;
   /**
    * Название без «Верхний/Нижний», а на месте два селения: какое из них, источник не говорит.
-   * Такая запись не ставится на карту, пока владелец не уточнит (pravila-ironkarta.md, п. 6).
+   * Точка стоит посередине между ними и подписана «Верхний или Нижний, по источнику не ясно».
    */
   ambiguous?: boolean;
 };
@@ -124,7 +124,10 @@ const places: Place[] = [
   { name: "Тибсли", latitude: 42.68865, longitude: 43.98961 }, // place/isolated_dwelling, ирон.: Тибсыли (Зарамагское сельское поселение, Алагирский район)
   { name: "Тли", latitude: 42.66609, longitude: 43.89311 }, // Тли — place/locality (Зарамагское сельское поселение, Алагирский район)
   { name: "Тменикау", latitude: 42.82898, longitude: 44.494 }, // place/hamlet, ирон.: Тменыхъæу (Кармадонское сельское поселение, Пригородный район)
-  { name: "Унал", latitude: 42.8615, longitude: 44.14891, ambiguous: true }, // Нижний Унал — place/village, Унальское с. п.; «Унал» без уточнения: Верхний или Нижний, не выбираем
+  // «Унал» без уточнения: источник не говорит, Верхний или Нижний. Точка посередине между ними, с подписью.
+  { name: "Унал", latitude: 42.85265, longitude: 44.152, ambiguous: true }, // середина между Нижним (42.8592, 44.1485) и Верхним (42.8461, 44.1555) Уналом
+  { name: "Нижний Унал", latitude: 42.8592, longitude: 44.1485 }, // «Потерянная Осетия», объект 1349
+  { name: "Верхний Унал", latitude: 42.8461, longitude: 44.1555 }, // «Потерянная Осетия», объект 1351
   { name: "Урикау", latitude: 42.82947, longitude: 44.28601 }, // place/hamlet, ирон.: Уырыхъæу (Фиагдонское сельское поселение, Алагирский район)
   { name: "Урсдон", latitude: 42.87243, longitude: 44.19647, regions: ["алагир", "урсдон"] }, // Урсдон — place/hamlet, ирон.: Урсдон (Унальское сельское поселение, Алагирский район); lostosetia.ru/object/34 — то же селение Урсдонского ущелья (50 м)
   { name: "Фазикау", latitude: 42.52459, longitude: 43.64319, regions: ["джоджор"] }, // Фæзыхъæу — place/village, ирон.: Фæзыхъæу (Дзауский район, Южная Осетия)
@@ -281,7 +284,7 @@ export type HomePlace = {
   name: string;
   center: { latitude: number; longitude: number } | null;
   approx: boolean;
-  /** Не поставлено: в названии не сказано, Верхнее это селение или Нижнее. */
+  /** В названии не сказано, Верхнее это селение или Нижнее: точка посередине, приблизительная. */
   ambiguous: boolean;
 };
 
@@ -344,8 +347,8 @@ export function homePlaces(
     const ambiguous = Boolean(place?.ambiguous);
     return {
       name,
-      center: place && !ambiguous ? { latitude: place.latitude, longitude: place.longitude } : null,
-      approx: Boolean(place?.approx),
+      center: place ? { latitude: place.latitude, longitude: place.longitude } : null,
+      approx: Boolean(place?.approx) || ambiguous,
       ambiguous,
     };
   });
