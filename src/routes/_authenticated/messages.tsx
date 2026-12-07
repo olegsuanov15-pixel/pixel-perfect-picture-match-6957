@@ -21,6 +21,7 @@ import {
   messageTime,
   peerName,
   rodGenitive,
+  rootPhrase,
 } from "@/lib/messaging-view";
 
 export const Route = createFileRoute("/_authenticated/messages")({
@@ -81,7 +82,7 @@ function PeerMeta({ row, ancestor, capital }: { row: Conversation; ancestor?: st
       )}
     </span>
   ) : null;
-  const parts = [rod, row.city.trim() ? <span>{row.city.trim()}</span> : null, ancestor ? <span>общий предок: {ancestor}</span> : null].filter(Boolean);
+  const parts = [rod, row.city.trim() ? <span>{row.city.trim()}</span> : null, ancestor ? <span>{ancestor}</span> : null].filter(Boolean);
   if (!parts.length) return null;
   return (
     <span className="msg-meta">
@@ -96,8 +97,9 @@ function PeerMeta({ row, ancestor, capital }: { row: Conversation; ancestor?: st
 }
 
 /**
- * «Общий предок»: только когда линии есть у обоих (своя — из «Моей линии», у собеседника — флаг has_line
- * в принятом диалоге) и обе фамилии сходятся у предка-человека на одобренной схеме рода.
+ * «оба рода от Суана» / «один род, от Суана»: только когда линии есть у обоих (своя — из «Моей линии», у собеседника —
+ * флаг has_line в принятом диалоге) и обе фамилии сходятся у предка-человека на одобренной схеме рода.
+ * «Общий предок» здесь не пишем: это для «Возможного родства», когда совпадут сами линии.
  */
 function useCommonAncestor(row: Conversation) {
   const { user } = useParticipant();
@@ -106,7 +108,7 @@ function useCommonAncestor(row: Conversation) {
   const peerSlug = useFamilySlug(row);
   const bothLines = row.has_line === true && (mine.data?.people.length ?? 0) > 0;
   const lineage = useQuery({ ...familyQuery(mySlug ?? ""), enabled: bothLines && Boolean(mySlug && peerSlug) });
-  return bothLines ? commonAncestor(lineage.data?.lineage, mySlug, peerSlug) : null;
+  return bothLines ? rootPhrase(commonAncestor(lineage.data?.lineage, mySlug, peerSlug), mySlug === peerSlug) : null;
 }
 
 function Messages() {

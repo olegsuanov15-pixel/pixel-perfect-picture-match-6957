@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Lineage, LineageNode } from "@/lib/lineage";
-import { acceptedNote, avatarTone, commonAncestor, dayLabel, listWhen, peerName } from "@/lib/messaging-view";
+import { acceptedNote, avatarTone, commonAncestor, dayLabel, listWhen, peerName, rootPhrase } from "@/lib/messaging-view";
 
 const node = (key: string, kind: LineageNode["kind"], name: string, children: LineageNode[] = [], slug?: string): LineageNode => ({
   key, kind, name, ...(slug ? { slug } : {}), evidence: [], children,
@@ -57,6 +57,13 @@ describe("сообщения", () => {
     expect(dayLabel(new Date(2026, 11, 6, 9, 0).toISOString(), now)).toBe("Вчера");
     expect(dayLabel(new Date(2026, 11, 3, 9, 0).toISOString(), now)).toBe("3 декабря");
     expect(dayLabel(new Date(2025, 11, 3, 9, 0).toISOString(), now)).toBe("3 декабря 2025 г.");
+  });
+
+  it("подпись о корне: не «общий предок», а «оба рода от Суана»", () => {
+    expect(rootPhrase(commonAncestor(lineage, "suanovy", "suanovy"), true)).toBe("один род, от Суана");
+    expect(rootPhrase(commonAncestor(lineage, "suanovy", "dzagoevy"), false)).toBe("оба рода от Суана");
+    expect(rootPhrase(commonAncestor(lineage, "dzagoevy", "parastaevy"), false)).toBe("оба рода от Загоя");
+    expect(rootPhrase(commonAncestor(lineage, "suanovy", "daurovy"), false)).toBeNull();
   });
 
   it("цвет кружка стабилен", () => {

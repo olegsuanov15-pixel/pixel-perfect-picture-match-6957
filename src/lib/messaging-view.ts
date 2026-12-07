@@ -1,6 +1,7 @@
 /** Чистые правила страницы «Сообщения» (без запросов к базе), см. src/routes/_authenticated/messages.tsx. */
 import { personName, type SurnameForm } from "./kabinet";
 import type { Lineage, LineageNode } from "./lineage";
+import { personGenitive } from "./rodoslovnaya";
 import type { Conversation } from "./messaging-rules";
 
 /** «Мария Суанова», «Олег Суанов», «Алан Челехсаты»: имя и фамилия собеседника в его форме. */
@@ -101,4 +102,14 @@ export function avatarTone(id: string) {
 export function rodGenitive(family: string) {
   const name = family.trim();
   return /(ов|ев|ёв|ин|ын)ы$/i.test(name) ? `${name.slice(0, -1)}ых` : name;
+}
+
+/**
+ * Подпись о корне двух родов в шапке диалога: «оба рода от Суана», у одной фамилии «один род, от Суана».
+ * Не «общий предок»: это слово оставлено для «Возможного родства», когда совпадут сами линии (решение владельца).
+ */
+export function rootPhrase(ancestor: string | null, sameFamily: boolean) {
+  if (!ancestor) return null;
+  const from = `от ${personGenitive(ancestor)}`;
+  return sameFamily ? `один род, ${from}` : `оба рода ${from}`;
 }
