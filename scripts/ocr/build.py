@@ -23,7 +23,8 @@ def scan_numbers(i):
     f = f"{src}/{i}.num"
     return [int(v) for v in open(f).read().split() if v.isdigit()] if os.path.exists(f) else []
 cands = {i: [candidate(t)] if candidate(t) is not None else scan_numbers(i) for i, t in texts.items()}
-# Сдвиг = номер − индекс. Кандидат подтверждён, если ещё хотя бы 4 страницы в пределах 12 соседних дают тот же сдвиг:
+# Сдвиг = номер − индекс. Кандидат подтверждён, если ещё хотя бы 2 страницы (MIN_SUPPORT) в пределах 12 соседних дают тот же сдвиг
+# и этот сдвиг самый частый в окне ±30 страниц:
 # случайное число из таблицы или обрывок номера («8» вместо «98») так не сойдётся.
 offs = {i: {c - i for c in cs} for i, cs in cands.items() if cs}
 def support(i, o, w=12):
@@ -32,11 +33,16 @@ def leading(i, w=30):
     """Самый частый сдвиг в широком окне: серия совпавших случайных чисел (номера записей в таблице) его не перебьёт."""
     c = collections.Counter(o for j in range(i - w, i + w + 1) for o in offs.get(j, ()))
     return c.most_common(1)[0][0] if c else None
+MIN_SUPPORT = int(os.environ.get("MIN_SUPPORT", "2"))
 printed, inferred = {}, set()
 for i, os_ in offs.items():
     o = max(os_, key=lambda o: support(i, o))
-    if support(i, o) >= 4 and o == leading(i) and i + o > 0:
+    if support(i, o) >= MIN_SUPPORT and o == leading(i) and i + o > 0:
         printed[i] = i + o
+# Вклейки и пропуски меняют сдвиг на единицы, не на десятки: всё, что дальше 15 от основного сдвига книги, — ошибка.
+if printed:
+    main = collections.Counter(v - i for i, v in printed.items()).most_common(1)[0][0]
+    printed = {i: v for i, v in printed.items() if abs(v - i - main) <= 15}
 # Между двумя подтверждёнными страницами с одинаковым сдвигом нумерация сплошная: вклейка без номера
 # или пропуск номеров дали бы разный сдвиг по краям.
 anchors = sorted(printed)
