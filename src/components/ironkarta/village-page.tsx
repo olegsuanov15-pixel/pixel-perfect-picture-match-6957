@@ -8,7 +8,7 @@ import { SourceCard } from "./source-card";
 import { WorldMap, type MapPoint } from "./world-map";
 import { placeFocus, villageCenter } from "@/data/village-places";
 import type { VillageRecord } from "@/lib/villages";
-import { MONUMENT_KIND_LABEL, monumentsQuery, monumentUrl, villageMonuments } from "@/lib/monuments";
+import { MONUMENT_KIND_LABEL, monumentsQuery, monumentUrl, villageMonumentGroups } from "@/lib/monuments";
 
 export type VillageTab = "overview" | "history" | "families" | "photos" | "sources";
 
@@ -41,7 +41,7 @@ export function VillagePage({
   const history = ownCards.filter((card) => card.type === "legend" || card.type === "version");
   const sources = ownCards.filter((card) => card.source_title || card.type === "document");
   const place = villageCenter(village.name, village.region);
-  const monuments = villageMonuments(useQuery(monumentsQuery()).data ?? [], village.name);
+  const monumentGroups = villageMonumentGroups(useQuery(monumentsQuery()).data ?? [], village.name, village.region);
   const point: MapPoint | null = place
     ? {
         id: village.slug,
@@ -132,21 +132,27 @@ export function VillagePage({
               <ChevronRight />
             </Button>
           </div>
-          {monuments.length > 0 && (
+          {monumentGroups.length > 0 && (
             <section className="surname-section">
               <h2 className="section-title">Памятники селения</h2>
-              <div className="app-list">
-                {monuments.map((monument) => (
-                  <a key={monument.id} className="app-list-row" href={monumentUrl(monument)} target="_blank" rel="noreferrer">
-                    <Landmark />
-                    <span className="list-copy">
-                      <strong>{monument.name.slice(monument.name.indexOf(".") + 1).trim()}</strong>
-                      <small>{MONUMENT_KIND_LABEL[monument.kind]} · смотреть на «Потерянной Осетии»</small>
-                    </span>
-                    <ExternalLink />
-                  </a>
-                ))}
-              </div>
+              {monumentGroups.map((group) => (
+                <div key={group.name} className="village-monuments">
+                  {monumentGroups.length > 1 && <h3 className="village-monuments-title">{group.name}</h3>}
+                  <div className="app-list">
+                    {group.monuments.map((monument) => (
+                      <a key={monument.id} className="app-list-row" href={monumentUrl(monument)} target="_blank" rel="noreferrer">
+                        <Landmark />
+                        <span className="list-copy">
+                          <strong>{monument.name}</strong>
+                          <small>{MONUMENT_KIND_LABEL[monument.kind]} · смотреть на «Потерянной Осетии»</small>
+                        </span>
+                        <ExternalLink />
+                      </a>
+                    ))}
+                  </div>
+                </div>
+              ))}
+              <p className="village-monuments-note">В пределах 1 км от точки селения, по данным «Потерянной Осетии»</p>
             </section>
           )}
           {point && place && (

@@ -3,6 +3,8 @@ import type { MonumentKind } from "@/components/ironkarta/world-map";
 import type { FamilyRecord } from "./catalog-rules";
 import { familyKey } from "./family-normalization";
 import monumentPeople from "@/data/monument-people.json";
+import { homePlaces } from "@/data/village-places";
+import { distanceKm } from "./map-villages";
 
 /** Памятник культуры из «Потерянной Осетии» (src/data/monuments.json, собирается scripts/build-monuments.py). */
 export type Monument = {
@@ -64,14 +66,43 @@ export const VILLAGE_MONUMENTS = new Set([
   417, // Дзивгис, крепость: Тменов (с. 106) и Гутнов (2012, с. 172–173) не называют фамилию-владельца
   523, // Даргавс, цырты: в описании фамилия не названа (список «связь с фамилиями» — фамилии села)
   529, // Джимара, цырты: в описании фамилия не названа; Тменов, с. 41, без фамилий
+  796, // Владикавказ, ул. Г. Баева 49: городской дом
 ]);
 export const NOT_FAMILY_MONUMENTS = new Set([...VILLAGE_MONUMENTS, ...MONUMENT_PEOPLE.map((item) => item.monument)]);
 
-/** Памятники селения: название памятника в «Потерянной Осетии» начинается с названия села и точки. */
-export function villageMonuments(monuments: readonly Monument[], village: string) {
-  const name = village.replace(/\s*\(.*$/, "").trim(); // «Зинцар (Ардонское ущелье, …)» → «Зинцар»
-  // Запись без точки («Зинцар») — само село в «Потерянной Осетии», не памятник.
-  return monuments.filter((monument) => monument.name.includes(".") && monument.name.split(".")[0]?.trim() === name);
+/** Памятник относится к селу, если стоит в пределах 1 км от его точки (как «одно селение = одна точка»). */
+export const VILLAGE_MONUMENT_KM = 1;
+
+export type VillageMonumentGroup = { name: string; monuments: Monument[] };
+
+/**
+ * Памятники селения по координатам, а не по названию: «Потерянная Осетия» называет объекты посёлка «Верхний Мизур».
+ * Запись home_villages может дать несколько сёл («Верхний и Нижний Мизур»): у каждого своя группа. Неясная точка
+ * («Мизур», «Унал») стоит в условной середине, поэтому памятники берутся у сёл-кандидатов. Памятник попадает
+ * в одну группу, к ближайшему селу. Запись без точки в названии («Зинцар») — само село, не памятник.
+ */
+export function villageMonumentGroups(monuments: readonly Monument[], raw: string, region = ""): VillageMonumentGroup[] {
+  const spots = homePlaces(raw, region).flatMap((place) =>
+    place.candidates?.length
+      ? place.candidates.flatMap((name) => homePlaces(name, region).filter((item) => item.center))
+      : place.center
+        ? [place]
+        : [],
+  );
+  const unique = spots.filter((spot, index) => spots.findIndex((other) => other.name === spot.name) === index);
+  const groups = unique.map((spot) => ({ name: spot.name, monuments: [] as Monument[] }));
+  for (const monument of monuments) {
+    if (!monument.name.includes(".")) continue;
+    const at = { latitude: monument.lat, longitude: monument.lng };
+    let best = -1;
+    let bestKm = VILLAGE_MONUMENT_KM;
+    unique.forEach((spot, index) => {
+      const km = distanceKm(spot.center!, at);
+      if (km <= bestKm) [best, bestKm] = [index, km];
+    });
+    if (best >= 0) groups[best]!.monuments.push(monument);
+  }
+  return groups.filter((group) => group.monuments.length);
 }
 
 /** Данные грузятся отдельным файлом только на вкладке «Памятники» и на странице фамилии. */
