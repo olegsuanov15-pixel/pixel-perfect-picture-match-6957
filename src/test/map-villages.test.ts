@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { distanceKm, groupVillages, villageEntries, type VillageEntry } from "@/lib/map-villages";
+import { distanceKm, groupVillages, sameSpot, villageEntries, type VillageEntry } from "@/lib/map-villages";
 
 const fam = (name: string, slug = name) => ({ id: slug, name, slug });
 const at = (name: string, latitude: number, longitude: number, family: string): VillageEntry => ({
@@ -97,5 +97,39 @@ describe("подписи сёл", () => {
     // Посередине: до обоих сёл одинаково, и это не точка ни одного из них.
     expect(distanceKm(unal, upper)).toBeCloseTo(distanceKm(unal, lower), 1);
     expect(distanceKm(unal, lower)).toBeGreaterThan(0.5);
+  });
+});
+
+describe("пометки и сёла в одной точке", () => {
+  const families = [fam("Хубаевы"), fam("Саламовы"), fam("Бутаевы"), fam("Таболовы")];
+
+  it("пометка источника к селу у фамилии идёт в карточку села", () => {
+    const { entries } = villageEntries(families, [
+      {
+        family_id: "Хубаевы",
+        home_villages: ["Унал", "Гнух"],
+        region: "Алагирское ущелье",
+        home_village_sources: [{ village: "Унал", url: "https://search.rsl.ru/ru/record/01005418931", source: "Гутнов", note: "Гутнов предполагает Верхний Унал, с. 469" }],
+      },
+      { family_id: "Саламовы", home_villages: ["Унал"], region: "Алагирское ущелье" },
+    ]);
+    const unal = groupVillages(entries).find((v) => v.name === "Унал")!;
+    expect(unal.familyNotes).toEqual({ Хубаевы: "Гутнов предполагает Верхний Унал, с. 469" });
+    expect(unal.families.map((f) => f.name)).toEqual(["Саламовы", "Хубаевы"]);
+  });
+
+  it("Стыр Мизур без своих координат стоит в точке Мизура: оба села отдельными строками", () => {
+    const { entries } = villageEntries(families, [
+      { family_id: "Бутаевы", home_villages: ["Стыр Мизур", "Луар"], region: "Алагирское ущелье" },
+      { family_id: "Таболовы", home_villages: ["Мизур"], region: "Алагирское ущелье" },
+    ]);
+    const villages = groupVillages(entries);
+    const styr = villages.find((v) => v.name === "Стыр Мизур")!;
+    const mizur = villages.find((v) => v.name === "Мизур")!;
+    expect(styr.approx).toBe(true);
+    expect(mizur.approx).toBeUndefined();
+    expect(sameSpot(villages, mizur).map((v) => v.name)).toEqual(["Стыр Мизур"]);
+    expect(sameSpot(villages, styr).map((v) => v.name)).toEqual(["Мизур"]);
+    expect(villages.find((v) => v.name === "Луар")!.families.map((f) => f.name)).toEqual(["Бутаевы"]);
   });
 });

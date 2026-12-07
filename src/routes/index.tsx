@@ -13,7 +13,7 @@ import { DataError, DataNotFound } from "@/components/ironkarta/data-boundaries"
 import { pageHead } from "@/data/demo";
 import { matchesSurname } from "@/lib/catalog-rules";
 import { collectVillages, villageByName } from "@/lib/villages";
-import { familiesCount as familiesLabel, groupVillages, villageEntries, type MapVillage } from "@/lib/map-villages";
+import { familiesCount as familiesLabel, groupVillages, sameSpot, villageEntries, type MapVillage } from "@/lib/map-villages";
 import { inAbkhazia, ossetiaFocus, placeFocus } from "@/data/village-places";
 import { boundsFocus, marksFocus } from "@/lib/map-geo";
 import { familyPath } from "@/lib/family-path";
@@ -138,6 +138,8 @@ function MapHome() {
   const selectedMark = marks.find((mark) => mark.id === point);
   const selectedVillage = villages.find((village) => village.id === point);
   const selectedVillagePage = selectedVillage ? villagePage(selectedVillage) : null;
+  // Сёла в одной точке (своих координат у одного из них нет): в карточке каждое своей строкой.
+  const selectedSpot = selectedVillage ? [selectedVillage, ...sameSpot(villages, selectedVillage)] : [];
   const countriesCount = new Set(marks.map((mark) => mark.country)).size;
   // Отметки переписи без аккаунтов, поэтому счётчик показывает фамилии на карте, а не зарегистрированных участников.
   const familiesCount = new Set(marks.map((mark) => mark.family_id)).size;
@@ -388,6 +390,33 @@ function MapHome() {
                 Смотреть на «Потерянной Осетии»
                 <ExternalLink />
               </a>
+              {selectedSpot.slice(1).map((village) => {
+                // Село без своих координат в той же точке: своей строкой, как в карточке живого села.
+                const page = villagePage(village);
+                return (
+                  <span key={village.id} className="village-card-row is-next">
+                    <strong>{village.name}</strong>
+                    {village.approx && <small className="monument-meta">Своих координат в источниках пока нет, стоит в одной точке с соседним селом</small>}
+                    <span className="monument-families">
+                      <span className="monument-families-label">{familiesLabel(village.families.length)}:</span>{" "}
+                      {village.families.map((family, i) => (
+                        <span key={family.id}>
+                          {i ? ", " : ""}
+                          <Link to="/surname/$slug" params={{ slug: family.slug }}>
+                            {family.name}
+                          </Link>
+                        </span>
+                      ))}
+                    </span>
+                    {page && (
+                      <Link className="family-path-link" to="/village/$slug" params={{ slug: page }}>
+                        Страница селения {village.name}
+                        <ChevronRight />
+                      </Link>
+                    )}
+                  </span>
+                );
+              })}
             </span>
             <Button variant="ghost" size="icon" aria-label="Закрыть карточку села" onClick={() => void navigate({ search: (prev) => ({ ...prev, point: undefined }) })}>
               <X />
@@ -396,29 +425,38 @@ function MapHome() {
         ) : selectedVillage ? (
           <div className="selected-point-row village-card">
             <span className="min-w-0">
-              <strong>{selectedVillage.name}</strong>
-              {selectedVillage.note && <small className="village-note">{selectedVillage.note}</small>}
-              <small>
-                <MapPin />
-                {familiesLabel(selectedVillage.families.length)}
-              </small>
-              <span className="monument-families">
-                <span className="monument-families-label">Фамилии отсюда:</span>{" "}
-                {selectedVillage.families.map((family, index) => (
-                  <span key={family.id}>
-                    {index ? ", " : ""}
-                    <Link to="/surname/$slug" params={{ slug: family.slug }}>
-                      {family.name}
-                    </Link>
+              {selectedSpot.map((village, index) => {
+                const page = villagePage(village);
+                return (
+                  <span key={village.id} className={index ? "village-card-row is-next" : "village-card-row"}>
+                    <strong>{village.name}</strong>
+                    {village.note && <small className="village-note">{village.note}</small>}
+                    {village.approx && <small className="village-note">Своих координат в источниках пока нет, стоит в одной точке с соседним селом</small>}
+                    <small>
+                      <MapPin />
+                      {familiesLabel(village.families.length)}
+                    </small>
+                    <span className="monument-families">
+                      <span className="monument-families-label">Фамилии отсюда:</span>{" "}
+                      {village.families.map((family, i) => (
+                        <span key={family.id}>
+                          {i ? ", " : ""}
+                          <Link to="/surname/$slug" params={{ slug: family.slug }}>
+                            {family.name}
+                          </Link>
+                          {village.familyNotes?.[family.id] ? ` (${village.familyNotes[family.id]})` : ""}
+                        </span>
+                      ))}
+                    </span>
+                    {page && (
+                      <Link className="family-path-link" to="/village/$slug" params={{ slug: page }}>
+                        Страница селения {selectedSpot.length > 1 ? village.name : ""}
+                        <ChevronRight />
+                      </Link>
+                    )}
                   </span>
-                ))}
-              </span>
-              {selectedVillagePage && (
-                <Link className="family-path-link" to="/village/$slug" params={{ slug: selectedVillagePage }}>
-                  Страница селения
-                  <ChevronRight />
-                </Link>
-              )}
+                );
+              })}
             </span>
             <Button variant="ghost" size="icon" aria-label="Закрыть карточку селения" onClick={() => void navigate({ search: (prev) => ({ ...prev, point: undefined }) })}>
               <X />

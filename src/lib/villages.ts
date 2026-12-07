@@ -3,6 +3,8 @@ export type VillageSource = {
   family_id: string;
   home_villages: string[] | null;
   region: string | null;
+  /** Источники родовых сёл (family_details.home_village_sources): note — пометка к селу у этой фамилии. */
+  home_village_sources?: unknown;
 };
 export type VillageRecord = {
   slug: string;
