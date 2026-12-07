@@ -65,3 +65,14 @@ describe("кабинет «Мой род»", () => {
     expect(shortWhen(new Date(2026, 11, 6, 23).toISOString(), now)).toBe("вчера");
   });
 });
+
+describe("сводка рода в «Мой род» — как предание", () => {
+  it("начинается с «По преданию, …»", async () => {
+    const { legendSummary } = await import("@/lib/kabinet");
+    expect(legendSummary("Предок Суан из с. Ксурт. От Суановых пошли Дзагоевы.")).toBe(
+      "По преданию, предок Суан из с. Ксурт. От Суановых пошли Дзагоевы.",
+    );
+    expect(legendSummary("Дзагоевы пошли от Суановых.")).toBe("По преданию, Дзагоевы пошли от Суановых.");
+    expect(legendSummary("")).toBe("");
+  });
+});

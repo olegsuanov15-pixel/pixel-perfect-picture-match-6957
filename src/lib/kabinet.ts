@@ -158,3 +158,16 @@ export function bellCount(
   const queue = pending ? pending.marks + pending.stories + pending.reports : 0;
   return inboxNew + fresh + queue;
 }
+
+/**
+ * Сводка рода в «Мой род» — пересказ предания из источника, а не установленный факт:
+ * «По преданию, предок Суан из с. Ксурт. …». Первое слово с маленькой буквы, кроме названий
+ * («По преданию, Дзагоевы пошли от Суановых…»).
+ */
+export function legendSummary(summary: string) {
+  const text = summary.trim();
+  if (!text) return "";
+  const first = text.split(/\s/, 1)[0]!;
+  const common = ["Предок", "От", "У"].includes(first);
+  return `По преданию, ${common ? text.charAt(0).toLowerCase() + text.slice(1) : text}`;
+}

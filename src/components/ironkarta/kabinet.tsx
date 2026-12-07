@@ -18,6 +18,7 @@ import { homePlaces } from "@/data/village-places";
 import { profileInitials } from "@/lib/profile-view";
 import {
   inboxNews,
+  legendSummary,
   lineCountPhrase,
   nameFromPatronymic,
   nextGenerationGenitive,
@@ -339,7 +340,7 @@ function RodSections({
         </div>
         {rodo.tree && rodo.layout ? (
           <>
-            {rodo.summary && <p className="kab-summary">{rodo.summary}</p>}
+            {rodo.summary && <p className="kab-summary">{legendSummary(rodo.summary)}</p>}
             <div className="kab-circle-wrap">
               <span className="kab-pan-hint">Схему можно двигать и отдалять двумя пальцами</span>
               <KabinetCircle
