@@ -831,7 +831,6 @@ export type Database = {
           id: string
           processing_consent_at: string | null
           show_on_map: boolean
-          surname_form: string
         }
         ComputedFields: never
         Insert: {
@@ -848,7 +847,6 @@ export type Database = {
           id: string
           processing_consent_at?: string | null
           show_on_map?: boolean
-          surname_form?: string
         }
         Update: {
           about?: string
@@ -864,7 +862,6 @@ export type Database = {
           id?: string
           processing_consent_at?: string | null
           show_on_map?: boolean
-          surname_form?: string
         }
         Relationships: [
           {
