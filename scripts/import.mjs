@@ -1,6 +1,6 @@
 // Загрузка библиотеки источников в Supabase (таблицы source_documents и source_pages).
 // Запуск из корня проекта:  node scripts/import.mjs            (все книги из sources-library/)
-//                            node scripts/import.mjs <папка>     (одна книга)
+//                            node scripts/import.mjs <папка> …   (одна или несколько книг)
 //                            node scripts/import.mjs --new       (только то, чего ещё нет в базе или чей текст изменился)
 // Нужны переменные окружения SUPABASE_URL и SUPABASE_SERVICE_ROLE_KEY (секретный ключ, не коммитить).
 // content_norm и tsv в базе вычисляемые колонки, скрипт их не отправляет.
@@ -85,7 +85,9 @@ async function importBook(dir) {
 }
 
 const root = path.join(path.dirname(new URL(import.meta.url).pathname), "..", "sources-library");
-const only = process.argv.slice(2).find((a) => !a.startsWith("--"));
-const dirs = fs.readdirSync(root).filter((d) => fs.existsSync(path.join(root, d, "info.json")) && (!only || d === only));
+// Папки из аргументов (можно несколько) или все; без pages.jsonl (реестр, сайты) пропускаются.
+const only = process.argv.slice(2).filter((a) => !a.startsWith("--"));
+for (const d of only) if (!fs.existsSync(path.join(root, d, "pages.jsonl"))) { console.error(`Нет sources-library/${d}/pages.jsonl`); process.exit(1); }
+const dirs = fs.readdirSync(root).filter((d) => fs.existsSync(path.join(root, d, "info.json")) && fs.existsSync(path.join(root, d, "pages.jsonl")) && (!only.length || only.includes(d)));
 for (const d of dirs) await importBook(path.join(root, d));
 console.log("Готово. content_norm и tsv база считает сама.");
