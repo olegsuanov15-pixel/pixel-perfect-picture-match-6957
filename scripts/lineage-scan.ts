@@ -66,14 +66,16 @@ async function books(): Promise<Book[]> {
     const dir = path.join(root, "sources-library");
     return fs.readdirSync(dir).filter((d) => fs.existsSync(path.join(dir, d, "pages.jsonl"))).map((d) => {
       const info = JSON.parse(fs.readFileSync(path.join(dir, d, "info.json"), "utf8"));
-      const pages = fs.readFileSync(path.join(dir, d, "pages.jsonl"), "utf8").trim().split("\n").map((line) => JSON.parse(line) as ScanPage);
+      // Страницы с плохим распознаванием (metadata.low_quality) в поиск связей не идут.
+      const pages = fs.readFileSync(path.join(dir, d, "pages.jsonl"), "utf8").trim().split("\n").map((line) => JSON.parse(line) as ScanPage & { metadata?: { low_quality?: boolean } }).filter((page) => !page.metadata?.low_quality);
       return { id: d, slug: d, title: info.title, year: info.publication_year, citation: info.citation, pages, scannedAt: null };
     });
   }
   const documents = (await all("source_documents?select=id,title,publication_year,citation,status,lineage_scanned_at&status=eq.ready")) as { id: string; title: string; publication_year: number | null; citation: string; lineage_scanned_at: string | null }[];
   const result: Book[] = [];
   for (const doc of documents) {
-    const pages = (await all(`source_pages?select=page_index,printed_page,content&document_id=eq.${doc.id}&order=page_index`)) as ScanPage[];
+    // Страницы с плохим распознаванием (metadata.low_quality) в поиск связей не идут.
+    const pages = (await all(`source_pages?select=page_index,printed_page,content&document_id=eq.${doc.id}&or=(metadata.is.null,metadata->>low_quality.is.null)&order=page_index`)) as ScanPage[];
     result.push({ id: doc.id, slug: doc.title, title: doc.title, year: doc.publication_year, citation: doc.citation, pages, scannedAt: doc.lineage_scanned_at });
   }
   return result;
