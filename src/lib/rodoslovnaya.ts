@@ -456,7 +456,8 @@ function descendantSummary(
 export function ancestorHead(tree: RodoTree): string {
   if (tree.ringOneAncestors || tree.rootFamily || !tree.center) return "";
   const ring = tree.root.filter((node) => node.slug && node.role !== "unknown" && node.role !== "stub");
-  if (!ring.length) return "";
+  // Фамилия страницы ниже кольца (Синдировы от Кулаевых): анонс начинается с неё самой.
+  if (!ring.some((node) => node.current)) return "";
   const names = [...ring].sort((a, b) => Number(Boolean(b.current)) - Number(Boolean(a.current))).map((node) => node.name);
   const m = names.length;
   return m === 1

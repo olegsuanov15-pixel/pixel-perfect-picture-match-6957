@@ -93,3 +93,26 @@ describe("предок в центре и две версии (Кулаевы)",
     expect(teaserSummary(t)).toBe("Предок Цахил, от него пошли четыре фамилии: Себетовых, Габуевых, Караевых и Кулаевых.");
   });
 });
+
+describe("фамилия-потомок при двух версиях предка", () => {
+  it("Синдировы: анонс начинается с них самих", async () => {
+    const { versionsTeaser } = await import("@/lib/rodoslovnaya");
+    const fam = [
+      { id: "kul", name: "Кулаевы", slug: "kulaevy" },
+      { id: "sin", name: "Синдировы", slug: "sindirovy" },
+      { id: "gab", name: "Габуевы", slug: "gabuevy" },
+    ];
+    const anc = [
+      { id: "kula", name: "Кула", village: null },
+      { id: "tsah", name: "Цахил", village: null },
+    ];
+    const cl = [
+      claim("descends_from", ["f", "kul"], ["a", "kula"]),
+      claim("descends_from", ["f", "kul"], ["a", "tsah"]),
+      claim("descends_from", ["f", "gab"], ["a", "tsah"]),
+      claim("branched_from", ["f", "sin"], ["f", "kul"]),
+    ];
+    const lineage = buildLineage("sin", cl, anc, fam, cards);
+    expect(versionsTeaser(lineage.versions.map((v) => rodoTree(v.root, new Map(), null)))).toBe("Синдировы пошли от Кулаевых.");
+  });
+});
