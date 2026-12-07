@@ -67,7 +67,18 @@ function useFamilySlug(row: Conversation) {
 }
 
 /** «род Суановых · Москва», род ссылкой на страницу фамилии. */
-function PeerMeta({ row, ancestor, capital }: { row: Conversation; ancestor?: string | null; capital?: boolean }) {
+function PeerMeta({
+  row,
+  ancestor,
+  capital,
+  split,
+}: {
+  row: Conversation;
+  ancestor?: string | null;
+  capital?: boolean;
+  /** Телефон, шапка диалога: «род · город» первой строкой, «один род, от Суана» второй. */
+  split?: boolean;
+}) {
   const slug = useFamilySlug(row);
   const family = row.family.trim();
   const rod = family ? (
@@ -82,7 +93,26 @@ function PeerMeta({ row, ancestor, capital }: { row: Conversation; ancestor?: st
       )}
     </span>
   ) : null;
-  const parts = [rod, row.city.trim() ? <span>{row.city.trim()}</span> : null, ancestor ? <span>{ancestor}</span> : null].filter(Boolean);
+  const place = [rod, row.city.trim() ? <span>{row.city.trim()}</span> : null].filter(Boolean);
+  if (split) {
+    if (!place.length && !ancestor) return null;
+    return (
+      <span className="msg-meta msg-meta-split">
+        {place.length > 0 && (
+          <span className="msg-meta-line">
+            {place.map((part, index) => (
+              <Fragment key={index}>
+                {index > 0 && " · "}
+                {part}
+              </Fragment>
+            ))}
+          </span>
+        )}
+        {ancestor && <span className="msg-meta-line">{ancestor}</span>}
+      </span>
+    );
+  }
+  const parts = [...place, ancestor ? <span>{ancestor}</span> : null].filter(Boolean);
   if (!parts.length) return null;
   return (
     <span className="msg-meta">
@@ -248,7 +278,7 @@ function Chat({ row, phone, onBack }: { row: Conversation; phone: boolean; onBac
         <Face row={row} size="head" />
         <div className="msg-chat-who">
           <h2>{peerName(row)}</h2>
-          <PeerMeta row={row} ancestor={ancestor} capital />
+          <PeerMeta row={row} ancestor={ancestor} capital={!phone} split={phone} />
         </div>
         <div className="msg-chat-actions">
           <span className="msg-chat-report">

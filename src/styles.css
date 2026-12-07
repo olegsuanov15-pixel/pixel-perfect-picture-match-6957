@@ -2179,6 +2179,9 @@ button.rodo-teaser:focus-visible { outline: 2px solid #8E2A25; outline-offset: 3
 .msg-chat-who { flex: 1; min-width: 0; }
 .msg-chat-who h2 { margin: 0; font-family: Manrope, system-ui, sans-serif; font-size: 17px; font-weight: 800; overflow-wrap: anywhere; }
 .msg-chat-who .msg-meta { font-size: 13px; font-weight: 500; }
+/* Телефон: две строки, без одного слова на последней строке. */
+.msg-meta-split { display: flex; flex-direction: column; gap: 1px; }
+.msg-meta-line { display: block; text-wrap: balance; }
 .msg-chat-actions { display: flex; align-items: center; gap: 4px; }
 .msg-block { border: 0; background: none; font: 600 14px Manrope, system-ui, sans-serif; color: #6B655C; text-decoration: underline; text-underline-offset: 3px; padding: 10px 8px; min-height: 44px; cursor: pointer; }
 .msg-block:hover { color: #7E1F1F; }
@@ -2226,6 +2229,15 @@ button.rodo-teaser:focus-visible { outline: 2px solid #8E2A25; outline-offset: 3
   .msg-chat-phone { position: fixed; inset: 0; z-index: 60; height: 100dvh; }
   .msg-chat-phone .msg-chat-head { padding: 10px 12px 10px 14px; gap: 10px; padding-top: calc(10px + env(safe-area-inset-top)); }
   .msg-chat-phone .msg-face-head { width: 40px; height: 40px; font-size: 15px; }
+  /* Шапка диалога на телефоне: имя и «Заблокировать» в первом ряду, строки «род · город» и
+     «один род, от …» под именем до правого края, чтобы не переносились. */
+  .msg-chat-phone .msg-chat-head { display: grid; grid-template-columns: auto auto minmax(0, 1fr) auto; grid-template-areas: "back face name actions" "back face meta meta"; row-gap: 2px; }
+  .msg-chat-phone .msg-chat-who { display: contents; }
+  .msg-chat-phone .msg-back { grid-area: back; }
+  .msg-chat-phone .msg-face-head { grid-area: face; }
+  .msg-chat-phone .msg-chat-who h2 { grid-area: name; align-self: end; }
+  .msg-chat-phone .msg-chat-who .msg-meta { grid-area: meta; align-self: start; min-width: 0; }
+  .msg-chat-phone .msg-chat-actions { grid-area: actions; align-self: end; }
   .msg-chat-phone .msg-chat-who h2 { font-size: 16px; overflow-wrap: normal; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .msg-chat-phone .msg-chat-report { display: none; }
   .msg-chat-phone .msg-chat-who .msg-meta { font-size: 12px; }
