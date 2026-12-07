@@ -516,6 +516,12 @@ export function ancestorHead(tree: RodoTree): string {
  * Анонс при нескольких версиях с разными предками: каждый предок назван первым в своей версии.
  * «По одной версии, предок Кула. По другой версии, предок Цахил, от него пошли … От Кулаевых пошли Синдировы.»
  */
+/** Две версии: «По одной версии, … По другой версии, …»; три и больше: «Версия 1: …», как на переключателе. */
+function versionLabel(i: number, total: number) {
+  if (total > 2) return `Версия ${i + 1}: `;
+  return i === 0 ? "По одной версии, " : "По другой версии, ";
+}
+
 export function versionsTeaser(trees: RodoTree[]): string {
   const heads = trees.map(ancestorHead);
   if (trees.length < 2) return trees[0] ? teaserSummary(trees[0]) : "";
@@ -530,11 +536,9 @@ export function versionsTeaser(trees: RodoTree[]): string {
       ),
     ].filter(Boolean);
     if (leads.length < 2) return teaserSummary(trees[0]!);
-    return leads
-      .map((lead, i) => `${i === 0 ? "По одной версии" : "По другой версии"}, ${lead.replace(/\.$/, "")}.`)
-      .join(" ");
+    return leads.map((lead, i) => `${versionLabel(i, leads.length)}${lead.replace(/\.$/, "")}.`).join(" ");
   }
-  const lead = heads.map((head, i) => `${i === 0 ? "По одной версии" : "По другой версии"}, ${head}.`);
+  const lead = heads.map((head, i) => `${versionLabel(i, heads.length)}${head}.`);
   const rest = teaserSummary(trees[0]!).split(". ").slice(1).join(". ");
   return [...lead, rest].filter(Boolean).join(" ");
 }
@@ -579,18 +583,28 @@ export function teaserSummary(tree: RodoTree): string {
     const sonFamilies = sons.flatMap((node) =>
       node.children.filter((child) => child.slug).map((child) => child.name),
     );
+    const m = sonFamilies.length;
+    // Фамилия только у одного из сыновей: она стоит при его имени, «Ада (от него Адаевы) и Кульчи».
+    const son = (node: RodoNode) => {
+      const own = node.children.find((child) => child.slug)?.name;
+      return m === 1 && n > 1 && own ? `${node.name} (от него ${own})` : node.name;
+    };
     parts.push(
       n === 1
         ? `родоначальник ${tree.father}${from} и его сын ${sons[0]!.name}`
-        : `родоначальник ${tree.father}${from} и его ${numberWord(n)} ${plural(n, "сын", "сына", "сыновей")}: ${listRu(sons.map((node) => node.name))}`,
+        : `родоначальник ${tree.father}${from} и его ${numberWord(n)} ${plural(n, "сын", "сына", "сыновей")}: ${listRu(sons.map(son))}`,
     );
-    const m = sonFamilies.length;
     if (m > 1)
       parts.push(
         `${n === m ? "они" : "сыновья"} основали ${numberWord(m, "f")} ${plural(m, "фамилию", "фамилии", "фамилий")}: ${listRu(sonFamilies.map(familyGenitive))}`,
       );
-    else if (m === 1) parts.push(`${sons.length === 1 ? "он" : "один из них"} основал фамилию ${familyGenitive(sonFamilies[0]!)}`);
-  } else if (tree.mainAncestor)
+    else if (m === 1 && n === 1) parts.push(`он основал фамилию ${familyGenitive(sonFamilies[0]!)}`);
+  } else if (tree.mainAncestor && tree.rootFamily && !tree.ringOneAncestors && (tree.mainFamily ?? mainFamily?.name))
+    // Фамилия-родитель в центре, свой предок ниже: «Баразговы пошли от Цопановых: их предок Баразг.»
+    parts.push(
+      `${tree.mainFamily ?? mainFamily!.name} пошли от ${familyGenitive(tree.rootFamily)}: их предок ${tree.mainAncestor}`,
+    );
+  else if (tree.mainAncestor)
     parts.push(
       `Предок ${tree.mainAncestor}${tree.ringOneAncestors && tree.place ? ` из с. ${tree.place}` : ""}`,
     );

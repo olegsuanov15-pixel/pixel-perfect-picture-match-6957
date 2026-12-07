@@ -45,7 +45,15 @@ def credit(item):
 def run(batch, slugs):
     out = NABOR / batch; out.mkdir(exist_ok=True)
     files = [json.loads((NABOR / f"{s}.checked.json").read_text()) for s in slugs]
-    ids = [d["family_id"] for d in files]
+    catalog = {r["name"]: r["id"] for r in json.loads((NABOR / "families.json").read_text())}
+    known = set(catalog)
+    qfile = NABOR / "ochered.json"
+    old_queue = json.loads(qfile.read_text()) if qfile.exists() else []
+    queue = []
+    ready = [x for x in old_queue if all(m in known for m in x["missing"])]
+    queue += [x for x in old_queue if x not in ready]
+    ids = [d["family_id"] for d in files] + [x["family_id"] for x in ready] + [catalog[m] for x in ready for m in x["missing"]]
+    ids = list(dict.fromkeys(ids))
     idlist = ",".join(q(i) for i in ids)
     backup = f"""select json_build_object(
  'families',(select json_agg(f) from families f where id in ({idlist})),
@@ -76,7 +84,20 @@ end $f$;""", "do $$", "declare fid uuid; oid uuid; aid uuid; n int;", "begin",
         sql.append(f"  select id into {var} from _anc where name={q(ref['ancestor'])};")
         sql.append(f"  if {var} is null then insert into ancestors(name,village) values ({q(ref['ancestor'])},null) returning id into {var}; insert into _anc values ({q(ref['ancestor'])},{var}); end if;")
         return "ancestor"
+    if ready:
+        files = [{"family": "очередь", "family_id": None, "_queue": ready}] + files
     for d in files:
+        if d.get("_queue"):
+            sql.append("  -- очередь: фамилии появились в каталоге")
+            for x in d["_queue"]:
+                c = x["claim"]; guard(c)
+                sk = fam_ref(c["subject"], "fid"); ok = fam_ref(c["object"], "oid"); b = BOOKS[c["book"]]
+                key = ("least(fid::text,oid::text)||'|related_unspecified|'||greatest(fid::text,oid::text)" if c["relation"] == "related_unspecified" else f"fid::text||'|{c['relation']}|'||oid::text")
+                sql.append(f"  delete from lineage_claims where status='draft' and draft_key={key}||'|{b['id']}|{int(c['page_index'])}';")
+                sql.append(f"  insert into lineage_claims(relation,subject_{sk}_id,object_{ok}_id,source_document_id,source_page_index,page,quote,origin,status,reviewed_at,reason)"
+                           f" values ({q(c['relation'])},fid,oid,{q(b['id'])},{int(c['page_index'])},{q(printed(c))},{q(norm(c['quote'].strip()))},'admin','approved',now(),{q(WHY)}) on conflict (draft_key) do nothing;")
+                plan.append(f"- из очереди ({x['family']}): {c['subject']} {c['relation']} {c['object']} · {credit(c)}")
+            continue
         name = d["family"]; plan.append(f"\n## {name}  →  /surname/{d['slug']}\n")
         sql.append(f"  -- {name}")
         sql.append(f"  fid := {q(d['family_id'])};")
@@ -116,11 +137,11 @@ end $f$;""", "do $$", "declare fid uuid; oid uuid; aid uuid; n int;", "begin",
             sql.append(f"  insert into surname_cards(family_id,type,title,summary,source_title,source_url,sort_order,status,origin) values"
                        f" (fid,{q(c['type'])},{q(c['title'])},{q(c['summary'][:400])},{q(source_title(c))},{q(b['url'])},{i},'published','admin');")
             plan.append(f"- карточка «{c['title']}»: {c['summary']}  \n  _{source_title(c)}_")
-        known = {r["name"] for r in json.loads((NABOR / "families.json").read_text())}
         for c in d.get("claims", []):
             missing = [r["family"] for r in (c["subject"], c["object"]) if "family" in r and r["family"] not in known]
             if missing:
-                plan.append(f"- НЕ вносится, нет фамилии {', '.join(missing)} в каталоге (решение владельца): «{c['quote'][:140]}» · {credit(c)}")
+                queue.append({"family": name, "family_id": d["family_id"], "missing": missing, "claim": c})
+                plan.append(f"- в очередь (нет фамилии {', '.join(missing)} в каталоге, встанет, когда появится): «{c['quote'][:140]}» · {credit(c)}")
                 continue
             guard(c)
             sk = fam_ref(c["subject"], "fid"); ok = fam_ref(c["object"], "oid")
@@ -129,8 +150,14 @@ end $f$;""", "do $$", "declare fid uuid; oid uuid; aid uuid; n int;", "begin",
                 sql.append("  if not exists (select 1 from lineage_claims where status='approved' and ((subject_family_id=fid and object_family_id=oid) or (subject_family_id=oid and object_family_id=fid)) and (relation=" + q(c['relation']) + " or relation='related_unspecified' and " + ("true" if c['relation']=='related_unspecified' else "false") + ")) then")
             else:
                 sql.append("  if true then")
+            # проверенная цитата сильнее черновика ИИ (pravila, п. 3): черновик с тем же ключом удаляется,
+            # его копия в бэкапе пачки; одобренные связи не трогаются
+            key = ("least(fid::text,oid::text)||'|related_unspecified|'||greatest(fid::text,oid::text)" if c["relation"] == "related_unspecified"
+                   else f"fid::text||'|{c['relation']}|'||oid::text")
+            sql.append(f"  delete from lineage_claims where status='draft' and draft_key={key}||'|{b['id']}|{int(c['page_index'])}';")
             sql.append(f"  insert into lineage_claims(relation,subject_{sk}_id,object_{ok}_id,source_document_id,source_page_index,page,quote,origin,status,reviewed_at,reason)"
-                       f" values ({q(c['relation'])},fid,oid,{q(b['id'])},{int(c['page_index'])},{q(printed(c))},{q(norm(c['quote'].strip()))},'admin','approved',now(),{q(WHY)});")
+                       f" values ({q(c['relation'])},fid,oid,{q(b['id'])},{int(c['page_index'])},{q(printed(c))},{q(norm(c['quote'].strip()))},'admin','approved',now(),{q(WHY)})"
+                       " on conflict (draft_key) do nothing;")
             sql.append("  end if;")
             sql.append(f"  fid := {q(d['family_id'])};")
             s = c["subject"].get("family") or c["subject"].get("ancestor"); o = c["object"].get("family") or c["object"].get("ancestor")
@@ -153,6 +180,7 @@ end $f$;""", "do $$", "declare fid uuid; oid uuid; aid uuid; n int;", "begin",
     for i, part in enumerate(parts[1:], 1):
         (out / f"write-{i:02d}.sql").write_text(head + "do $$\n" + decl + "begin\n" + parts[0] + part + "end $$;\n")
     if extra.exists(): (out / "write-99-extra.sql").write_text("do $$\nbegin\n" + extra.read_text() + "end $$;\n")
+    qfile.write_text(json.dumps(queue, ensure_ascii=False, indent=1))
     (out / "plan.md").write_text("\n".join(plan) + "\n")
     print(out / "plan.md")
 
