@@ -2,6 +2,7 @@ import { queryOptions } from "@tanstack/react-query";
 import type { MonumentKind } from "@/components/ironkarta/world-map";
 import type { FamilyRecord } from "./catalog-rules";
 import { familyKey } from "./family-normalization";
+import monumentPeople from "@/data/monument-people.json";
 
 /** Памятник культуры из «Потерянной Осетии» (src/data/monuments.json, собирается scripts/build-monuments.py). */
 export type Monument = {
@@ -46,10 +47,32 @@ export const monumentUrl = (monument: Pick<Monument, "id">) => `https://lostoset
 export const monumentPointId = (monument: Pick<Monument, "id">) => `monument:${monument.id}`;
 
 /**
- * К фамилии привязываются только родовые памятники (башни, склепы, святилища фамилии), pravila-ironkarta.md, п. 6.
- * Памятники человеку фамилию не получают: 532 «Мизур. Памятник Коста Хетагурову».
+ * Памятник одному человеку (дом, памятник поэту). У рода в памятниках не показывается; связь «человек — фамилия»
+ * хранится в src/data/monument-people.json для будущего блока «Известные представители фамилии».
  */
-export const NOT_FAMILY_MONUMENTS = new Set([532]);
+export type MonumentPerson = { monument: number; person: string; family: string; quote: string };
+export const MONUMENT_PEOPLE = monumentPeople as MonumentPerson[];
+
+/**
+ * К фамилии привязывается только то, что принадлежит роду или поставлено в память рода (pravila-ironkarta.md, п. 6).
+ * Сельские и общие объекты относятся к селу: связь «Потерянной Осетии» с фамилиями села у них не показывается.
+ */
+export const VILLAGE_MONUMENTS = new Set([
+  650, // Владикавказ, здание торговой фирмы (Типография): не родовое
+  1201, // Зинцар, памятник жителям Зинцара и Цамада, павшим в ВОВ: память села
+  19, // Лац, церковь: ни «Потерянная Осетия», ни Тменов (с. 72) не называют строителей или владельцев
+  417, // Дзивгис, крепость: Тменов (с. 106) и Гутнов (2012, с. 172–173) не называют фамилию-владельца
+  523, // Даргавс, цырты: в описании фамилия не названа (список «связь с фамилиями» — фамилии села)
+  529, // Джимара, цырты: в описании фамилия не названа; Тменов, с. 41, без фамилий
+]);
+export const NOT_FAMILY_MONUMENTS = new Set([...VILLAGE_MONUMENTS, ...MONUMENT_PEOPLE.map((item) => item.monument)]);
+
+/** Памятники селения: название памятника в «Потерянной Осетии» начинается с названия села и точки. */
+export function villageMonuments(monuments: readonly Monument[], village: string) {
+  const name = village.replace(/\s*\(.*$/, "").trim(); // «Зинцар (Ардонское ущелье, …)» → «Зинцар»
+  // Запись без точки («Зинцар») — само село в «Потерянной Осетии», не памятник.
+  return monuments.filter((monument) => monument.name.includes(".") && monument.name.split(".")[0]?.trim() === name);
+}
 
 /** Данные грузятся отдельным файлом только на вкладке «Памятники» и на странице фамилии. */
 export const monumentsQuery = () =>
