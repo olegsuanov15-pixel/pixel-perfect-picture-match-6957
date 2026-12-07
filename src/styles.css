@@ -2060,9 +2060,10 @@ button.rodo-teaser:focus-visible { outline: 2px solid #8E2A25; outline-offset: 3
 .kab-inbox-actions .kab-btn { min-height: 40px; padding: 8px 16px; font-size: 14px; }
 /* Мой род */
 .kab-summary { font-size: 15px; }
-.kab-circle-wrap { background: #F4EFE6; border-radius: 16px; display: flex; justify-content: center; padding: 8px; }
-.kabinet-circle { display: block; width: 100%; max-width: 520px; padding: 0; gap: 0; }
-.kabinet-circle .rodo-svg-mini { max-height: 360px; }
+.kab-circle-wrap { background: #F4EFE6; border-radius: 16px; display: flex; flex-direction: column; align-items: center; padding: 8px; overflow: hidden; }
+.kab-pan-hint { display: none; font-size: 12px; color: #6B655C; padding: 4px 8px 6px; }
+.kabinet-circle { display: block; width: 100%; padding: 0; gap: 0; }
+.kabinet-circle .rodo-svg-fit { max-width: 100%; max-height: 440px; height: auto; }
 /* Моя линия */
 .kabinet-line { gap: 0; padding: 4px 0 0; font-size: 15px; }
 .kab-hint { background: #F4EFE6; border-radius: 12px; padding: 14px; font-size: 14px; }
@@ -2118,6 +2119,8 @@ button.rodo-teaser:focus-visible { outline: 2px solid #8E2A25; outline-offset: 3
   .kab-actions { flex-direction: column; }
   .kab-actions .kab-btn { width: 100%; }
   .kab-map { height: 160px; border-radius: 14px; }
+  .kab-circle-wrap { padding: 0; }
+  .kab-pan-hint { display: block; align-self: flex-start; }
   .kab-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
   .kab-stats strong { font-size: 22px; }
   .kab-stats span { font-size: 12px; }
@@ -2129,3 +2132,15 @@ button.rodo-teaser:focus-visible { outline: 2px solid #8E2A25; outline-offset: 3
   .kab-footer a, .kab-footer button { padding: 12px 0; border-bottom: 1px solid #E0D7C8; text-align: left; text-decoration: none; width: 100%; }
   .kab-footer > :last-child { border-bottom: 0; }
 }
+
+/* Колокольчик: список уведомлений */
+.bell-menu { width: min(340px, calc(100vw - 24px)); padding: 6px; background: #FFFDF9; opacity: 1; backdrop-filter: none; box-shadow: 0 12px 32px rgba(31, 29, 26, 0.18); font-family: Manrope, system-ui, sans-serif; }
+.bell-menu .bell-item { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 10px 12px 10px 22px; position: relative; white-space: normal; }
+.bell-menu .bell-item strong { font-size: 14px; font-weight: 700; color: #1F1D1A; }
+.bell-menu .bell-item small { font-size: 12px; color: #6B655C; }
+.bell-menu .bell-item.is-new::before { content: ""; position: absolute; left: 9px; top: 16px; width: 7px; height: 7px; border-radius: 50%; background: #C8453A; }
+.bell-empty { margin: 0; padding: 12px; font-size: 14px; color: #6B655C; }
+
+.surname-form { border: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px 20px; }
+.surname-form legend { font-size: 14px; font-weight: 600; margin-bottom: 6px; padding: 0; }
+.surname-form label { display: flex; align-items: center; gap: 8px; min-height: 44px; cursor: pointer; }

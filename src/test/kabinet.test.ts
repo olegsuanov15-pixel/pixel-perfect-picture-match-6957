@@ -8,6 +8,10 @@ describe("кабинет «Мой род»", () => {
     expect(surnameSingular("Дзантиевы")).toBe("Дзантиев");
     expect(surnameSingular("Ильины")).toBe("Ильин");
     expect(personName("", "Суановы")).toBe("Суанов");
+    expect(personName("Мария", "Суановы", "f")).toBe("Мария Суанова");
+    expect(personName("Мария", "Дзантиевы", "f")).toBe("Мария Дзантиева");
+    expect(personName("Мария", "Ильины", "f")).toBe("Мария Ильина");
+    expect(personName("Мария", "Кусуанти", "f")).toBe("Мария Кусуанти");
   });
 
   it("город «больше всего» только если он один такой и отметок в нём больше одной", () => {

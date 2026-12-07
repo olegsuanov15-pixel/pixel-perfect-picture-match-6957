@@ -11,9 +11,29 @@ export function surnameSingular(family: string) {
   return name;
 }
 
-/** «Олег Суанов»: имя и фамилия в единственном числе. Без имени — только фамилия. */
-export function personName(displayName: string | null | undefined, family: string | null | undefined) {
-  return [displayName?.trim(), family?.trim() ? surnameSingular(family) : ""].filter(Boolean).join(" ");
+/**
+ * Женская форма: «Суановы» → «Суанова», «Дзантиевы» → «Дзантиева», «Ильины» → «Ильина». В реестре АС-ИР
+ * женских русских форм нет, поэтому только правило; другие окончания («Кусуанти») не меняются.
+ */
+export function surnameFeminine(family: string) {
+  const name = family.trim();
+  if (/(ов|ев|ёв|ин|ын)ы$/i.test(name)) return `${name.slice(0, -1)}а`;
+  return name;
+}
+
+export type SurnameForm = "m" | "f";
+
+/** Фамилия одного человека в выбранной форме; по умолчанию мужская. */
+export const surnameOf = (family: string, form: SurnameForm | null | undefined = "m") =>
+  form === "f" ? surnameFeminine(family) : surnameSingular(family);
+
+/** «Олег Суанов» / «Мария Суанова»: имя и фамилия в единственном числе. Без имени — только фамилия. */
+export function personName(
+  displayName: string | null | undefined,
+  family: string | null | undefined,
+  form: SurnameForm | null | undefined = "m",
+) {
+  return [displayName?.trim(), family?.trim() ? surnameOf(family, form) : ""].filter(Boolean).join(" ");
 }
 
 type WorldMark = { id: string; country: string; city: string | null };
@@ -110,4 +130,24 @@ export function lineCountPhrase(labels: readonly string[]) {
   const noun = plural(n, ["поколение", "поколения", "поколений"]);
   const list = labels.length > 1 ? `${labels.slice(0, -1).join(", ")} и ${labels.at(-1)}` : (labels[0] ?? "");
   return `Записано ${count} ${noun}: ${list}`;
+}
+
+type BellEvent = { id: string; at: string };
+
+/** Ключ «просмотрено до» колокольчика в localStorage: у каждого пользователя свой. */
+export const bellSeenKey = (userId: string) => `ironkarta-bell-seen:${userId}`;
+
+/**
+ * Красная цифра колокольчика: новые входящие + решения модерации после последнего открытия колокольчика
+ * + админу всё, что ждёт проверки. Модерация во «Входящие» не попадает.
+ */
+export function bellCount(
+  inboxNew: number,
+  events: readonly BellEvent[],
+  seenAt: string | null,
+  pending: { marks: number; stories: number; reports: number } | null,
+) {
+  const fresh = events.filter((event) => !seenAt || event.at > seenAt).length;
+  const queue = pending ? pending.marks + pending.stories + pending.reports : 0;
+  return inboxNew + fresh + queue;
 }

@@ -58,7 +58,7 @@ async function rest(token, path, init = {}) {
   return { status: response.status, body: text ? JSON.parse(text) : null };
 }
 
-const PROFILE_FIELDS = "display_name,family_name,country,city,show_on_map,allow_messages,email_notifications";
+const PROFILE_FIELDS = "display_name,family_name,surname_form,country,city,show_on_map,allow_messages,email_notifications";
 const LINE_FIELDS = "generation,given_name,patronymic,birth_year,death_year,is_living,place,note,evidence_kind,evidence_url";
 
 /** Ответ serverFn в формате seroval: только то, что нужно для подставных входящих. */
@@ -146,7 +146,11 @@ try {
     check(`${width}: колокольчик без цифры`, (await page.locator(".notification-bell .unread-dot").count()) === 0);
     check(`${width}: «Моя линия» с «не записан» и подсказкой`, /Давид/.test(text) && /прадед · не записан/.test(text) && /Записано три поколения: вы, отец и дед\. Следующий шаг: прадед\./.test(text));
     check(`${width}: кнопка «Добавить прадеда»`, (await page.getByRole("link", { name: "Добавить прадеда" }).count()) === 1);
-    check(`${width}: «это вы» в круге рода`, (await page.locator(".kabinet-circle").innerText().catch(() => "")).includes("это вы"));
+    const circle = await page.locator(".kabinet-circle").innerText().catch(() => "");
+    check(`${width}: «это вы» в круге рода`, circle.includes("это вы"));
+    check(`${width}: подписи на круге (Ксурт, Суан, братья, Дзагоевы, Парастаевы)`, ["Ксурт", "Суан", "Даур", "Мисик", "Цаллаг", "Дауровы", "Мисиковы", "Цаллаговы", "Дзагоевы", "Парастаевы"].every((name) => circle.includes(name)));
+    const minFont = await page.evaluate(() => Math.min(...[...document.querySelectorAll(".kabinet-circle svg text")].filter((t) => t.textContent?.trim()).map((t) => t.getBoundingClientRect().height)));
+    check(`${width}: подписи круга читаются`, minFont >= 9, `наименьшая высота подписи ${minFont.toFixed(1)} px`);
     check(`${width}: своя отметка без противоречия`, /Вашей отметки на карте пока нет/.test(text) && !/Показан на карте/.test(text));
     check(`${width}: нет заглушек в квадратных скобках`, !/\[[^\]]*\]/.test(text));
     check(`${width}: нет длинного тире`, !text.includes("—"));
@@ -154,6 +158,65 @@ try {
     else check("1440: в шапке «Мой род»", (await page.locator("header").first().innerText()).includes("Мой род"));
     await page.screenshot({ path: `${SHOTS}/kabinet-bez-vhodyashchih-${width}.png`, fullPage: true });
   }
+
+  // ---------- Женская форма фамилии ----------
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto(`${BASE}/profile?edit=profile`);
+  await page.waitForSelector(".surname-form", { timeout: 30000 });
+  const formText = await page.locator(".surname-form").innerText();
+  check("в профиле выбор «Суанов» / «Суанова»", formText.includes("Суанов") && formText.includes("Суанова"));
+  check("по умолчанию мужская форма", await page.getByRole("radio", { name: "Суанов", exact: true }).isChecked());
+  const female = await rest(token, `profiles?id=eq.${userId}`, { method: "PATCH", body: JSON.stringify({ surname_form: "f" }) });
+  check("женская форма сохраняется в профиле", female.status === 200 && female.body?.[0]?.surname_form === "f", `HTTP ${female.status}`);
+  await page.goto(`${BASE}/profile`);
+  await page.waitForSelector(".kab-hero h1", { timeout: 30000 });
+  await page.waitForFunction(() => document.querySelector(".kab-hero h1")?.textContent === "Тест Суанова", null, { timeout: 15000 }).catch(() => {});
+  check("в кабинете «Тест Суанова»", (await page.locator(".kab-hero h1").innerText()) === "Тест Суанова");
+  await page.screenshot({ path: `${SHOTS}/kabinet-zhenskaya-forma-1440.png` });
+  const bad = await rest(token, `profiles?id=eq.${userId}`, { method: "PATCH", body: JSON.stringify({ surname_form: "x" }) });
+  check("база не принимает другие значения формы", bad.status === 400, `HTTP ${bad.status}`);
+  await rest(token, `profiles?id=eq.${userId}`, { method: "PATCH", body: JSON.stringify({ surname_form: "m" }) });
+
+  // ---------- Колокольчик: модерация (подставленный ответ getNotifications) ----------
+  const reviewed = new Date(Date.now() - 3600000).toISOString();
+  const notes = {
+    events: [
+      { id: "mark:1:approved", kind: "mark", status: "approved", place: "Барселона", note: "", at: reviewed, family: null },
+      { id: "mark:2:rejected", kind: "mark", status: "rejected", place: "Мадрид", note: "Город указан неточно", at: reviewed, family: null },
+      { id: "story:3:accepted", kind: "story", status: "accepted", place: "", note: "", at: reviewed, family: { name: "Суановы", slug: "suanovy" } },
+    ],
+    pending: null,
+  };
+  await page.evaluate((key) => localStorage.removeItem(key), `ironkarta-bell-seen:${userId}`);
+  await page.route("**/_serverFn/**", async (route) => {
+    const raw = Buffer.from(decodeURIComponent(new URL(route.request().url()).pathname.split("/")[2]), "base64").toString();
+    if (!raw.includes("getNotifications")) return route.continue();
+    const response = await route.fetch();
+    return route.fulfill({ response, body: inboxResponse(notes) });
+  });
+  for (const [width, height] of [[1440, 900], [390, 844]]) {
+    await page.setViewportSize({ width, height });
+    await page.evaluate((key) => localStorage.removeItem(key), `ironkarta-bell-seen:${userId}`);
+    await page.goto(`${BASE}/profile`);
+    await page.waitForSelector(".kab-line .kabinet-line", { timeout: 30000 });
+    check(`${width}: в шапке нет ложного «Фамилия рода не указана»`, !(await page.locator(".kab-hero").innerText()).includes("не указана"));
+    await page.waitForSelector(".notification-bell .unread-dot", { timeout: 20000 }).catch(() => {});
+    const dot = await page.locator(".notification-bell .unread-dot").first().innerText().catch(() => "");
+    check(`${width}: колокольчик считает решения модерации`, dot === "3", dot);
+    check(`${width}: модерации нет во «Входящих»`, (await page.locator(".kab-inbox").count()) === 0);
+    await page.locator(".notification-bell").first().click();
+    await page.waitForSelector(".bell-menu", { timeout: 10000 });
+    await page.waitForTimeout(400);
+    const menu = await page.locator(".bell-menu").innerText();
+    check(`${width}: в списке одобрение, отклонение с комментарием и история`, menu.includes("Отметка «Барселона» одобрена и показана на карте") && menu.includes("Отметка «Мадрид» отклонена") && menu.includes("Комментарий: Город указан неточно") && menu.includes("История о роде Суановых принята"));
+    check(`${width}: в списке нет длинного тире`, !menu.includes("—"));
+    await page.screenshot({ path: `${SHOTS}/kolokolchik-${width}.png` });
+    await page.keyboard.press("Escape");
+    await page.waitForTimeout(700);
+    const after = await page.locator(".notification-bell .unread-dot").count();
+    check(`${width}: после просмотра цифра пропадает`, after === 0);
+  }
+  await page.unroute("**/_serverFn/**");
 
   // ---------- Ссылки настроек ----------
   await page.setViewportSize({ width: 1440, height: 900 });

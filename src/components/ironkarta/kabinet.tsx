@@ -1,4 +1,4 @@
-import { Link } from "@tanstack/react-router";
+import { Link, useNavigate } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { useMemo } from "react";
@@ -38,6 +38,7 @@ type Participant = {
     city: string | null;
     country: string | null;
     show_on_map: boolean | null;
+    surname_form?: string | null;
   } | null;
   avatarUrl: string | null;
   moderator: boolean;
@@ -66,7 +67,9 @@ export function Kabinet({ data, onSettings }: { data: Participant; onSettings: (
   const home = homeRaw ? homePlaces(homeRaw, details?.region ?? "")[0] ?? null : null;
   const village = home ? { name: home.name, region, center: home.center } : null;
 
-  const name = personName(profile?.display_name, family?.name ?? profile?.family_name) || "Участник Иронкарты";
+  const name =
+    personName(profile?.display_name, family?.name ?? profile?.family_name, profile?.surname_form === "f" ? "f" : "m") ||
+    "Участник Иронкарты";
   const city = profile?.city?.trim() ?? "";
 
   return (
@@ -91,6 +94,8 @@ export function Kabinet({ data, onSettings }: { data: Participant; onSettings: (
                     {familyGenitive(family.name)}
                   </Link>
                 </span>
+              ) : familyRef && (familyData.isPending || familyData.isFetching) ? (
+                profile?.family_name?.trim() ? <span>Род {familyGenitive(profile.family_name.trim())}</span> : null
               ) : (
                 <span>
                   Фамилия рода не указана ·{" "}
@@ -292,6 +297,7 @@ function RodSections({
       }),
     );
   }, [catalog]);
+  const navigate = useNavigate();
   const rodo = useKabinetRodo({ familyName: family.name, progenitor, lineage: data.lineage, places, people });
   const monumentsData = useQuery(monumentsQuery());
 
@@ -335,7 +341,12 @@ function RodSections({
           <>
             {rodo.summary && <p className="kab-summary">{rodo.summary}</p>}
             <div className="kab-circle-wrap">
-              <KabinetCircle tree={rodo.tree} layout={rodo.layout} />
+              <span className="kab-pan-hint">Схему можно двигать и отдалять двумя пальцами</span>
+              <KabinetCircle
+                tree={rodo.tree}
+                layout={rodo.layout}
+                onOpen={(slug) => void navigate({ to: "/surname/$slug", params: { slug }, search: { tab: "tree" } as never })}
+              />
             </div>
             <div className="kab-actions">
               <Button asChild className="kab-btn kab-btn-primary">

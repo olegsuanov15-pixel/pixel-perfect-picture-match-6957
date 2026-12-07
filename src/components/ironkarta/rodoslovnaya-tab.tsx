@@ -294,6 +294,8 @@ function CircleView({
   phone,
   mini = false,
   youLabel = false,
+  fit = false,
+  focusYou = false,
   onOpen,
 }: {
   tree: RodoTree;
@@ -303,6 +305,10 @@ function CircleView({
   mini?: boolean;
   /** В миниатюре оставить одну подпись: своё имя и «это вы» (кабинет «Мой род»). */
   youLabel?: boolean;
+  /** Круг с подписями, вписанный в ширину карточки (кабинет «Мой род»): окно по содержимому, а не 760. */
+  fit?: boolean;
+  /** На телефоне в центре окна — середина между общим корнем и «это вы» (кабинет). */
+  focusYou?: boolean;
   onOpen: (slug: string) => void;
 }) {
   const { placed } = layout;
@@ -340,11 +346,11 @@ function CircleView({
   const svg = (
     <svg
       viewBox={
-        phone || mini
+        phone || mini || fit
           ? `${bounds.x0} ${bounds.y0} ${bounds.width} ${bounds.height}`
           : `0 ${view.top} 760 ${view.height}`
       }
-      className={mini ? "rodo-svg-mini" : phone ? "rodo-svg-phone" : "rodo-svg"}
+      className={mini ? "rodo-svg-mini" : phone ? "rodo-svg-phone" : fit ? "rodo-svg rodo-svg-fit" : "rodo-svg"}
       {...(phone && !mini ? { width: bounds.width, height: bounds.height } : {})}
       {...(mini ? { "aria-hidden": true } : { role: "img", "aria-label": aria })}
     >
@@ -488,8 +494,11 @@ function CircleView({
   );
   if (mini || !phone) return svg;
   const main = placed.find((p) => p.node.role === "main");
-  // В центре окна — середина между общим корнем и главной ветвью.
-  const focus = main
+  const youNode = focusYou ? placed.find((p) => p.node.role === "you") : undefined;
+  // В центре окна — середина между общим корнем и главной ветвью (в кабинете — и своей точкой «это вы»).
+  const focus = youNode
+    ? { x: (CENTER.x + youNode.x) / 2 - bounds.x0, y: (CENTER.y + youNode.y) / 2 - bounds.y0 }
+    : main
     ? { x: (CENTER.x + main.x) / 2 - bounds.x0, y: (CENTER.y + main.y) / 2 - bounds.y0 }
     : { x: CENTER.x - bounds.x0, y: CENTER.y - bounds.y0 };
   return (
@@ -1382,11 +1391,25 @@ export function useKabinetRodo({
   };
 }
 
-/** Маленький круг рода для кабинета: без подписей, кроме своей («это вы»). */
-export function KabinetCircle({ tree, layout }: { tree: RodoTree; layout: ReturnType<typeof radialLayout> }) {
+/**
+ * Круг рода для кабинета с подписями (Ксурт, Суан, братья и их фамилии, «это вы»): тот же компонент, что на
+ * вкладке «Родословная». На компьютере целиком вписан в карточку. На телефоне целиком он дал бы подписи
+ * в 4–5 px, поэтому, как на вкладке, — окно с подписями от 12 px, перетаскиванием и масштабом двумя пальцами,
+ * в центре — путь от корня к «это вы».
+ */
+export function KabinetCircle({
+  tree,
+  layout,
+  onOpen,
+}: {
+  tree: RodoTree;
+  layout: ReturnType<typeof radialLayout>;
+  onOpen: (slug: string) => void;
+}) {
+  const phone = usePhone();
   return (
     <span className="rodo kabinet-circle">
-      <CircleView tree={tree} layout={layout} phone={false} mini youLabel onOpen={() => {}} />
+      <CircleView tree={tree} layout={layout} phone={phone} fit focusYou onOpen={onOpen} />
     </span>
   );
 }
