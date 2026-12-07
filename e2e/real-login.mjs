@@ -14,7 +14,7 @@ import { readFileSync, mkdirSync } from "node:fs";
 import { homedir } from "node:os";
 
 const BASE = (process.argv[2] ?? "https://www.ossetia.live").replace(/\/$/, "");
-const EMAIL = "lalalalaa15@gmail.com";
+const EMAIL = "brutusag5545@gmail.com";
 const FAMILY = { name: "Суановы", slug: "suanovy" };
 const PASSWORD = process.env.IRONKARTA_TEST_PASSWORD ?? "";
 delete process.env.IRONKARTA_TEST_PASSWORD;
@@ -175,8 +175,8 @@ try {
 
   // ---------- Профиль ----------
   await page.goto(`${BASE}/profile`);
-  const summary = await page.getByText(/Записано поколений: \d+/).first().innerText({ timeout: 15000 }).catch(() => "");
-  check("профиль: строка «Моя линия»", summary.includes(`Записано поколений: ${names.length}`), summary);
+  const summary = await page.locator(".kab-line").innerText({ timeout: 30000 }).catch(() => "");
+  check("кабинет: карточка «Моя линия»", names.every((name) => summary.includes(name)), summary.split("\n")[0]);
 
   // ---------- Гость ----------
   const guestCtx = await browser.newContext({ viewport: { width: 390, height: 844 } });
@@ -193,7 +193,7 @@ try {
 
   // ---------- Удалить мою линию ----------
   // «Опасная зона» с удалением открывается в режиме редактирования профиля.
-  await page.getByRole("button", { name: "Редактировать" }).click();
+  await page.getByRole("button", { name: "Редактировать профиль" }).first().click();
   await page.getByRole("button", { name: "Удалить мою линию" }).click();
   await page.getByRole("button", { name: "Да, удалить линию" }).click();
   await page.getByText("Линия удалена").first().waitFor({ timeout: 10000 });
