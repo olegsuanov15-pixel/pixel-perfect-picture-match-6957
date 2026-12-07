@@ -9,6 +9,12 @@ export type MapVillage = {
   latitude: number;
   longitude: number;
   families: VillageFamily[];
+  /** Подпись к точке, если источник не уточняет, какое из двух сёл («Верхний или Нижний, по источнику не ясно»). */
+  note?: string;
+  /** Пометки к фамилиям в этом селе по id фамилии («Гутнов предполагает Верхний Унал, с. 469»). */
+  familyNotes?: Record<string, string>;
+  /** Своих координат в источниках нет: стоит в точке соседнего села. */
+  approx?: boolean;
 };
 
 export type VillageEntry = {
@@ -16,7 +22,16 @@ export type VillageEntry = {
   latitude: number;
   longitude: number;
   family: VillageFamily;
+  /** Название без «Верхний/Нижний», а сёл два: точка стоит посередине. */
+  uncertain?: boolean;
+  /** Подпись такой точки, если сёла не «Верхний и Нижний». */
+  uncertainNote?: string;
+  approx?: boolean;
+  /** Пометка источника к селу у этой фамилии. */
+  familyNote?: string;
 };
+
+export const UNCERTAIN_NOTE = "Верхний или Нижний, по источнику не ясно";
 
 /** Запись родового села, которую нельзя поставить на карту: нет координат или неясно, какое из двух сёл. */
 export type UnplacedVillage = { name: string; family: string; ambiguous: boolean };
@@ -52,10 +67,19 @@ export function villageEntries(
   for (const row of details) {
     const family = byId.get(row.family_id);
     if (!family) continue;
+    const sources = Array.isArray(row.home_village_sources) ? (row.home_village_sources as { village?: unknown; note?: unknown }[]) : [];
     for (const raw of row.home_villages ?? []) {
       const origin = raw.split("→")[0] ?? "";
+      const note = sources.find((item) => item?.village === raw && typeof item.note === "string")?.note as string | undefined;
       for (const place of homePlaces(origin, row.region ?? "")) {
-        if (place.center) entries.push({ name: place.name, ...place.center, family });
+        if (place.center)
+          entries.push({
+            name: place.name,
+            ...place.center,
+            family,
+            ...(place.ambiguous ? { uncertain: true, ...(place.ambiguousNote ? { uncertainNote: place.ambiguousNote } : {}) } : place.approx ? { approx: true } : {}),
+            ...(note ? { familyNote: note } : place.sourceName ? { familyNote: `в источнике: ${place.sourceName}` } : {}),
+          });
         else unplaced.push({ name: place.name, family: family.name, ambiguous: place.ambiguous });
       }
     }
@@ -77,6 +101,7 @@ export function groupVillages(entries: readonly VillageEntry[]): MapVillage[] {
     if (same) {
       if (!same.families.some((family) => family.id === entry.family.id))
         same.families.push(entry.family);
+      if (entry.familyNote) same.familyNotes = { ...same.familyNotes, [entry.family.id]: entry.familyNote };
       continue;
     }
     groups.push({
@@ -86,6 +111,9 @@ export function groupVillages(entries: readonly VillageEntry[]): MapVillage[] {
       latitude: entry.latitude,
       longitude: entry.longitude,
       families: [entry.family],
+      ...(entry.uncertain ? { note: entry.uncertainNote ?? UNCERTAIN_NOTE } : {}),
+      ...(entry.approx ? { approx: true } : {}),
+      ...(entry.familyNote ? { familyNotes: { [entry.family.id]: entry.familyNote } } : {}),
     });
   }
   const used = new Set<string>();
@@ -102,6 +130,11 @@ export function groupVillages(entries: readonly VillageEntry[]): MapVillage[] {
         families: [...village.families].sort((a, b) => a.name.localeCompare(b.name, "ru")),
       };
     });
+}
+
+/** Сёла в одной точке с данным (ближе 50 м, другое название): в карточке показываются отдельными строками. */
+export function sameSpot(villages: readonly MapVillage[], village: MapVillage) {
+  return villages.filter((other) => other.id !== village.id && distanceKm(other, village) < 0.05);
 }
 
 /** «3 фамилии» для списка кластера и строки села. */

@@ -46,6 +46,8 @@ export type MapPoint = {
   abandoned?: "ruins" | "dying";
   /** Живое село: фамилии, которые оттуда (список кластера и карточка села). */
   families?: { name: string; slug: string }[];
+  /** Уточнение к названию села: «Верхний или Нижний, по источнику не ясно». */
+  caption?: string;
 };
 
 export type MonumentKind = "tower" | "crypt" | "shrine" | "dwelling" | "memorial" | "other";
@@ -116,7 +118,7 @@ function cardHtml(point: MapPoint) {
   const place = [point.country, point.city && point.city !== title ? point.city : ""].filter(Boolean).join(" · ");
   const href = pointHref(point);
   const heading = href ? `<a href="${escapeHtml(href)}">${escapeHtml(title)}</a>` : escapeHtml(title);
-  return `<div class="ik-card"><h3>${heading}</h3>${place ? `<p>${escapeHtml(place)}</p>` : ""}${point.note ? `<p>${escapeHtml(point.note)}</p>` : ""}</div>`;
+  return `<div class="ik-card"><h3>${heading}</h3>${point.caption ? `<p>${escapeHtml(point.caption)}</p>` : ""}${place ? `<p>${escapeHtml(place)}</p>` : ""}${point.note ? `<p>${escapeHtml(point.note)}</p>` : ""}</div>`;
 }
 
 function setPaint(map: MapLibreMap, layerId: string, prop: string, value: unknown) {
@@ -182,7 +184,7 @@ function makePin(point: MapPoint, selectedId: string, onSelect: ((point: MapPoin
   if (point.monument) el.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${MONUMENT_GLYPH[point.monument]}"/></svg>`;
   el.setAttribute("role", "button");
   el.tabIndex = 0;
-  el.setAttribute("aria-label", point.note ? `${point.city || point.family}, ${point.note}` : point.city || point.family);
+  el.setAttribute("aria-label", [point.city || point.family, point.caption, point.note].filter(Boolean).join(", "));
   const choose = () => onSelect?.(point);
   el.addEventListener("click", (event) => {
     event.stopPropagation();
@@ -241,7 +243,7 @@ export function clusterEntries(group: MapPoint[]): ClusterEntry[] {
         name: point.city || point.family,
         href: "",
         count: 1,
-        sub: `${count} ${plural(count, "фамилия", "фамилии", "фамилий")}`,
+        sub: [`${count} ${plural(count, "фамилия", "фамилии", "фамилий")}`, point.caption].filter(Boolean).join(" · "),
         point,
       });
       continue;
