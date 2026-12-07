@@ -18,6 +18,11 @@ import appCss from "../styles.css?url";
 import { SiteHeader, SiteFooter,BottomNavigation } from "@/components/ironkarta/site-shell";
 import panorama from "@/assets/caucasus-panorama.jpg";
 import { reportLovableError } from "../lib/lovable-error-reporting";
+import { installChunkReload, isChunkLoadError, STALE_ASSET_GUARD_SCRIPT } from "@/lib/chunk-reload";
+import { ChunkReloadNotice } from "@/components/ironkarta/chunk-reload-notice";
+
+// Старая вкладка после выкладки: не загрузился кусок сборки, один раз перезагружаем.
+installChunkReload();
 
 function NotFoundComponent() {
   return (
@@ -41,7 +46,12 @@ function NotFoundComponent() {
   );
 }
 
-function ErrorComponent({ error, reset }: ErrorComponentProps) {
+function ErrorComponent(props: ErrorComponentProps) {
+  if (isChunkLoadError(props.error)) return <ChunkReloadNotice />;
+  return <PageLoadError {...props} />;
+}
+
+function PageLoadError({ error, reset }: ErrorComponentProps) {
   console.error(error);
   const router = useRouter();
   useEffect(() => {
@@ -122,6 +132,8 @@ function RootShell({ children }: { children: ReactNode }) {
   return (
     <html lang="ru">
       <head>
+        {/* До файлов сборки: старый HTML из кэша без своих файлов перезагружается один раз. */}
+        <script dangerouslySetInnerHTML={{ __html: STALE_ASSET_GUARD_SCRIPT }} />
         <HeadContent />
       </head>
       <body>
