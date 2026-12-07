@@ -2007,3 +2007,7 @@ button.rodo-teaser:focus-visible { outline: 2px solid #8E2A25; outline-offset: 3
   .rodo-figure.is-line-flash .rodo-user-line { animation: none; filter: drop-shadow(0 0 4px #E3A93A); }
   .rodo-myline.is-flash { animation: none; box-shadow: 0 0 0 4px rgba(227, 169, 58, 0.55); }
 }
+
+.village-monuments + .village-monuments { margin-top: 18px; }
+.village-monuments-title { font-size: 15px; font-weight: 600; margin: 0 0 8px; }
+.village-monuments-note { margin-top: 10px; font-size: 12px; color: var(--muted-foreground); }

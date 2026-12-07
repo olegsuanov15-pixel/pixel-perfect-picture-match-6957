@@ -1,5 +1,6 @@
 import { Link } from "@tanstack/react-router";
-import { ArrowLeft, BookOpen, Camera, ChevronRight, Layers, MapPin, Users } from "lucide-react";
+import { useQuery } from "@tanstack/react-query";
+import { ArrowLeft, BookOpen, Camera, ChevronRight, ExternalLink, Landmark, Layers, MapPin, Users } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { LandscapeHero } from "./landscape-hero";
 import { BookmarkButton } from "./bookmark-button";
@@ -7,6 +8,7 @@ import { SourceCard } from "./source-card";
 import { WorldMap, type MapPoint } from "./world-map";
 import { placeFocus, villageCenter } from "@/data/village-places";
 import type { VillageRecord } from "@/lib/villages";
+import { MONUMENT_KIND_LABEL, monumentsQuery, monumentUrl, villageMonumentGroups } from "@/lib/monuments";
 
 export type VillageTab = "overview" | "history" | "families" | "photos" | "sources";
 
@@ -39,6 +41,7 @@ export function VillagePage({
   const history = ownCards.filter((card) => card.type === "legend" || card.type === "version");
   const sources = ownCards.filter((card) => card.source_title || card.type === "document");
   const place = villageCenter(village.name, village.region);
+  const monumentGroups = villageMonumentGroups(useQuery(monumentsQuery()).data ?? [], village.name, village.region);
   const point: MapPoint | null = place
     ? {
         id: village.slug,
@@ -129,6 +132,29 @@ export function VillagePage({
               <ChevronRight />
             </Button>
           </div>
+          {monumentGroups.length > 0 && (
+            <section className="surname-section">
+              <h2 className="section-title">Памятники селения</h2>
+              {monumentGroups.map((group) => (
+                <div key={group.name} className="village-monuments">
+                  {monumentGroups.length > 1 && <h3 className="village-monuments-title">{group.name}</h3>}
+                  <div className="app-list">
+                    {group.monuments.map((monument) => (
+                      <a key={monument.id} className="app-list-row" href={monumentUrl(monument)} target="_blank" rel="noreferrer">
+                        <Landmark />
+                        <span className="list-copy">
+                          <strong>{monument.name}</strong>
+                          <small>{MONUMENT_KIND_LABEL[monument.kind]} · смотреть на «Потерянной Осетии»</small>
+                        </span>
+                        <ExternalLink />
+                      </a>
+                    ))}
+                  </div>
+                </div>
+              ))}
+              <p className="village-monuments-note">В пределах 1 км от точки селения, по данным «Потерянной Осетии»</p>
+            </section>
+          )}
           {point && place && (
             <section className="surname-section">
               <h2 className="section-title">{village.name} на карте</h2>
