@@ -63,6 +63,8 @@ export type RodoTree = {
   /** Село корня: у братьев общее село, у отца его село («Сахагката»); иначе пусто. */
   place: string;
   rootFamily: string | null;
+  /** Предки от центра к основателю фамилии страницы (Газай, Дзау, Сата, Хай), если поколений больше двух. */
+  chain: string[];
   evidence: Evidence[];
 };
 
@@ -195,8 +197,41 @@ export function rodoTree(
 
   let mainFamily: string | null = null;
   let mainAncestor: string | null = null;
+  /*
+   * Предок с сыновьями-предками (цепочка Газай → Дзау → Сата → Хай): каждое поколение на своём кольце.
+   * Сын на пути к фамилии страницы — главная линия, остальные сыновья — братья.
+   */
+  const ancestorRodo = (node: LineageNode, role: RodoRole): RodoNode => {
+    const sons = node.children.filter((child) => child.kind === "ancestor");
+    const families = node.children.filter((child) => child.kind === "family");
+    if (role === "main" && !sons.some((son) => contains(son, (item) => Boolean(item.current)))) {
+      mainAncestor = node.name;
+      mainFamily = families.length === 1 ? families[0]!.name : null;
+    }
+    return {
+      key: node.key,
+      role,
+      name: node.name,
+      sub: node.village && node.village !== (rootPlace || center) ? `с. ${node.village}` : undefined,
+      children: [
+        ...sons.map((son) =>
+          ancestorRodo(
+            son,
+            role === "main" && contains(son, (item) => Boolean(item.current)) ? "main" : "brother",
+          ),
+        ),
+        ...families.map((child) => {
+          const family = familyNode(child, role, root.kind === "group" && root.father ? rootPlace : "");
+          family.role = role;
+          return family;
+        }),
+      ],
+    };
+  };
   const ringNodes = ringOne.map((node, index): RodoNode => {
     const role: RodoRole = mainIndex < 0 ? "branch" : index === mainIndex ? "main" : "brother";
+    if (node.kind === "ancestor" && node.children.some((child) => child.kind === "ancestor"))
+      return ancestorRodo(node, role);
     if (node.kind === "ancestor") {
       const families = node.children.filter((child) => child.kind === "family");
       const single = families.length === 1 ? families[0]! : null;
@@ -298,8 +333,19 @@ export function rodoTree(
     if (node.role !== "main" && !node.children.length && mainIndex >= 0)
       node.children = [{ key: `${node.key}:stub`, role: "stub", name: "", children: [] }];
 
+  // Цепочка предков от центра к основателю фамилии страницы, если в ней больше одного поколения.
+  const chainTo = (nodes: RodoNode[]): string[] => {
+    for (const node of nodes)
+      if (!node.slug && node.role === "main" && node.children.some((child) => child.role === "main"))
+        return [node.name, ...chainTo(node.children)];
+      else if (!node.slug && node.role === "main") return [node.name];
+    return [];
+  };
+  const chain = root.kind === "group" && root.father ? chainTo(ringNodes) : [];
+
   return {
     center,
+    chain: chain.length > 1 ? [center, ...chain] : [],
     root: ringNodes,
     mainFamily,
     mainAncestor,
@@ -377,10 +423,11 @@ export function brothersPhrase(
       : `${founder} и ${numberWord(n)} его ${plural(n, "брат", "брата", "братьев")}, ${listRu(names)},`;
   const m = families.length;
   // Своя фамилия только у одного из них или ни у кого: число фамилий не называем, только братьев.
+  // Имя предка не склоняем (pravila-ironkarta.md, п. 3): «Буда и два его брата: Батар и Темур».
   if (m < 2)
     return n === 1
-      ? `У ${personGenitive(founder)} был брат ${names[0]}`
-      : `У ${personGenitive(founder)} было ${numberWord(n)} ${plural(n, "брат", "брата", "братьев")}: ${listRu(names)}`;
+      ? `${founder} и его брат ${names[0]}`
+      : `${founder} и ${numberWord(n)} его ${plural(n, "брат", "брата", "братьев")}: ${listRu(names)}`;
   return `${who} основали ${numberWord(m, "f")} ${plural(m, "фамилию", "фамилии", "фамилий")}: ${listRu(families.map(familyGenitive))}`;
 }
 
@@ -471,7 +518,22 @@ export function ancestorHead(tree: RodoTree): string {
  */
 export function versionsTeaser(trees: RodoTree[]): string {
   const heads = trees.map(ancestorHead);
-  if (trees.length < 2 || heads.some((head) => !head)) return trees[0] ? teaserSummary(trees[0]) : "";
+  if (trees.length < 2) return trees[0] ? teaserSummary(trees[0]) : "";
+  if (heads.some((head) => !head)) {
+    // Версии разной формы (Буда с братьями и Туаз; Газзаевы от Кочиевых и Хурум): каждая своей сводкой.
+    const leads = [
+      ...new Set(
+        trees.map((tree, i) => {
+          const text = heads[i] || teaserSummary(tree);
+          return /^(Предок|Родоначальник) /.test(text) ? text.charAt(0).toLowerCase() + text.slice(1) : text;
+        }),
+      ),
+    ].filter(Boolean);
+    if (leads.length < 2) return teaserSummary(trees[0]!);
+    return leads
+      .map((lead, i) => `${i === 0 ? "По одной версии" : "По другой версии"}, ${lead.replace(/\.$/, "")}.`)
+      .join(" ");
+  }
   const lead = heads.map((head, i) => `${i === 0 ? "По одной версии" : "По другой версии"}, ${head}.`);
   const rest = teaserSummary(trees[0]!).split(". ").slice(1).join(". ");
   return [...lead, rest].filter(Boolean).join(" ");
@@ -502,9 +564,14 @@ export function teaserSummary(tree: RodoTree): string {
       ? main
       : main.children.find((child) => child.role === "main" && child.slug)
     : undefined;
-  if (tree.father && tree.mainAncestor) {
-    // Родоначальник первым: «Родоначальник Сахаг из с. Сахагката. У Сахага было четыре сына: …»
-    parts.push(`Родоначальник ${tree.father}${tree.place ? ` из с. ${tree.place}` : ""}`);
+  if (tree.chain.length > 2) {
+    // Цепочка от самого раннего названного предка: «Родоначальник Газай. Предки Хаевых по линии: …»
+    parts.push(`Родоначальник ${tree.chain[0]}${tree.place ? ` из с. ${tree.place}` : ""}`);
+    const own = mainFamily?.name ?? tree.mainFamily;
+    parts.push(`${own ? `предки ${familyGenitive(own)}` : "предки"} по линии: ${tree.chain.join(", ")}`);
+  } else if (tree.father && tree.mainAncestor) {
+    // Родоначальник первым, имя без склонения: «Сахаг из с. Сахагката и его четыре сына: …»
+    const from = tree.place ? ` из с. ${tree.place}` : "";
     const sons = [main, ...tree.root.filter((node) => node.role === "brother")].filter(
       (node): node is RodoNode => Boolean(node),
     );
@@ -514,8 +581,8 @@ export function teaserSummary(tree: RodoTree): string {
     );
     parts.push(
       n === 1
-        ? `его сын ${sons[0]!.name}`
-        : `у ${personGenitive(tree.father)} было ${numberWord(n)} ${plural(n, "сын", "сына", "сыновей")}: ${listRu(sons.map((node) => node.name))}`,
+        ? `родоначальник ${tree.father}${from} и его сын ${sons[0]!.name}`
+        : `родоначальник ${tree.father}${from} и его ${numberWord(n)} ${plural(n, "сын", "сына", "сыновей")}: ${listRu(sons.map((node) => node.name))}`,
     );
     const m = sonFamilies.length;
     if (m > 1)
@@ -525,7 +592,7 @@ export function teaserSummary(tree: RodoTree): string {
     else if (m === 1) parts.push(`${sons.length === 1 ? "он" : "один из них"} основал фамилию ${familyGenitive(sonFamilies[0]!)}`);
   } else if (tree.mainAncestor)
     parts.push(
-      `Предок ${tree.mainAncestor}${tree.ringOneAncestors && tree.center ? ` из с. ${tree.center}` : ""}`,
+      `Предок ${tree.mainAncestor}${tree.ringOneAncestors && tree.place ? ` из с. ${tree.place}` : ""}`,
     );
   else if (tree.rootFamily && tree.mainFamily)
     parts.push(`${tree.mainFamily} пошли от ${familyGenitive(tree.rootFamily)}`);
@@ -541,7 +608,10 @@ export function teaserSummary(tree: RodoTree): string {
         families: node.children.filter((child) => child.slug).map((child) => child.name),
       })),
     );
-    if (phrase) parts.push(phrase);
+    // Без села и без фамилий братьев: одна фраза «Предок Буда и два его брата: Батар и Темур».
+    if (phrase && !tree.place && phrase.startsWith(`${tree.mainAncestor} и `))
+      parts[parts.length - 1] = `Предок ${phrase}`;
+    else if (phrase) parts.push(phrase);
   } else if (!tree.mainFamily && tree.rootFamily) {
     const names = tree.root
       .flatMap((node) => [...(node.slug ? [node] : []), ...families(node)])
@@ -553,6 +623,11 @@ export function teaserSummary(tree: RodoTree): string {
     if (names.length) parts.push(`от ${familyGenitive(mainFamily.name)} пошли ${listRu(names)}`);
   }
   return parts.map((part) => `${part.charAt(0).toUpperCase()}${part.slice(1)}.`).join(" ");
+}
+
+/** Анонс, когда в источниках только родственные фамилии (ӕрвадӕлтӕ): «Родственные фамилии: Наниевы и Нартикоевы.» */
+export function relatedTeaser(names: string[]) {
+  return names.length ? `Родственные фамилии: ${listRu(names)}.` : "";
 }
 
 /* ---------- Круговая раскладка ---------- */

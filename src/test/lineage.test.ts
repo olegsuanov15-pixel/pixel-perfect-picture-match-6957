@@ -246,11 +246,13 @@ describe("chain through an ancestor (Суановы → Загой → Дзаг�
     expect(dzag.children.map((n) => n.name)).toEqual(["Парастаевы"]);
   });
 
-  it("without «Загой от Суановых» keeps the direct link and one tree", () => {
+  it("without «Загой от Суановых» the family's own forefather still stands under its parent family", () => {
+    // Одна цитата связывает Дзагоевых и с Суановыми, и с Загоем: Суановы → Загой → Дзагоевы.
     const withoutChain = [...claims, claim("descends_from", ["f", "dzag"], ["a", "a-zagoy"])];
     const lineage = buildLineage("dzag", withoutChain, [...ancestors, zagoy], families, cards);
     expect(lineage.versions).toEqual([]);
     const suanovy = lineage.root!.children.find((n) => n.name === "Суан")!.children[0]!;
-    expect(suanovy.children.map((n) => n.name)).toEqual(["Дзагоевы"]);
+    expect(suanovy.children.map((n) => n.name)).toEqual(["Загой"]);
+    expect(suanovy.children[0]!.children.map((n) => n.name)).toEqual(["Дзагоевы"]);
   });
 });

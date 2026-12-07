@@ -6,12 +6,12 @@ import {
   CENTER,
   familyGenitive,
   nodeRadius,
-  personGenitive,
   radialBounds,
   radialLayout,
   radialViewBox,
   shortPlace,
   rodoTree,
+  relatedTeaser,
   teaserSummary,
   versionsTeaser,
   unknownGenerations,
@@ -695,10 +695,12 @@ function Legend({ tree, withLine }: { tree: RodoTree; withLine: boolean }) {
       key: "brother",
       label:
         tree.father
-          ? `Фамилии сыновей ${personGenitive(tree.father)}`
+          ? "Фамилии других сыновей"
           : tree.ringOneAncestors && tree.mainAncestor
-          ? `Фамилии братьев ${personGenitive(tree.mainAncestor)}`
-          : `Другие ветви от ${tree.center}`,
+          ? "Фамилии братьев"
+          : tree.center
+          ? `Другие ветви: ${tree.center}`
+          : "Другие ветви",
       dot: { background: C.brother },
     });
   if (roles.has("stub") || roles.has("unknown"))
@@ -741,7 +743,7 @@ function MyLine({
         </Link>
       </div>
       <p className="rodo-card-lede">
-        От вас к {personGenitive(line.anchor).replace(/а$/, "у")} · видите только вы
+        От вас до предка {line.anchor} · видите только вы
       </p>
       {people.map((person, index) => {
         const you = index === 0;
@@ -897,9 +899,9 @@ function rootCards(
       else if (node.role === "brother")
         parts.push(
           tree.father
-            ? `сыновья ${personGenitive(tree.father)}`
+            ? `ветвь сына, отец ${tree.father}`
             : tree.ringOneAncestors && tree.mainAncestor
-            ? `братья ${personGenitive(tree.mainAncestor)}`
+            ? "ветвь брата"
             : `от ${familyGenitive(tree.center)}`,
         );
       else if (node.role === "branch") {
@@ -1024,10 +1026,13 @@ export function RodoslovnayaTeaser({
   familyName,
   lineage,
   places,
+  related = [],
   onOpen,
 }: {
   familyId: string;
   familyName: string;
+  /** Родственные фамилии (ӕрвадӕлтӕ): если других связей нет, анонс называет их. */
+  related?: string[];
   lineage: Lineage;
   places: Map<string, FamilyPlace>;
   onOpen: () => void;
@@ -1040,6 +1045,16 @@ export function RodoslovnayaTeaser({
   );
   const layout = useMemo(() => (tree && tree.root.length ? radialLayout(tree) : null), [tree]);
   const title = `Родословная ${familyGenitive(familyName)}`;
+  if ((!tree || !layout) && related.length)
+    return (
+      <button type="button" className="rodo rodo-teaser" onClick={onOpen}>
+        <span className="rodo-teaser-text">
+          <span className="rodo-teaser-title">{title}</span>
+          <span className="rodo-teaser-summary">{relatedTeaser(related)}</span>
+          <span className="rodo-dark rodo-teaser-cta">Открыть родословную</span>
+        </span>
+      </button>
+    );
   if (!tree || !layout)
     return (
       <section className="rodo rodo-teaser is-empty" aria-label={title}>
@@ -1168,7 +1183,8 @@ export function RodoslovnayaTab({
   })();
   const view = chosen ?? (phone && !circleFits ? "tree" : "circle");
   const setView = setChosen;
-  const founder = founderName ? personGenitive(founderName) : null;
+  // Имя предка не склоняем (pravila-ironkarta.md, п. 3).
+  const founder = founderName ? `предка ${founderName}` : null;
   const open = (slug: string) =>
     void navigate({ to: "/surname/$slug", params: { slug }, search: { tab: "tree" } as never });
   const place = (slug: string) => {

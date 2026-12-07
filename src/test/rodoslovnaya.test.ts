@@ -276,9 +276,9 @@ describe("brothers phrase: every count matches the names next to it", () => {
   });
 
   it("brothers without families of their own: names only, no family count", () => {
-    expect(brothersPhrase("Суан", "Суановы", [b("Даур")])).toBe("У Суана был брат Даур");
+    expect(brothersPhrase("Суан", "Суановы", [b("Даур")])).toBe("Суан и его брат Даур");
     expect(brothersPhrase("Суан", "Суановы", [b("Даур"), b("Мисик")])).toBe(
-      "У Суана было два брата: Даур и Мисик",
+      "Суан и два его брата: Даур и Мисик",
     );
   });
 });

@@ -151,7 +151,7 @@ export function SurnamePage({
             )}
           </section>
           {/* Полная схема рода — только во вкладке «Родословная»; здесь анонс со ссылкой. */}
-          <RodoslovnayaTeaser familyId={family.id} familyName={family.name} lineage={data.lineage} places={places} onOpen={() => choose("tree")} />
+          <RodoslovnayaTeaser familyId={family.id} familyName={family.name} lineage={data.lineage} places={places} related={data.relatedLinks.map((item) => item.name)} onOpen={() => choose("tree")} />
           <div className="app-list overview-links">
             <Button variant="ghost" className="app-list-row" onClick={() => choose("villages")}>
               <MapPin />

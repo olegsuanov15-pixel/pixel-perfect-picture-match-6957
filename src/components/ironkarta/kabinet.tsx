@@ -11,7 +11,7 @@ import { myLineQuery, generationLabel } from "@/lib/my-line";
 import { inboxQuery } from "@/lib/messaging-query";
 import { decideConversation } from "@/lib/messaging.functions";
 import { familiesByKey, monumentsOfFamily, monumentsQuery } from "@/lib/monuments";
-import { familyGenitive, personGenitive, type FamilyPlace } from "@/lib/rodoslovnaya";
+import { familyGenitive, type FamilyPlace } from "@/lib/rodoslovnaya";
 import { collectVillages } from "@/lib/villages";
 import { distanceKm } from "@/lib/map-villages";
 import { homePlaces } from "@/data/village-places";
@@ -389,7 +389,7 @@ function RodSections({
           <>
             <p className="kab-muted">
               <Lock className="kab-lock" aria-hidden="true" />
-              От вас к {personGenitive(rodo.own.anchor).replace(/а$/, "у")} · видите только вы
+              От вас до предка {rodo.own.anchor} · видите только вы
             </p>
             <KabinetLine line={rodo.own} anchorNote={rodo.anchorNote} next={next} />
             <p className="kab-hint">
