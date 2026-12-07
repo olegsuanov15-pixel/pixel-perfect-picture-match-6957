@@ -60,3 +60,36 @@ describe("отец братьев на схеме (Сахаг)", () => {
     expect(t.center).toBe("Сахагката");
   });
 });
+
+describe("предок в центре и две версии (Кулаевы)", () => {
+  const fam = [
+    { id: "kul", name: "Кулаевы", slug: "kulaevy" },
+    { id: "gab", name: "Габуевы", slug: "gabuevy" },
+    { id: "kar", name: "Караевы", slug: "karaevy" },
+    { id: "seb", name: "Себетовы", slug: "sebetovy" },
+    { id: "sin", name: "Синдировы", slug: "sindirovy" },
+  ];
+  const anc = [
+    { id: "kula", name: "Кула", village: null },
+    { id: "tsah", name: "Цахил", village: "Дагом" },
+  ];
+  const cl = [
+    claim("descends_from", ["f", "kul"], ["a", "kula"]),
+    ...["kul", "gab", "kar", "seb"].map((id) => claim("descends_from", ["f", id], ["a", "tsah"])),
+    claim("branched_from", ["f", "sin"], ["f", "kul"]),
+  ];
+  it("анонс называет предка первым в каждой версии", async () => {
+    const { versionsTeaser } = await import("@/lib/rodoslovnaya");
+    const lineage = buildLineage("kul", cl, anc, fam, cards);
+    expect(lineage.versions.map((v) => v.label)).toEqual(["предок Кула", "предок Цахил"]);
+    const trees = lineage.versions.map((v) => rodoTree(v.root, new Map(), null));
+    expect(trees[0]!.center).toBe("Кула");
+    expect(versionsTeaser(trees)).toBe(
+      "По одной версии, предок Кула. По другой версии, предок Цахил, от него пошли четыре фамилии: Кулаевых, Габуевых, Караевых и Себетовых. От Кулаевых пошли Синдировы.",
+    );
+  });
+  it("у Себетовых один предок: Цахил первым", () => {
+    const t = rodoTree(buildLineage("seb", cl, anc, fam, cards).root!, new Map(), null);
+    expect(teaserSummary(t)).toBe("Предок Цахил, от него пошли четыре фамилии: Себетовых, Габуевых, Караевых и Кулаевых.");
+  });
+});

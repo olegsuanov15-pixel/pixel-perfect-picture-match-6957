@@ -448,6 +448,34 @@ function descendantSummary(
   return parts.map((part) => `${part.charAt(0).toUpperCase()}${part.slice(1)}.`).join(" ");
 }
 
+/**
+ * Предок в центре схемы и фамилии от него («Цахил» → Кулаевы, Габуевы, …): анонс начинается с предка.
+ * «предок Цахил, от него пошли четыре фамилии: Кулаевых, Габуевых, Караевых и Себетовых». Фамилия
+ * страницы называется первой. Пустая строка — в центре не предок.
+ */
+export function ancestorHead(tree: RodoTree): string {
+  if (tree.ringOneAncestors || tree.rootFamily || !tree.center) return "";
+  const ring = tree.root.filter((node) => node.slug && node.role !== "unknown" && node.role !== "stub");
+  if (!ring.length) return "";
+  const names = [...ring].sort((a, b) => Number(Boolean(b.current)) - Number(Boolean(a.current))).map((node) => node.name);
+  const m = names.length;
+  return m === 1
+    ? `предок ${tree.center}`
+    : `предок ${tree.center}, от него пошли ${numberWord(m, "f")} ${plural(m, "фамилия", "фамилии", "фамилий")}: ${listRu(names.map(familyGenitive))}`;
+}
+
+/**
+ * Анонс при нескольких версиях с разными предками: каждый предок назван первым в своей версии.
+ * «По одной версии, предок Кула. По другой версии, предок Цахил, от него пошли … От Кулаевых пошли Синдировы.»
+ */
+export function versionsTeaser(trees: RodoTree[]): string {
+  const heads = trees.map(ancestorHead);
+  if (trees.length < 2 || heads.some((head) => !head)) return trees[0] ? teaserSummary(trees[0]) : "";
+  const lead = heads.map((head, i) => `${i === 0 ? "По одной версии" : "По другой версии"}, ${head}.`);
+  const rest = teaserSummary(trees[0]!).split(". ").slice(1).join(". ");
+  return [...lead, rest].filter(Boolean).join(" ");
+}
+
 export function teaserSummary(tree: RodoTree): string {
   const parts: string[] = [];
   const families = (node: RodoNode): RodoNode[] =>
@@ -457,6 +485,16 @@ export function teaserSummary(tree: RodoTree): string {
     ]);
   const descendant = descendantSummary(tree, families);
   if (descendant) return descendant;
+  const head = ancestorHead(tree);
+  if (head) {
+    const rest = tree.root
+      .filter((node) => node.current && node.slug)
+      .flatMap((node) => {
+        const names = families(node).map((child) => child.name);
+        return names.length ? [`от ${familyGenitive(node.name)} пошли ${listRu(names)}`] : [];
+      });
+    return [head, ...rest].map((part) => `${part.charAt(0).toUpperCase()}${part.slice(1)}.`).join(" ");
+  }
   const main = tree.root.find((node) => node.role === "main");
   const mainFamily = main
     ? main.slug

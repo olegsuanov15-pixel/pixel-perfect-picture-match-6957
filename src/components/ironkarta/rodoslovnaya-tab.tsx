@@ -13,6 +13,7 @@ import {
   shortPlace,
   rodoTree,
   teaserSummary,
+  versionsTeaser,
   unknownGenerations,
   topDownLayout,
   type FamilyPlace,
@@ -1052,7 +1053,10 @@ export function RodoslovnayaTeaser({
         />
       </section>
     );
-  const summary = teaserSummary(tree);
+  // Несколько версий с разными предками: в анонсе каждый предок назван первым.
+  const summary = lineage.versions.length > 1
+    ? versionsTeaser(lineage.versions.map((item) => rodoTree(item.root, places, null, known)))
+    : teaserSummary(tree);
   return (
     <button type="button" className="rodo rodo-teaser" onClick={onOpen}>
       <span className="rodo-teaser-mini">
@@ -1400,7 +1404,11 @@ export function useKabinetRodo({
     own,
     founderName,
     anchorNote: own && own.anchor === founderName ? anchorNote : "",
-    summary: baseTree ? teaserSummary(baseTree) : "",
+    summary: !baseTree
+      ? ""
+      : roots.length > 1
+        ? versionsTeaser(roots.map((item) => rodoTree(item, places, null, known)))
+        : teaserSummary(baseTree),
     version: roots.length > 1 && root ? versionLabel(0, root) : "",
   };
 }

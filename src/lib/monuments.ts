@@ -105,13 +105,31 @@ export function villageMonumentGroups(monuments: readonly Monument[], raw: strin
   return groups.filter((group) => group.monuments.length);
 }
 
+/**
+ * Памятники рода по другому источнику, когда в «Потерянной Осетии» фамилии у объекта нет. Только то, что
+ * источник прямо называет памятником рода (pravila-ironkarta.md, п. 6); название сверено со сканом.
+ */
+export const SOURCE_FAMILY_MONUMENTS: { monument: number; family: string; source: string }[] = [
+  // Тменов, 1984, № 662, с. 140: «Галуан Магкаевых (Магкæты галуан)» на Зарамагском утесе, Нижний Зарамаг.
+  { monument: 142, family: "Магкаевы", source: "Тменов, 1984, с. 140" },
+  // Тменов, 1984, № 663, с. 141: «Башня Магкаевых (Магкæты мæсыг)», в 30–40 м к югу от галуана.
+  { monument: 143, family: "Магкаевы", source: "Тменов, 1984, с. 141" },
+];
+
+const withSourceFamilies = (monument: Monument): Monument => {
+  const extra = SOURCE_FAMILY_MONUMENTS.filter((item) => item.monument === monument.id)
+    .filter((item) => !(monument.families ?? []).some((family) => family.f === item.family))
+    .map((item) => ({ n: item.family, f: item.family }));
+  return extra.length ? { ...monument, families: [...(monument.families ?? []), ...extra] } : monument;
+};
+
 /** Данные грузятся отдельным файлом только на вкладке «Памятники» и на странице фамилии. */
 export const monumentsQuery = () =>
   queryOptions({
     queryKey: ["monuments"],
     queryFn: async () =>
       ((await import("@/data/monuments.json")).default as Monument[]).map((monument) =>
-        NOT_FAMILY_MONUMENTS.has(monument.id) ? { ...monument, families: [] } : monument,
+        NOT_FAMILY_MONUMENTS.has(monument.id) ? { ...monument, families: [] } : withSourceFamilies(monument),
       ),
     staleTime: Infinity,
   });
