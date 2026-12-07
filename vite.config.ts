@@ -9,37 +9,6 @@ import tsConfigPaths from "vite-tsconfig-paths";
 import { tanstackStart } from "@tanstack/react-start/plugin/vite";
 import { nitro } from "nitro/vite";
 import viteReact from "@vitejs/plugin-react";
-import { readFile, writeFile } from "node:fs/promises";
-import { join } from "node:path";
-
-// Версия в именах файлов сборки (assets/index-v2-XXXX.js). Поднять число, если у посетителей
-// в кэше застряли старые ответы на файлы с прежними именами: тогда все имена сменятся.
-// v2: 2026-12-07, браузеры закэшировали на год 404 на participant-query-DMELpeD5.js.
-const ASSET_VERSION = "v2";
-
-// Nitro ставит годовой кэш на весь путь /assets/ до проверки, есть ли файл, и 404 на
-// отсутствующий файл тоже кэшировался на год. Переписываем маршруты Vercel: годовой кэш только
-// найденным файлам (фаза hit), отсутствующий файл из /assets/: 404 с no-store.
-async function fixVercelAssetCaching(outputDir: string) {
-  const file = join(outputDir, "config.json");
-  const config = JSON.parse(await readFile(file, "utf8")) as { routes: Record<string, unknown>[] };
-  const isAssetsHeaderRoute = (route: Record<string, unknown>) =>
-    typeof route["src"] === "string" && String(route["src"]).includes("/assets/") && "headers" in route && !("dest" in route);
-  const routes = config.routes.filter((route) => !isAssetsHeaderRoute(route));
-  const filesystem = routes.findIndex((route) => route["handle"] === "filesystem");
-  if (filesystem < 0) throw new Error("vercel config.json: нет handle: filesystem");
-  routes.splice(filesystem + 1, 0, {
-    src: "^/assets/(.*)$",
-    status: 404,
-    headers: { "cache-control": "no-store" },
-  });
-  routes.push(
-    { handle: "hit" },
-    { src: "^/assets/(.*)$", headers: { "cache-control": "public, max-age=31536000, immutable" }, continue: true },
-  );
-  config.routes = routes;
-  await writeFile(file, JSON.stringify(config, null, 2));
-}
 
 export default defineConfig(({ command, mode }) => {
   // Переменные VITE_* вшиваются в сборку и доступны и в браузере, и на сервере.
@@ -53,19 +22,6 @@ export default defineConfig(({ command, mode }) => {
   return {
     define,
     css: { transformer: "lightningcss" },
-    environments: {
-      client: {
-        build: {
-          rolldownOptions: {
-            output: {
-              entryFileNames: `assets/[name]-${ASSET_VERSION}-[hash].js`,
-              chunkFileNames: `assets/[name]-${ASSET_VERSION}-[hash].js`,
-              assetFileNames: `assets/[name]-${ASSET_VERSION}-[hash][extname]`,
-            },
-          },
-        },
-      },
-    },
     resolve: {
       alias: { "@": `${process.cwd()}/src` },
       dedupe: [
@@ -96,18 +52,6 @@ export default defineConfig(({ command, mode }) => {
             }),
           ] : []),
       viteReact(),
-      // После Nitro: config.json для Vercel он пишет в самом конце сборки.
-      ...(command === "build" && preset.startsWith("vercel")
-        ? [
-            {
-              name: "ironkarta-vercel-assets-cache",
-              buildApp: {
-                order: "post" as const,
-                handler: () => fixVercelAssetCaching(`${process.cwd()}/.vercel/output`),
-              },
-            },
-          ]
-        : []),
     ],
   };
 });
