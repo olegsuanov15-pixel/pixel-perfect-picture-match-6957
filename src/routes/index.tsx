@@ -343,6 +343,7 @@ function MapHome() {
                       <Link to="/surname/$slug" params={{ slug: family.slug }}>
                         {family.name}
                       </Link>
+                      {selectedVillage.familyNotes?.[family.id] ? ` (${selectedVillage.familyNotes[family.id]})` : ""}
                     </span>
                   ))}
                 </span>

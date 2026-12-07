@@ -101,7 +101,7 @@ describe("подписи сёл", () => {
 });
 
 describe("пометки и сёла в одной точке", () => {
-  const families = [fam("Хубаевы"), fam("Саламовы"), fam("Бутаевы"), fam("Таболовы")];
+  const families = [fam("Хубаевы"), fam("Саламовы"), fam("Бутаевы"), fam("Таболовы"), fam("Зангиевы"), fam("Марзоевы")];
 
   it("пометка источника к селу у фамилии идёт в карточку села", () => {
     const { entries } = villageEntries(families, [
@@ -118,18 +118,31 @@ describe("пометки и сёла в одной точке", () => {
     expect(unal.families.map((f) => f.name)).toEqual(["Саламовы", "Хубаевы"]);
   });
 
-  it("Стыр Мизур без своих координат стоит в точке Мизура: оба села отдельными строками", () => {
+  it("Стыр Мизур — это Верхний Мизур (объект 116): одна точка, у фамилии пометка «в источнике: Стыр Мизур»", () => {
     const { entries } = villageEntries(families, [
       { family_id: "Бутаевы", home_villages: ["Стыр Мизур", "Луар"], region: "Алагирское ущелье" },
-      { family_id: "Таболовы", home_villages: ["Мизур"], region: "Алагирское ущелье" },
+      { family_id: "Зангиевы", home_villages: ["Верхний Мизур"], region: "Алагирское ущелье" },
     ]);
     const villages = groupVillages(entries);
-    const styr = villages.find((v) => v.name === "Стыр Мизур")!;
+    expect(villages.map((v) => v.name)).toEqual(["Верхний Мизур", "Луар"]);
+    const upper = villages[0]!;
+    expect(upper.families.map((f) => f.name)).toEqual(["Бутаевы", "Зангиевы"]);
+    expect(upper.familyNotes).toEqual({ Бутаевы: "в источнике: Стыр Мизур" });
+    expect(upper.approx).toBeUndefined();
+    expect([upper.latitude, upper.longitude]).toEqual([42.865794, 44.080831]);
+  });
+
+  it("«Мизур» без уточнения: точка между Верхним Мизуром и посёлком; «Верхний и Нижний Мизур» — в обеих точках", () => {
+    const { entries } = villageEntries(families, [
+      { family_id: "Марзоевы", home_villages: ["Мизур"], region: "Алагирское ущелье" },
+      { family_id: "Таболовы", home_villages: ["Верхний и Нижний Мизур", "Суларта"], region: "Алагирское ущелье" },
+    ]);
+    const villages = groupVillages(entries);
     const mizur = villages.find((v) => v.name === "Мизур")!;
-    expect(styr.approx).toBe(true);
-    expect(mizur.approx).toBeUndefined();
-    expect(sameSpot(villages, mizur).map((v) => v.name)).toEqual(["Стыр Мизур"]);
-    expect(sameSpot(villages, styr).map((v) => v.name)).toEqual(["Мизур"]);
-    expect(villages.find((v) => v.name === "Луар")!.families.map((f) => f.name)).toEqual(["Бутаевы"]);
+    expect(mizur.note).toBe("Верхний Мизур или нынешний посёлок, по источнику не ясно");
+    expect(mizur.families.map((f) => f.name)).toEqual(["Марзоевы"]);
+    expect(villages.find((v) => v.name === "Верхний Мизур")!.families.map((f) => f.name)).toEqual(["Таболовы"]);
+    expect(villages.find((v) => v.name === "Нижний Мизур")!.families.map((f) => f.name)).toEqual(["Таболовы"]);
+    expect(sameSpot(villages, mizur)).toEqual([]);
   });
 });

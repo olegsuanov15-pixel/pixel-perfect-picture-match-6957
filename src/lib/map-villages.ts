@@ -24,6 +24,8 @@ export type VillageEntry = {
   family: VillageFamily;
   /** Название без «Верхний/Нижний», а сёл два: точка стоит посередине. */
   uncertain?: boolean;
+  /** Подпись такой точки, если сёла не «Верхний и Нижний». */
+  uncertainNote?: string;
   approx?: boolean;
   /** Пометка источника к селу у этой фамилии. */
   familyNote?: string;
@@ -75,8 +77,8 @@ export function villageEntries(
             name: place.name,
             ...place.center,
             family,
-            ...(place.ambiguous ? { uncertain: true } : place.approx ? { approx: true } : {}),
-            ...(note ? { familyNote: note } : {}),
+            ...(place.ambiguous ? { uncertain: true, ...(place.ambiguousNote ? { uncertainNote: place.ambiguousNote } : {}) } : place.approx ? { approx: true } : {}),
+            ...(note ? { familyNote: note } : place.sourceName ? { familyNote: `в источнике: ${place.sourceName}` } : {}),
           });
         else unplaced.push({ name: place.name, family: family.name, ambiguous: place.ambiguous });
       }
@@ -109,7 +111,7 @@ export function groupVillages(entries: readonly VillageEntry[]): MapVillage[] {
       latitude: entry.latitude,
       longitude: entry.longitude,
       families: [entry.family],
-      ...(entry.uncertain ? { note: UNCERTAIN_NOTE } : {}),
+      ...(entry.uncertain ? { note: entry.uncertainNote ?? UNCERTAIN_NOTE } : {}),
       ...(entry.approx ? { approx: true } : {}),
       ...(entry.familyNote ? { familyNotes: { [entry.family.id]: entry.familyNote } } : {}),
     });

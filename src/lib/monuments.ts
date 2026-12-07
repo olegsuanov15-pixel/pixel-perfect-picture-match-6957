@@ -45,11 +45,20 @@ export function monumentStatus(status: string) {
 export const monumentUrl = (monument: Pick<Monument, "id">) => `https://lostosetia.ru/object/${monument.id}/`;
 export const monumentPointId = (monument: Pick<Monument, "id">) => `monument:${monument.id}`;
 
+/**
+ * К фамилии привязываются только родовые памятники (башни, склепы, святилища фамилии), pravila-ironkarta.md, п. 6.
+ * Памятники человеку фамилию не получают: 532 «Мизур. Памятник Коста Хетагурову».
+ */
+export const NOT_FAMILY_MONUMENTS = new Set([532]);
+
 /** Данные грузятся отдельным файлом только на вкладке «Памятники» и на странице фамилии. */
 export const monumentsQuery = () =>
   queryOptions({
     queryKey: ["monuments"],
-    queryFn: async () => (await import("@/data/monuments.json")).default as Monument[],
+    queryFn: async () =>
+      ((await import("@/data/monuments.json")).default as Monument[]).map((monument) =>
+        NOT_FAMILY_MONUMENTS.has(monument.id) ? { ...monument, families: [] } : monument,
+      ),
     staleTime: Infinity,
   });
 

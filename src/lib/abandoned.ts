@@ -38,10 +38,20 @@ export const abandonedUrl = (village: Pick<AbandonedVillage, "id">) => `https://
 /** «?» в источнике — село без названия. */
 export const abandonedName = (village: Pick<AbandonedVillage, "name">) => (village.name.replace(/[?\s]/g, "") ? village.name : "Название неизвестно");
 
+/**
+ * Записи «Потерянной Осетии», которые не показываем как покинутые: источники с ними расходятся.
+ * 1203 «Мизур» (раздел «развалины», без описания) стоит в посёлке Мизур, а посёлок живой: Цагаева, ч. 2, с. 187
+ * («Мызур (Мизур). Рабочий поселок…»); покинут Верхний Мизур, он же Стыр Мизур («Потерянная Осетия», объект 116).
+ */
+export const NOT_ABANDONED = new Set([1203]);
+
 export const abandonedQuery = () =>
   queryOptions({
     queryKey: ["abandoned-villages"],
-    queryFn: async () => (await import("@/data/abandoned-villages.json")).default as AbandonedVillage[],
+    queryFn: async () =>
+      ((await import("@/data/abandoned-villages.json")).default as AbandonedVillage[]).filter(
+        (village) => !NOT_ABANDONED.has(village.id),
+      ),
     staleTime: Infinity,
   });
 
