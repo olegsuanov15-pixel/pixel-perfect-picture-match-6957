@@ -41,23 +41,29 @@ def claude(prompt, logfile, timeout):
     return r.returncode
 
 
-def tool_results(logfile):
-    """Тексты результатов инструментов из журнала stream-json, по порядку."""
-    res = []
+def tool_results(logfile, only="execute_sql"):
+    """Результаты вызовов execute_sql из журнала stream-json, по порядку: [(текст, ошибка?)].
+    Результаты чтения файлов не берутся: в SQL-файлах есть слова «цитата не найдена»."""
+    names, res = {}, []
     for line in open(logfile):
         try:
             ev = json.loads(line)
         except ValueError:
             continue
-        if ev.get("type") != "user":
-            continue
-        for c in ev.get("message", {}).get("content", []) or []:
-            if not isinstance(c, dict) or c.get("type") != "tool_result":
+        for c in ev.get("message", {}).get("content", []) or [] if isinstance(ev.get("message"), dict) else []:
+            if not isinstance(c, dict):
                 continue
-            body = c.get("content")
-            if isinstance(body, list):
-                body = "".join(x.get("text", "") for x in body if isinstance(x, dict))
-            res.append(body or "")
+            if c.get("type") == "tool_use":
+                names[c.get("id")] = c.get("name", "")
+            elif c.get("type") == "tool_result" and only in names.get(c.get("tool_use_id"), ""):
+                body = c.get("content")
+                if isinstance(body, list):
+                    body = "".join(x.get("text", "") for x in body if isinstance(x, dict))
+                body = body or ""
+                saved = re.search(r"saved to (\S+\.txt)", body)
+                if saved and pathlib.Path(saved.group(1)).exists():
+                    body = pathlib.Path(saved.group(1)).read_text()
+                res.append((body, bool(c.get("is_error")) or '"error"' in body[:200] or body.startswith("Error")))
     return res
 
 
@@ -114,7 +120,19 @@ ITOG = """select json_build_object(
 ) as itog;"""
 
 
-def run_batch(size, par):
+import threading
+LOCK = threading.Lock()
+
+
+def update_progress(fn):
+    with LOCK:
+        prog = json.loads((N / "progress.json").read_text())
+        fn(prog)
+        save_progress(prog)
+
+
+def collect_batch(size, par):
+    """Выбор и сбор одной пачки. Возвращает контекст для записи или None."""
     prog = json.loads((N / "progress.json").read_text())
     batch = next_batch_name(prog)
     out = N / batch
@@ -124,8 +142,7 @@ def run_batch(size, par):
         log("фамилий для сбора не осталось")
         return "empty"
     (out / "semya.json").write_text(json.dumps(fams, ensure_ascii=False, indent=1))
-    prog["batches"][batch] = {"families": [f["name"] for f in fams], "stage": "sbor"}
-    save_progress(prog)
+    update_progress(lambda p: p["batches"].__setitem__(batch, {"families": [f["name"] for f in fams], "stage": "sbor"}))
     t0 = time.time()
     log(f"{batch}: сбор {len(fams)} фамилий, по {par} одновременно: {', '.join(f['name'] for f in fams)}")
 
@@ -137,7 +154,14 @@ def run_batch(size, par):
     if not got:
         log(f"{batch}: ни одна фамилия не собрана, остановка")
         return "stop"
+    update_progress(lambda p: p["batches"][batch].__setitem__("stage", "sobrana"))
+    return {"batch": batch, "out": out, "got": got, "failed": failed, "t0": t0, "t_sbor": t_sbor, "par": par}
 
+
+def write_batch(ctx):
+    """Запись собранной пачки: один процесс, по очереди."""
+    batch, out, got, failed, t0, t_sbor, par = (ctx[k] for k in ("batch", "out", "got", "failed", "t0", "t_sbor", "par"))
+    tw = time.time()
     subprocess.run([sys.executable, "scripts/nabor/zapis.py", batch] + [f["slug"] for f in got], cwd=ROOT, check=True, capture_output=True)
     ids = ",".join(f"'{f['id']}'" for f in got)
     (out / "itog.sql").write_text(ITOG.format(ids=ids))
@@ -148,14 +172,13 @@ def run_batch(size, par):
            "прочитай файл и передай его содержимое без изменений одним вызовом. Больше ничего не делай, ничего не пиши в файлы. "
            "Ответь одним словом: ГОТОВО или ОШИБКА.", blog, 15 * 60)
     backup = None
-    for text in tool_results(blog):
+    for text, _ in tool_results(blog):
         rows = sql_rows(text)
         if rows and isinstance(rows[0], dict) and "backup" in rows[0]:
             backup = rows[0]["backup"]
     if backup is None:
         log(f"{batch}: бэкап не получен, запись отменена (журнал {blog})")
-        prog["batches"][batch]["stage"] = "sobrana, bekap ne poluchen"
-        save_progress(prog)
+        update_progress(lambda p: p["batches"][batch].__setitem__("stage", "sobrana, bekap ne poluchen"))
         return "stop"
     bfile = BACKUPS / f"nabor-{batch}_before_{datetime.date.today()}.json"
     BACKUPS.mkdir(exist_ok=True)
@@ -173,16 +196,16 @@ def run_batch(size, par):
            f"После всех файлов так же выполни {out / 'itog.sql'}. Файлы не меняй и не создавай. "
            "В конце ответь списком: имя файла и ОК или ОШИБКА с текстом.", wlog, 40 * 60)
     results = tool_results(wlog)
-    errors = [t[:300] for t in results if re.search(r'"error"|ERROR:|цитата не найдена|нет фамилии', t or "")]
+    errors = [t[:300] for t, bad in results if bad]
     itog = None
-    for text in results:
+    for text, _ in results:
         rows = sql_rows(text)
         if rows and isinstance(rows[0], dict) and "itog" in rows[0]:
             itog = rows[0]["itog"]
     if itog and itog.get("families"):
         fam_all = itog["families"]
         (N / "families.json").write_text(json.dumps(fam_all, ensure_ascii=False, indent=1))
-    t_zap = time.time() - t0 - t_sbor
+    t_zap = time.time() - tw
 
     # проверка страниц на живом сайте
     slugs = ",".join(r["slug"] for r in (itog or {}).get("itog") or [])
@@ -193,8 +216,8 @@ def run_batch(size, par):
 
     total = time.time() - t0
     rep = [f"# {batch}: отчёт дирижёра", "",
-           f"Сбор {int(t_sbor // 60)} мин, запись {int(t_zap // 60)} мин, всего {int(total // 60)} мин; "
-           f"{len(got)} фамилий, {len(got) / (total / 3600):.1f} фамилий в час (по {par} сессий).", "",
+           f"Сбор {int(t_sbor // 60)} мин, запись {int(t_zap // 60)} мин, от начала сбора до конца проверки {int(total // 60)} мин; "
+           f"{len(got)} фамилий (по {par} сессий сбора; сбор следующей пачки идёт во время записи этой).", "",
            "| Фамилия | Карточки | Сёла | Связи | Черновики ИИ | Анонс |", "|---|---|---|---|---|---|"]
     for r in (itog or {}).get("itog") or []:
         t = teasers.get(r["slug"], ["?"])
@@ -206,13 +229,13 @@ def run_batch(size, par):
     rep += ["", f"Ошибки JavaScript: {js if js >= 0 else 'проверка не прошла'}", "", "Планы и спорное: plan.md, docs/spornoe.md."]
     (out / "otchet.md").write_text("\n".join(rep) + "\n")
 
-    prog = json.loads((N / "progress.json").read_text())
-    prog["batches"][batch]["families"] = [f["name"] for f in got]
-    prog["batches"][batch]["stage"] = "zapisana" if not errors else "zapisana s oshibkami"
-    prog["batches"][batch]["minutes"] = round(total / 60)
-    prog["done"] = list(dict.fromkeys(prog.get("done", []) + [f["name"] for f in got]))
-    save_progress(prog)
-    log(f"{batch}: готово за {int(total // 60)} мин, {len(got) / (total / 3600):.1f} фамилий в час; отчёт {out / 'otchet.md'}")
+    def fin(prog):
+        prog["batches"][batch]["families"] = [f["name"] for f in got]
+        prog["batches"][batch]["stage"] = "zapisana" if not errors else "zapisana s oshibkami"
+        prog["batches"][batch]["minutes"] = round(total / 60)
+        prog["done"] = list(dict.fromkeys(prog.get("done", []) + [f["name"] for f in got]))
+    update_progress(fin)
+    log(f"{batch}: записана и проверена, {len(got)} фамилий, отчёт {out / 'otchet.md'}")
     if js != 0 or errors or itog is None:
         log(f"{batch}: ОСТАНОВКА: ошибки JavaScript {js}, ошибки записи {len(errors)}, итог {'есть' if itog else 'нет'}")
         return "stop"
@@ -223,6 +246,22 @@ if __name__ == "__main__":
     batches = int(sys.argv[1]) if len(sys.argv) > 1 else 1
     size = int(sys.argv[2]) if len(sys.argv) > 2 else 10
     par = min(int(sys.argv[3]) if len(sys.argv) > 3 else 5, 5)
-    for _ in range(batches):
-        if run_batch(size, par) != "ok":
-            break
+    from concurrent.futures import ThreadPoolExecutor as TPE
+    start, done_n, pending = time.time(), 0, None
+    with TPE(1) as writer:  # один пишущий процесс
+        for i in range(batches):
+            ctx = collect_batch(size, par)  # сбор следующей пачки идёт, пока пишется предыдущая
+            if pending is not None:
+                res, n = pending.result()
+                done_n += n
+                if res != "ok":
+                    log("остановка конвейера; собранная, но не записанная пачка остаётся со статусом sobrana")
+                    break
+            if not isinstance(ctx, dict):
+                break
+            pending = writer.submit(lambda c=ctx: (write_batch(c), len(c["got"])))
+        else:
+            if pending is not None:
+                res, n = pending.result(); done_n += n
+    hours = (time.time() - start) / 3600
+    log(f"итого {done_n} фамилий за {hours * 60:.0f} мин: {done_n / hours if hours else 0:.1f} фамилий в час")
