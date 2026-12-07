@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { inboxNews, lineCountPhrase, nameFromPatronymic, ownMarkState, personName, shortWhen, surnameSingular, worldStats } from "@/lib/kabinet";
+import { hasFeminineForm, inboxNews, lineCountPhrase, nameFromPatronymic, ownMarkState, personName, shortWhen, surnameOf, surnameSingular, worldStats } from "@/lib/kabinet";
 import type { Conversation } from "@/lib/messaging-rules";
 
 describe("кабинет «Мой род»", () => {
@@ -12,6 +12,18 @@ describe("кабинет «Мой род»", () => {
     expect(personName("Мария", "Дзантиевы", "f")).toBe("Мария Дзантиева");
     expect(personName("Мария", "Ильины", "f")).toBe("Мария Ильина");
     expect(personName("Мария", "Кусуанти", "f")).toBe("Мария Кусуанти");
+  });
+
+  it("у фамилий не на -ов/-ев/-ин женская форма совпадает с мужской, выбора нет", () => {
+    for (const family of ["Дзаттиаты", "Челехсаты", "Гецати"]) {
+      expect(surnameOf(family, "f")).toBe(family);
+      expect(surnameOf(family, "m")).toBe(family);
+      expect(personName("Мария", family, "f")).toBe(`Мария ${family}`);
+      expect(hasFeminineForm(family)).toBe(false);
+    }
+    for (const family of ["Суановы", "Дзантиевы", "Ильины"]) expect(hasFeminineForm(family)).toBe(true);
+    expect(hasFeminineForm("")).toBe(false);
+    expect(hasFeminineForm("  ")).toBe(false);
   });
 
   it("город «больше всего» только если он один такой и отметок в нём больше одной", () => {

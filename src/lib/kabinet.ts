@@ -23,6 +23,13 @@ export function surnameFeminine(family: string) {
 
 export type SurnameForm = "m" | "f";
 
+/**
+ * Есть ли у фамилии отдельная женская форма. У осетинских форм на -ты/-ти и других, не на -ов/-ев/-ин
+ * («Дзаттиаты», «Челехсаты», «Гецати»), она совпадает с мужской: выбор формы таким фамилиям не показываем.
+ */
+export const hasFeminineForm = (family: string | null | undefined) =>
+  Boolean(family?.trim()) && surnameFeminine(family!) !== surnameSingular(family!);
+
 /** Фамилия одного человека в выбранной форме; по умолчанию мужская. */
 export const surnameOf = (family: string, form: SurnameForm | null | undefined = "m") =>
   form === "f" ? surnameFeminine(family) : surnameSingular(family);

@@ -20,7 +20,7 @@ import { SurnameInput } from '@/components/ironkarta/surname-input';
 import { BookmarksPanel } from '@/components/ironkarta/bookmark-button';
 import { MyLineSummary, DeleteMyLine } from '@/components/ironkarta/my-line-settings';
 import { Kabinet, type KabinetSettings } from '@/components/ironkarta/kabinet';
-import { surnameOf, type SurnameForm } from '@/lib/kabinet';
+import { hasFeminineForm, surnameOf, type SurnameForm } from '@/lib/kabinet';
 import { ArrowLeft } from 'lucide-react';
 import { useEffect } from 'react';
 
@@ -59,6 +59,8 @@ function Profile() {
   const [allowMessages,setAllowMessages]=useState(data.profile?.allow_messages??true);
   const [emailNotifications,setEmailNotifications]=useState(data.profile?.email_notifications??true);
   const [surnameForm,setSurnameForm]=useState<SurnameForm>(data.profile?.surname_form==='f'?'f':'m');
+  const [familyDraft,setFamilyDraft]=useState(data.profile?.family_name??'');
+  const formChoice=hasFeminineForm(familyDraft);
   const [confirm, setConfirm] = useState(false);
   const mutation = useMutation({
     mutationFn: async (form: FormData) => {
@@ -75,7 +77,7 @@ function Profile() {
       await save({ data: {
         name: String(form.get('name') ?? ''), familyName: String(form.get('family') ?? ''),
         country: String(form.get('country') ?? ''), city: String(form.get('city') ?? ''),
-        about: String(form.get('about') ?? ''), showOnMap: show, allowMessages,emailNotifications, avatarPath, surnameForm, processingConsent: true,
+        about: String(form.get('about') ?? ''), showOnMap: show, allowMessages,emailNotifications, avatarPath, surnameForm: formChoice?surnameForm:'m', processingConsent: true,
       } });
       // Stay in editing until the saved data has been read back successfully.
       await qc.invalidateQueries({ queryKey: participantQuery().queryKey }, { throwOnError: true });
@@ -116,11 +118,11 @@ function Profile() {
           <fieldset disabled={mutation.isPending || deletion.isPending}>
             {data.avatarUrl && <img src={data.avatarUrl} alt="Фото профиля" className="mb-4 size-20 rounded-full object-cover" />}
             <label className="field"><span>Имя</span><input name="name" maxLength={80} defaultValue={profile?.display_name || (initialProfileMode(profile) === 'edit' && user?.app_metadata['provider'] === 'google' ? googleDisplayName(user.user_metadata) : '')} /></label>
-            <SurnameInput name="family" label="Фамилия (род)" initial={profile?.family_name??''}/>
-            <fieldset className="field surname-form"><legend>Как писать вашу фамилию</legend>
-              <label><input type="radio" name="surname-form" checked={surnameForm==='m'} onChange={()=>setSurnameForm('m')}/><span>{profile?.family_name?surnameOf(profile.family_name,'m'):'Мужская форма'}</span></label>
-              <label><input type="radio" name="surname-form" checked={surnameForm==='f'} onChange={()=>setSurnameForm('f')}/><span>{profile?.family_name?surnameOf(profile.family_name,'f'):'Женская форма'}</span></label>
-            </fieldset>
+            <SurnameInput name="family" label="Фамилия (род)" initial={profile?.family_name??''} onValue={setFamilyDraft}/>
+            {formChoice&&<fieldset className="field surname-form"><legend>Как писать вашу фамилию</legend>
+              <label><input type="radio" name="surname-form" checked={surnameForm==='m'} onChange={()=>setSurnameForm('m')}/><span>{surnameOf(familyDraft,'m')}</span></label>
+              <label><input type="radio" name="surname-form" checked={surnameForm==='f'} onChange={()=>setSurnameForm('f')}/><span>{surnameOf(familyDraft,'f')}</span></label>
+            </fieldset>}
             <label className="field"><span>Страна</span><input name="country" maxLength={100} defaultValue={profile?.country ?? ''} /></label>
             <label className="field"><span>Город</span><input name="city" maxLength={120} defaultValue={profile?.city ?? ''} /></label>
             <label className="field"><span>О себе · до 300 символов</span><textarea name="about" maxLength={300} defaultValue={profile?.about ?? ''} className="w-full rounded-md border border-input bg-background p-3" /></label>

@@ -166,6 +166,17 @@ try {
   const formText = await page.locator(".surname-form").innerText();
   check("в профиле выбор «Суанов» / «Суанова»", formText.includes("Суанов") && formText.includes("Суанова"));
   check("по умолчанию мужская форма", await page.getByRole("radio", { name: "Суанов", exact: true }).isChecked());
+  const familyField = page.locator('input[name="family"]');
+  for (const invariant of ["Дзаттиаты", "Челехсаты", "Гецати"]) {
+    await familyField.fill(invariant);
+    await page.waitForTimeout(150);
+    check(`«${invariant}»: выбора формы нет`, (await page.locator(".surname-form").count()) === 0);
+  }
+  await familyField.fill("Дзантиевы");
+  await page.waitForSelector(".surname-form", { timeout: 5000 }).catch(() => {});
+  const typed = await page.locator(".surname-form").innerText().catch(() => "");
+  check("«Дзантиевы»: выбор «Дзантиев / Дзантиева» появляется при вводе", typed.includes("Дзантиев") && typed.includes("Дзантиева"));
+  await familyField.fill("Суановы");
   const female = await rest(token, `profiles?id=eq.${userId}`, { method: "PATCH", body: JSON.stringify({ surname_form: "f" }) });
   check("женская форма сохраняется в профиле", female.status === 200 && female.body?.[0]?.surname_form === "f", `HTTP ${female.status}`);
   await page.goto(`${BASE}/profile`);
