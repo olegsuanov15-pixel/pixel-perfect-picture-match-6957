@@ -1,3 +1,18 @@
 {
-  "buildPath": "code"
+  "buildPath": "code",
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "cream-palette",
+        "value": "*",
+        "files": [
+          "docs/design/rodoslovnaya-vkladka-maket.html"
+        ],
+        "createdAt": "2026-12-06T13:42:03.906Z",
+        "reason": "owner's brief: the mockup is the approved reference and its colors must be reproduced one-to-one"
+      }
+    ]
+  }
 }
