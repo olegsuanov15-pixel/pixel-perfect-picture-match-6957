@@ -5,7 +5,10 @@
 //
 // На время проверки в профиль пишутся тестовые имя, фамилия Суановы и город, в линию три поколения;
 // в конце профиль и линия возвращаются как были, даже если проверка упала. Отметок на карте не создаём
-// (они ушли бы в очередь модерации). Второго аккаунта для настоящего запроса нет, поэтому состояние
+// (они ушли бы в очередь модерации).
+// Тест работает и на прод-сборке (там имена серверных функций в адресе заменены хэшем): подставляемые ответы
+// узнаются по содержимому. Для этого у тестового аккаунта есть постоянный принятый и прочитанный диалог со вторым
+// тестовым аккаунтом (brutusag5545+2, создан 8.12.2026); его не удаляем. Второго аккаунта для настоящего запроса нет, поэтому состояние
 // «с новыми входящими» снимается с подставленным ответом getInbox (только в этом браузере, в базу ничего
 // не пишется); в отчёте это сказано. Скриншоты: ~/Desktop/ironkarta-intro/kabinet-*.png.
 
@@ -73,6 +76,15 @@ function seroval(value, counter = { i: 0 }) {
   const keys = Object.keys(value);
   return { t: 10, i, p: { k: keys, v: keys.map((key) => seroval(value[key], counter)) }, o: 0 };
 }
+/** На dev-сервере имя функции видно в адресе (base64); на прод-сборке там хэш. */
+function isFn(route, name) {
+  try {
+    return Buffer.from(decodeURIComponent(new URL(route.request().url()).pathname.split("/")[2]), "base64").toString().includes(name);
+  } catch {
+    return false;
+  }
+}
+
 function inboxResponse(rows) {
   const counter = { i: 0 };
   const top = counter.i++;
@@ -200,9 +212,10 @@ try {
   };
   await page.evaluate((key) => localStorage.removeItem(key), `ironkarta-bell-seen:${userId}`);
   await page.route("**/_serverFn/**", async (route) => {
-    const raw = Buffer.from(decodeURIComponent(new URL(route.request().url()).pathname.split("/")[2]), "base64").toString();
-    if (!raw.includes("getNotifications")) return route.continue();
+    // На проде имя функции в адресе заменено хэшем: узнаём getNotifications по ответу (ключи events и pending).
     const response = await route.fetch();
+    const text = await response.text();
+    if (!(isFn(route, "getNotifications") || (text.includes('"events"') && text.includes('"pending"')))) return route.fulfill({ response, body: text });
     return route.fulfill({ response, body: inboxResponse(notes) });
   });
   for (const [width, height] of [[1440, 900], [390, 844]]) {
@@ -250,9 +263,11 @@ try {
     { id: "00000000-0000-4000-8000-000000000002", initiator_id: userId, recipient_id: "00000000-0000-4000-8000-0000000000b2", status: "accepted", updated_at: yesterday.toISOString(), declined_at: null, peer_id: "00000000-0000-4000-8000-0000000000b2", name: "Второй тестовый участник", family: "Дзагоевы", city: "", avatar_path: null, blocked: false, banned: false, last_body: "Проверочное сообщение", unread: 1, avatarUrl: null },
   ];
   await page.route("**/_serverFn/**", async (route) => {
-    const raw = Buffer.from(decodeURIComponent(new URL(route.request().url()).pathname.split("/")[2]), "base64").toString();
-    if (!raw.includes("getInbox")) return route.continue();
+    // getInbox узнаём по ответу (строки диалогов с peer_id и last_body). Чтобы ответ был не пустым, у тестового
+    // аккаунта всегда есть настоящий запрос от второго тестового аккаунта (brutusag5545+2), его не удаляем.
     const response = await route.fetch();
+    const text = await response.text();
+    if (!(isFn(route, "getInbox") || (text.includes('"peer_id"') && text.includes('"last_body"')))) return route.fulfill({ response, body: text });
     return route.fulfill({ response, body: inboxResponse(fake) });
   });
   for (const [width, height] of [[1440, 900], [390, 844]]) {

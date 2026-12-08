@@ -881,13 +881,34 @@ function shortSource(title: string) {
   return head.split(/[:«]/)[0]!.trim() || head;
 }
 
-/** «Версия 1 · Гутнов, с. 124»: источник связи текущей фамилии с её старшей фамилией в этой версии. */
-function versionLabel(index: number, root: LineageNode) {
-  const find = (node: LineageNode): LineageNode | null =>
-    node.current
-      ? node
-      : node.children.reduce<LineageNode | null>((hit, child) => hit ?? find(child), null);
-  const evidence = find(root)?.evidence[0];
+/** Путь от корня версии до текущей фамилии. */
+function pathToCurrent(root: LineageNode): LineageNode[] {
+  if (root.current) return [root];
+  for (const child of root.children) {
+    const rest = pathToCurrent(child);
+    if (rest.length) return [root, ...rest];
+  }
+  return [];
+}
+
+const evidenceKey = (node: LineageNode | undefined) => {
+  const ev = node?.evidence[0];
+  return ev ? `${node!.name}|${ev.card.source_title ?? ""}|${ev.page ?? ""}` : `${node?.name ?? ""}|`;
+};
+
+/**
+ * «Версия 1 · Гутнов, с. 124»: источник связи, на которой эта версия расходится с другими.
+ * Идём от текущей фамилии вверх; первая связь, которой нет в остальных версиях, даёт подпись
+ * (у Карацевых своя связь одна на обе версии, расходятся они выше, у Елоевых).
+ */
+function versionLabel(index: number, root: LineageNode, all: LineageNode[] = [root]) {
+  const up = (node: LineageNode) => pathToCurrent(node).reverse();
+  const mine = up(root);
+  const others = all.filter((other) => other !== root).map(up);
+  const depth = mine.findIndex(
+    (node, k) => node.evidence.length > 0 && others.every((other) => evidenceKey(other[k]) !== evidenceKey(node)),
+  );
+  const evidence = (mine[depth >= 0 ? depth : 0] ?? mine[0])?.evidence[0];
   if (!evidence) return `Версия ${index + 1}`;
   const title = evidence.card.source_title ?? "";
   const page = evidence.page ? `, с. ${evidence.page}` : "";
@@ -1256,7 +1277,7 @@ export function RodoslovnayaTab({
               aria-pressed={index === version}
               onClick={() => setVersion(index)}
             >
-              {versionLabel(index, item.root)}
+              {versionLabel(index, item.root, lineage.versions.map((v) => v.root))}
             </button>
           ))}
         </div>
@@ -1441,7 +1462,7 @@ export function useKabinetRodo({
       : roots.length > 1
         ? versionsTeaser(roots.map((item) => rodoTree(item, places, null, known)))
         : teaserSummary(baseTree),
-    version: roots.length > 1 && root ? versionLabel(0, root) : "",
+    version: roots.length > 1 && root ? versionLabel(0, root, roots) : "",
   };
 }
 

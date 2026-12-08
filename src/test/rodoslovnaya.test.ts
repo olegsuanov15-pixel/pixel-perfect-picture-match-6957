@@ -235,6 +235,12 @@ describe("brothers phrase: every count matches the names next to it", () => {
     );
   });
 
+  it("names a family once when two brothers lead to it by different books", () => {
+    expect(
+      brothersPhrase("Калаог", null, [b("Дзити", "Дзитиевы"), { ...b("Бадзи", "Бугаевы"), families: ["Бугаевы", "Дзитиевы"] }]),
+    ).toBe("Калаог и два его брата, Дзити и Бадзи, основали две фамилии: Дзитиевых и Бугаевых");
+  });
+
   it("declines brothers and families for 2, 3, 4, 5 and 11 brothers", () => {
     const many = (n: number) =>
       brothersPhrase(
