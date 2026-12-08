@@ -518,5 +518,385 @@
    "printed_page": "158",
    "quote": "Родственниками (аервадэелтае) Гогаевы считают Дзалаевых, Дамбего- \nвых и Сурхаевых."
   }
+ },
+ {
+  "family": "Гусовы",
+  "family_id": "e283e77e-56a7-4cd2-983b-fcf2d8158f61",
+  "missing": [
+   "Алидзаевы"
+  ],
+  "claim": {
+   "relation": "branched_from",
+   "subject": {
+    "family": "Алидзаевы"
+   },
+   "object": {
+    "family": "Гусовы"
+   },
+   "book": "gutnov-osetinskie-familii-2012",
+   "page_index": 167,
+   "printed_page": "168",
+   "quote": "Поэтому \nу Гусовых и Алидзаевых одна родословная. Живут Алидзаевы в с. Нарт. \nПравда, некоторые из них вернули себе фамилию Гусовых."
+  }
+ },
+ {
+  "family": "Гусовы",
+  "family_id": "e283e77e-56a7-4cd2-983b-fcf2d8158f61",
+  "missing": [
+   "Торчиновы"
+  ],
+  "claim": {
+   "relation": "related_unspecified",
+   "subject": {
+    "family": "Гусовы"
+   },
+   "object": {
+    "family": "Торчиновы"
+   },
+   "book": "gutnov-osetinskie-familii-2012",
+   "page_index": 166,
+   "printed_page": "167",
+   "quote": "Состояли в родстве \nс Басаевыми, Цагараевыми, Дзлиевыми, Торчиновыми, Мильдзиховыми,"
+  }
+ },
+ {
+  "family": "Гусовы",
+  "family_id": "e283e77e-56a7-4cd2-983b-fcf2d8158f61",
+  "missing": [
+   "Царитовы"
+  ],
+  "claim": {
+   "relation": "related_unspecified",
+   "subject": {
+    "family": "Гусовы"
+   },
+   "object": {
+    "family": "Царитовы"
+   },
+   "book": "gutnov-osetinskie-familii-2012",
+   "page_index": 167,
+   "printed_page": "168",
+   "quote": "Царитовыми, Калмановыми и Алидзаевыми."
+  }
+ },
+ {
+  "family": "Гусовы",
+  "family_id": "e283e77e-56a7-4cd2-983b-fcf2d8158f61",
+  "missing": [
+   "Алидзаевы"
+  ],
+  "claim": {
+   "relation": "related_unspecified",
+   "subject": {
+    "family": "Гусовы"
+   },
+   "object": {
+    "family": "Алидзаевы"
+   },
+   "book": "gutnov-osetinskie-familii-2012",
+   "page_index": 167,
+   "printed_page": "168",
+   "quote": "Царитовыми, Калмановыми и Алидзаевыми."
+  }
+ },
+ {
+  "family": "Гусовы",
+  "family_id": "e283e77e-56a7-4cd2-983b-fcf2d8158f61",
+  "missing": [
+   "Торчиновы"
+  ],
+  "claim": {
+   "relation": "related_unspecified",
+   "subject": {
+    "family": "Гусовы"
+   },
+   "object": {
+    "family": "Торчиновы"
+   },
+   "book": "gutnov-osetinskie-familii-2012",
+   "page_index": 404,
+   "printed_page": "405",
+   "quote": "Родственные фамилии (аервадаелтае): Торчиновы — Гусовы —  \nБасаевы — Дзлиевы — Цараевы."
+  }
+ },
+ {
+  "family": "Гутиевы",
+  "family_id": "8ee562c9-f9b7-46e9-a499-70158c54c6da",
+  "missing": [
+   "Арчиновы"
+  ],
+  "claim": {
+   "relation": "related_unspecified",
+   "subject": {
+    "family": "Гутиевы"
+   },
+   "object": {
+    "family": "Арчиновы"
+   },
+   "book": "gutnov-osetinskie-familii-2012",
+   "page_index": 169,
+   "printed_page": "170",
+   "quote": "Фамилия Гутиевых состоит в родстве (аервадаелтае) с Андиевыми, Ар- \nчиновыми, Дзестеловыми и Камбеговыми. Все эти фамилии никогда не \nвозражали против взаимного родства."
+  }
+ },
+ {
+  "family": "Гутиевы",
+  "family_id": "8ee562c9-f9b7-46e9-a499-70158c54c6da",
+  "missing": [
+   "Дзестеловы"
+  ],
+  "claim": {
+   "relation": "related_unspecified",
+   "subject": {
+    "family": "Гутиевы"
+   },
+   "object": {
+    "family": "Дзестеловы"
+   },
+   "book": "gutnov-osetinskie-familii-2012",
+   "page_index": 169,
+   "printed_page": "170",
+   "quote": "Фамилия Гутиевых состоит в родстве (аервадаелтае) с Андиевыми, Ар- \nчиновыми, Дзестеловыми и Камбеговыми. Все эти фамилии никогда не \nвозражали против взаимного родства."
+  }
+ },
+ {
+  "family": "Дзитиевы",
+  "family_id": "f4b18d70-5995-4520-aa08-eb66a5223107",
+  "missing": [
+   "Талхановы"
+  ],
+  "claim": {
+   "relation": "related_unspecified",
+   "subject": {
+    "family": "Дзитиевы"
+   },
+   "object": {
+    "family": "Талхановы"
+   },
+   "book": "gutnov-osetinskie-familii-2012",
+   "page_index": 198,
+   "printed_page": 199,
+   "quote": "Каждый из них взял фамилию от своего имени, и в Цмити появились \nновые фамилии: Дзитиевы, Казиевы и Талхановы. И сегодня эти три  \nфамилии поддерживают родственные отношения (гервадаелтае)."
+  }
+ },
+ {
+  "family": "Дзлиевы",
+  "family_id": "cafba380-fe24-42b9-9fbc-45bcd2e27bf1",
+  "missing": [
+   "Торчиновы"
+  ],
+  "claim": {
+   "relation": "related_unspecified",
+   "subject": {
+    "family": "Дзлиевы"
+   },
+   "object": {
+    "family": "Торчиновы"
+   },
+   "book": "gutnov-osetinskie-familii-2012",
+   "page_index": 404,
+   "printed_page": "405",
+   "quote": "Родственные фамилии (аервадаелтае): Торчиновы — Гусовы —  \nБасаевы — Дзлиевы — Цараевы."
+  }
+ },
+ {
+  "family": "Дреевы",
+  "family_id": "a85af1ad-d92a-4830-b10c-d43233ce846a",
+  "missing": [
+   "Бузаровы"
+  ],
+  "claim": {
+   "relation": "related_unspecified",
+   "subject": {
+    "family": "Дреевы"
+   },
+   "object": {
+    "family": "Бузаровы"
+   },
+   "book": "gutnov-osetinskie-familii-2012",
+   "page_index": 77,
+   "printed_page": "78",
+   "quote": "Но у Бериевых есть и второй вариант предания, по которому Бериевы, \nБузаровы, Дасиевы, Дреевы, Левановы и Чибиевы — родственники (аер- \nвадаелтае)."
+  }
+ },
+ {
+  "family": "Дреевы",
+  "family_id": "a85af1ad-d92a-4830-b10c-d43233ce846a",
+  "missing": [
+   "Дасиевы"
+  ],
+  "claim": {
+   "relation": "related_unspecified",
+   "subject": {
+    "family": "Дреевы"
+   },
+   "object": {
+    "family": "Дасиевы"
+   },
+   "book": "gutnov-osetinskie-familii-2012",
+   "page_index": 77,
+   "printed_page": "78",
+   "quote": "Но у Бериевых есть и второй вариант предания, по которому Бериевы, \nБузаровы, Дасиевы, Дреевы, Левановы и Чибиевы — родственники (аер- \nвадаелтае)."
+  }
+ },
+ {
+  "family": "Дреевы",
+  "family_id": "a85af1ad-d92a-4830-b10c-d43233ce846a",
+  "missing": [
+   "Левановы"
+  ],
+  "claim": {
+   "relation": "related_unspecified",
+   "subject": {
+    "family": "Дреевы"
+   },
+   "object": {
+    "family": "Левановы"
+   },
+   "book": "gutnov-osetinskie-familii-2012",
+   "page_index": 77,
+   "printed_page": "78",
+   "quote": "Но у Бериевых есть и второй вариант предания, по которому Бериевы, \nБузаровы, Дасиевы, Дреевы, Левановы и Чибиевы — родственники (аер- \nвадаелтае)."
+  }
+ },
+ {
+  "family": "Дреевы",
+  "family_id": "a85af1ad-d92a-4830-b10c-d43233ce846a",
+  "missing": [
+   "Чибиевы"
+  ],
+  "claim": {
+   "relation": "related_unspecified",
+   "subject": {
+    "family": "Дреевы"
+   },
+   "object": {
+    "family": "Чибиевы"
+   },
+   "book": "gutnov-osetinskie-familii-2012",
+   "page_index": 77,
+   "printed_page": "78",
+   "quote": "Но у Бериевых есть и второй вариант предания, по которому Бериевы, \nБузаровы, Дасиевы, Дреевы, Левановы и Чибиевы — родственники (аер- \nвадаелтае)."
+  }
+ },
+ {
+  "family": "Елеевы",
+  "family_id": "22187ef0-6f05-446a-9306-31d57a124eaa",
+  "missing": [
+   "Мирзоевы"
+  ],
+  "claim": {
+   "relation": "descends_from",
+   "subject": {
+    "family": "Мирзоевы"
+   },
+   "object": {
+    "ancestor": "Мирза"
+   },
+   "book": "gutnov-osetinskie-familii-2012",
+   "page_index": 221,
+   "printed_page": "222",
+   "quote": "Братья женились и дали своим детям новые фамилии: Елеевых, Аршиевых \nи Мирзоевых. Эти фамилии и сегодня считаются родственными (эервадаел- \nтае)."
+  }
+ },
+ {
+  "family": "Елеевы",
+  "family_id": "22187ef0-6f05-446a-9306-31d57a124eaa",
+  "missing": [
+   "Мирзоевы"
+  ],
+  "claim": {
+   "relation": "related_unspecified",
+   "subject": {
+    "family": "Елеевы"
+   },
+   "object": {
+    "family": "Мирзоевы"
+   },
+   "book": "gutnov-osetinskie-familii-2012",
+   "page_index": 221,
+   "printed_page": "222",
+   "quote": "Братья женились и дали своим детям новые фамилии: Елеевых, Аршиевых \nи Мирзоевых. Эти фамилии и сегодня считаются родственными (эервадаел- \nтае)."
+  }
+ },
+ {
+  "family": "Кабалоевы",
+  "family_id": "9898f1a2-151d-42f4-9ef7-af5cecce03b1",
+  "missing": [
+   "Биазаровы"
+  ],
+  "claim": {
+   "relation": "related_unspecified",
+   "subject": {
+    "family": "Биазаровы"
+   },
+   "object": {
+    "family": "Кабалоевы"
+   },
+   "book": "gutnov-osetinskie-familii-2012",
+   "page_index": 88,
+   "printed_page": "89",
+   "quote": "Родственниками (аервадэелтае) Биазаровых считаются: в Южной \nОсетии — Тедеевы и Лалиевы, в Северной Осетии — Муриевы, Агеевы, \nДзодзиевы, Дзедикоевы, Кабалоевы и Сидаковы."
+  }
+ },
+ {
+  "family": "Кадиевы",
+  "family_id": "ccdd4d9b-03ca-4566-9cf3-5faa98790509",
+  "missing": [
+   "Дауевы"
+  ],
+  "claim": {
+   "relation": "related_unspecified",
+   "subject": {
+    "family": "Кадиевы"
+   },
+   "object": {
+    "family": "Дауевы"
+   },
+   "book": "gutnov-osetinskie-familii-2012",
+   "page_index": 240,
+   "printed_page": "241",
+   "quote": "Родственники Кадиевых (аервадаелтае) — Баскаевы, Дауевы, Дзалаевы \nи Хатуевы."
+  }
+ },
+ {
+  "family": "Кадиевы",
+  "family_id": "ccdd4d9b-03ca-4566-9cf3-5faa98790509",
+  "missing": [
+   "Дзалаевы"
+  ],
+  "claim": {
+   "relation": "related_unspecified",
+   "subject": {
+    "family": "Кадиевы"
+   },
+   "object": {
+    "family": "Дзалаевы"
+   },
+   "book": "gutnov-osetinskie-familii-2012",
+   "page_index": 240,
+   "printed_page": "241",
+   "quote": "Родственники Кадиевых (аервадаелтае) — Баскаевы, Дауевы, Дзалаевы \nи Хатуевы."
+  }
+ },
+ {
+  "family": "Кадиевы",
+  "family_id": "ccdd4d9b-03ca-4566-9cf3-5faa98790509",
+  "missing": [
+   "Хатуевы"
+  ],
+  "claim": {
+   "relation": "related_unspecified",
+   "subject": {
+    "family": "Кадиевы"
+   },
+   "object": {
+    "family": "Хатуевы"
+   },
+   "book": "gutnov-osetinskie-familii-2012",
+   "page_index": 240,
+   "printed_page": "241",
+   "quote": "Родственники Кадиевых (аервадаелтае) — Баскаевы, Дауевы, Дзалаевы \nи Хатуевы."
+  }
  }
 ]
