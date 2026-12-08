@@ -142,5 +142,109 @@
   "ocr_check": false,
   "url": "https://lostosetia.ru",
   "credit": "по «Потерянной Осетии»"
+ },
+ "marzoev-familii-osetii-1-2023": {
+  "id": "cc131f03-a918-4287-88d0-8a1ba1e16948",
+  "short": "Марзоев И. Т. (сост.), «Фамилии Осетии», вып. 1, 2023",
+  "scope": "всё о роде; документы XIX в. (по доверию рядом с переписями)",
+  "ocr_check": false,
+  "url": "https://www.soigsi.com/books/MarzoevOsetfamilii1.pdf",
+  "credit": "по Марзоеву, вып. 1"
+ },
+ "marzoev-familii-osetii-2-2023": {
+  "id": "6f2165e5-d6a2-413c-a1ec-83466243a5d9",
+  "short": "Марзоев И. Т. (сост.), «Фамилии Осетии», вып. 2, 2023",
+  "scope": "всё о роде; документы XIX в. (по доверию рядом с переписями)",
+  "ocr_check": false,
+  "url": "https://www.soigsi.com/books/MarzoevOsetfamilii2.pdf",
+  "credit": "по Марзоеву, вып. 2"
+ },
+ "marzoev-familii-osetii-3-2023": {
+  "id": "62c2745b-ff00-4ea5-a82e-fd4297667a62",
+  "short": "Марзоев И. Т. (сост.), «Фамилии Осетии», вып. 3, 2023",
+  "scope": "всё о роде; документы XIX в. (по доверию рядом с переписями)",
+  "ocr_check": false,
+  "url": "https://www.soigsi.com/books/MarzoevOsetfamilii3.pdf",
+  "credit": "по Марзоеву, вып. 3"
+ },
+ "marzoev-familii-osetii-4-2024": {
+  "id": "e46fc014-7980-41fd-854e-0e3f192b4e3d",
+  "short": "Марзоев И. Т. (сост.), «Фамилии Осетии», вып. 4, 2024",
+  "scope": "всё о роде; документы XIX в. (по доверию рядом с переписями)",
+  "ocr_check": false,
+  "url": "https://www.soigsi.com/books/books24-25/MarzoevTsmity.pdf",
+  "credit": "по Марзоеву, вып. 4"
+ },
+ "marzoev-familii-osetii-5-2025": {
+  "id": "98e8744b-887b-4b4e-92a8-b719bd306acb",
+  "short": "Марзоев И. Т. (сост.), «Фамилии Осетии», вып. 5, 2025",
+  "scope": "всё о роде; документы XIX в. (по доверию рядом с переписями)",
+  "ocr_check": false,
+  "url": "https://www.soigsi.com/books/books24-25/MarzoevAlagir.pdf",
+  "credit": "по Марзоеву, вып. 5"
+ },
+ "marzoev-familii-osetii-6-2025": {
+  "id": "c036dc6f-e218-4def-b99c-358b479eebde",
+  "short": "Марзоев И. Т. (сост.), «Фамилии Осетии», вып. 6, 2025",
+  "scope": "всё о роде; документы XIX в. (по доверию рядом с переписями)",
+  "ocr_check": false,
+  "url": "https://www.soigsi.com/books/books24-25/MarzoevDigora.pdf",
+  "credit": "по Марзоеву, вып. 6"
+ },
+ "genealogiya-narodov-kavkaza-7-2015": {
+  "id": "aac7ca97-131a-4537-8407-8875a2d4c6ef",
+  "short": "«Генеалогия народов Кавказа», вып. VII, 2015",
+  "scope": "всё о роде",
+  "ocr_check": false,
+  "url": "https://www.soigsi.com/books/genealogia.pdf",
+  "credit": "по «Генеалогии народов Кавказа», вып. VII"
+ },
+ "genealogiya-narodov-kavkaza-8-2016": {
+  "id": "783706b8-846a-4875-bb68-6d6a3fc1a1ac",
+  "short": "«Генеалогия народов Кавказа», вып. VIII, 2016",
+  "scope": "всё о роде",
+  "ocr_check": false,
+  "url": "https://www.soigsi.com/books/b17/genealogia_narodov_kavkaza_VIII.pdf",
+  "credit": "по «Генеалогии народов Кавказа», вып. VIII"
+ },
+ "genealogiya-narodov-kavkaza-9-2017": {
+  "id": "f14d4328-1645-4f2b-ab3d-b65181f5ef24",
+  "short": "«Генеалогия народов Кавказа», вып. IX, 2017",
+  "scope": "всё о роде",
+  "ocr_check": false,
+  "url": "https://www.soigsi.com/books/books2017/genealogia9.pdf",
+  "credit": "по «Генеалогии народов Кавказа», вып. IX"
+ },
+ "genealogiya-narodov-kavkaza-10-2018": {
+  "id": "0b599008-20ac-480f-b3c9-65eef262eb4a",
+  "short": "«Генеалогия народов Кавказа», вып. X, 2018",
+  "scope": "всё о роде",
+  "ocr_check": false,
+  "url": "https://www.soigsi.com/books/books2018/genealogiyatom10.pdf",
+  "credit": "по «Генеалогии народов Кавказа», вып. X"
+ },
+ "genealogiya-narodov-kavkaza-11-2019": {
+  "id": "41201146-f6a4-4691-8ac6-e0990a39ae2c",
+  "short": "«Генеалогия народов Кавказа», вып. XI, 2019",
+  "scope": "всё о роде",
+  "ocr_check": false,
+  "url": "https://www.soigsi.com/books/books2019/genealogiya1119.pdf",
+  "credit": "по «Генеалогии народов Кавказа», вып. XI"
+ },
+ "genealogiya-narodov-kavkaza-12-2024": {
+  "id": "4d4000bf-8d62-4845-b6c9-91c52ef3918d",
+  "short": "«Генеалогия народов Кавказа», вып. XII, 2024",
+  "scope": "всё о роде",
+  "ocr_check": false,
+  "url": "https://www.soigsi.com/books/books24-25/Genealogiya24.pdf",
+  "credit": "по «Генеалогии народов Кавказа», вып. XII"
+ },
+ "marzoev-tagaurskie-knyazya-2018": {
+  "id": "1ea1ae0c-e699-4716-9fbc-57f7fcc9492f",
+  "short": "Марзоев И.-Б., «Тагаурские князья в Северной Осетии», 2018",
+  "scope": "всё о роде",
+  "ocr_check": true,
+  "url": "https://www.soigsi.com/books/books2018/marzoevtagaur.pdf",
+  "credit": "по Марзоеву, 2018"
  }
 }
