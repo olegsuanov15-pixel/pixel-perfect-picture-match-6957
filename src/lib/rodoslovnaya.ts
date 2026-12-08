@@ -195,16 +195,6 @@ export function rodoTree(
     };
   };
 
-  /*
-   * Роль фамилии под предком главной линии: главная только та, что ведёт к фамилии страницы,
-   * остальные фамилии того же предка (Цахил → Габуевы, Караевы, …) — боковые ветви.
-   * Если фамилии страницы среди них нет, роль остаётся как у предка.
-   */
-  const isCurrent = (item: LineageNode) => Boolean(item.current);
-  const familyRole = (child: LineageNode, families: LineageNode[], role: RodoRole): RodoRole =>
-    role === "main" && families.some((family) => contains(family, isCurrent))
-      ? contains(child, isCurrent) ? "main" : "branch"
-      : role;
   let mainFamily: string | null = null;
   let mainAncestor: string | null = null;
   /*
@@ -232,9 +222,8 @@ export function rodoTree(
           ),
         ),
         ...families.map((child) => {
-          const own = familyRole(child, families, role);
-          const family = familyNode(child, own, root.kind === "group" && root.father ? rootPlace : "");
-          family.role = own;
+          const family = familyNode(child, role, root.kind === "group" && root.father ? rootPlace : "");
+          family.role = role;
           return family;
         }),
       ],
@@ -257,12 +246,11 @@ export function rodoTree(
        */
       const children = families.map((child) => {
         // Село отца в центре (Сахагката) уже подписано: у фамилий сыновей его не повторяем.
-        const own = familyRole(child, families, role);
-        const family = familyNode(child, own, root.kind === "group" && root.father ? rootPlace : "");
-        family.role = own;
+        const family = familyNode(child, role, root.kind === "group" && root.father ? rootPlace : "");
+        family.role = role;
         const place = placeOf(child);
         // «ушёл в Тли» — для подписи личной линии, только если название не склоняется.
-        if (own === "main" && place.text && place.phrase === `в ${place.text}`)
+        if (role === "main" && place.text && place.phrase === `в ${place.text}`)
           family.moved = `ушёл ${place.phrase}`;
         return family;
       });
