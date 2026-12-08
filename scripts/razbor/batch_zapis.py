@@ -249,5 +249,49 @@ def zapis():
     print(f"черновиков связей отправлено {len(rows)}, вариантов написания {len(al)}")
 
 
+PEOPLE_BOOKS = {"chelekhsaty-osetiya-i-osetiny-2009", "gutnov-osetinskie-familii-2012", "gutnov-veka-i-lyudi-1-2001", "gutnov-veka-i-lyudi-2-2004"}
+# назван в книге из-за суда или преступления: не показываем (правила, п. 4)
+CRIME = re.compile(r"суд|осужд|приговор|преступ|убий|убил|убит[ыо]? им|разбо|грабе|граби|казн|каторг|ссыл|арест|абрек|расстрел|тюрьм|заключ", re.I)
+
+
+def lyudi():
+    """Известные представители (Челехсаты, Гутнов) → notable_people, status draft; отчёт data/razbor/batch-all/lyudi.json."""
+    fams = rest("families?select=id,name&order=id")
+    byk = {family_key(f["name"]): f["id"] for f in fams}
+    for a in rest("family_aliases?select=family_id,alias&order=family_id"):
+        byk.setdefault(family_key(a["alias"]), a["family_id"])
+    res = load_results(); pages = {}
+    rows, skipped = {}, []
+    for r in res.values():
+        b = r["book"]
+        if b not in PEOPLE_BOOKS: continue
+        if b not in pages:
+            L = book_pages(b)
+            pages[b] = ({p["pp"]: p["page_index"] for p in L}, {p["page_index"]: cnorm(p["content"]) for p in L}, {p["page_index"]: p["pp"] for p in L})
+        by_pp, text, pp_of = pages[b]
+        for p in r.get("people", []):
+            q = cnorm(p["quote"]).strip(); i = by_pp.get(p["printed_page"])
+            found = next((j for j in ([i, i + 1, i - 1] if i is not None else []) if j in text and len(q) >= 15 and q in text[j]), None)
+            fid = byk.get(family_key(nom(p["family"])))
+            why = []
+            if found is None: why.append("цитата не найдена")
+            if not fid: why.append(f"фамилии {p['family']} нет в каталоге")
+            if CRIME.search(p["about"] + " " + q): why.append("суд, преступление или наказание")
+            if not any(stem_in(w, q) for w in p["person"].split() if len(w) > 2): why.append("человека нет в цитате")
+            if found is not None and found < 1: why.append("страница 0")
+            item = {"book": b, "person": p["person"].strip(), "family": p["family"], "years": y if (y := (p["years"] or "").strip()) and len(y) <= 40 and re.search(r"\d{3,4}", y) else None,
+                    "about": re.sub(r"\s+[—–]\s+", ", ", p["about"].strip()), "quote": q}
+            if why: skipped.append({**item, "why": why}); continue
+            rows.setdefault((fid, item["person"].lower(), BOOKS[b]["id"]), {
+                "family_id": fid, "person": item["person"], "years": item["years"], "about": item["about"][:600], "quote": q,
+                "source_document_id": BOOKS[b]["id"], "source_page_index": found, "page": str(pp_of[found]), "status": "draft"})
+    have = {(x["family_id"], x["person"].lower(), x["source_document_id"]) for x in rest("notable_people?select=family_id,person,source_document_id&order=id")}
+    rows = [v for k, v in rows.items() if k not in have]
+    for i in range(0, len(rows), 100):
+        rest("notable_people?select=id", rows[i:i + 100], "return=minimal")
+    json.dump({"written": rows, "skipped": skipped}, open(OUT / "lyudi.json", "w"), ensure_ascii=False, indent=1)
+    print(f"людей записано {len(rows)}, отсеяно {len(skipped)}:", Counter(w for s in skipped for w in s["why"]).most_common())
+
+
 if __name__ == "__main__":
-    {"proverka": proverka, "zapis": zapis}[sys.argv[1]]()
+    {"proverka": proverka, "zapis": zapis, "lyudi": lyudi}[sys.argv[1]]()
