@@ -962,12 +962,16 @@ export function topDownLayout(tree: RodoTree) {
       edge = item.x + half;
     } else {
       const kids = node.children.map((child) => place(child, depth + 1, item));
-      item.x = (kids[0]!.x + kids[kids.length - 1]!.x) / 2;
+      // Главная линия идёт прямо вниз: узел стоит над своим потомком на линии, а не над серединой
+      // всех детей; иначе у длинной цепочки верх уезжает вбок от фамилии страницы (Бесоловы, 8.12).
+      const line = kids.find((kid) => kid.node?.onLine || kid.node?.current);
+      item.x = line ? line.x : (kids[0]!.x + kids[kids.length - 1]!.x) / 2;
     }
     return item;
   };
   const first = tree.root.map((node) => place(node, 1, rootItem));
-  rootItem.x = first.length ? (first[0]!.x + first[first.length - 1]!.x) / 2 : 70;
+  const mainFirst = first.find((item) => item.node?.role === "main");
+  rootItem.x = mainFirst ? mainFirst.x : first.length ? (first[0]!.x + first[first.length - 1]!.x) / 2 : 70;
   const used = edge + 30;
   const width = Math.max(760, used);
   // Если схема уже карточки, она стоит по центру.

@@ -524,8 +524,14 @@ function CircleView({
 function TreeView({ tree, onOpen }: { tree: RodoTree; onOpen: (slug: string) => void }) {
   const { root, placed, width, height } = useMemo(() => topDownLayout(tree), [tree]);
   const scroller = useRef<HTMLDivElement>(null);
-  // Широкое дерево открывается на главной ветви (там и личная линия).
-  const focusX = placed.find((p) => p.node?.role === "main")?.x ?? root.x;
+  /*
+   * Широкое дерево открывается на фамилии страницы («вы здесь»), а не на первом узле главной ветви:
+   * у длинной цепочки (Бесоловы: Габа → … → Дежи) первый узел ветви стоит далеко от неё (8.12).
+   */
+  const focusX =
+    placed.find((p) => p.node?.current)?.x ??
+    placed.find((p) => p.node?.role === "main")?.x ??
+    root.x;
   useEffect(() => {
     const box = scroller.current;
     if (box && box.scrollWidth > box.clientWidth)
