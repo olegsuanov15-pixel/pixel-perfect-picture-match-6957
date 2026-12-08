@@ -915,7 +915,7 @@ function rootCards(
             : `от ${familyGenitive(tree.center)}`,
         );
       else if (node.role === "branch") {
-        const parentFamily = parent?.slug ? (parent.current ? main : parent.name) : null;
+        const parentFamily = parent?.slug ? parent.name : null;
         if (parentFamily && parentFamily !== main) parts.push(`от ${familyGenitive(parentFamily)}`);
         if (main && (below || !parentFamily)) parts.push(`от ${familyGenitive(main)}`);
         else if (!main && tree.rootFamily) parts.push(`от ${familyGenitive(tree.rootFamily)}`);
