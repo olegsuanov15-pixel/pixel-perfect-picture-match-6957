@@ -4,6 +4,7 @@ import { matchesSurname, publicMarks, sourcedHistories } from "./catalog-rules";
 import { buildLineage, relatedFamilies } from "./lineage";
 import { allRows } from "./all-rows";
 import { visibleVillages, type CensusVillage } from "./family-villages";
+import type { NotablePerson } from "./notable";
 
 export const getCatalog = createServerFn({ method: "GET" })
   .inputValidator((input: unknown) => z.object({ q: z.string().max(150).default("") }).parse(input))
@@ -71,7 +72,7 @@ export const getFamily = createServerFn({ method: "GET" })
     if (!familyResponse.data) return null;
     const family = familyResponse.data;
     // Все запросы фамилии сразу, а не по очереди: каждый ждёт ответа базы (страница фамилии грузилась ~2 с).
-    const [historyResponse,response,cards,details,related,claims,ancestors,tableVillages]=await Promise.all([
+    const [historyResponse,response,cards,details,related,claims,ancestors,tableVillages,notable]=await Promise.all([
       db
         .from("family_histories")
         .select(
@@ -88,10 +89,13 @@ export const getFamily = createServerFn({ method: "GET" })
       allRows((a,b)=>db.from('ancestors').select('id,name,village').order('id').range(a,b)),
       // Сёла из таблиц: узкая функция, таблицы сёл закрыты (миграция 20261208200000). Типы базы не перегенерированы.
       (db.rpc as unknown as (fn:string,args:object)=>PromiseLike<{data:CensusVillage[]|null;error:unknown}>)('public_family_villages',{_family_id:family.id}),
+      // Известные представители: только опубликованные (RLS тоже отдаёт только published).
+      // Таблица новее сгенерированных типов (types.ts не правим вручную): строки описаны в notable.ts.
+      (db as unknown as { from: (t: string) => any }).from('notable_people').select('id,person,years,about,page,source_document_id').eq('family_id',family.id).eq('status','published').order('person') as PromiseLike<{ data: NotablePerson[] | null; error: { message: string } | null }>,
     ]);
     if (historyResponse.error) throw new Error(historyResponse.error.message);
     if(response.error)throw new Error(response.error.message);
-    if(cards.error||details.error||related.error||claims.error||ancestors.error)throw new Error('Не удалось загрузить источники');
+    if(cards.error||details.error||related.error||claims.error||ancestors.error||notable.error)throw new Error('Не удалось загрузить источники');
     const claimCardIds=[...new Set(claims.data.flatMap(c=>c.source_card_id?[c.source_card_id]:[]))];
     const hasBooks=claims.data.some(c=>c.source_document_id);
     const [claimCards,books]=await Promise.all([
@@ -102,5 +106,5 @@ export const getFamily = createServerFn({ method: "GET" })
     const bookSources=(books.data??[]).map(b=>({id:b.id,type:'book',source_title:b.citation,source_url:b.url}));
     const lineage=buildLineage(family.id,claims.data,ancestors.data,related.data,[...(claimCards.data??[]),...bookSources]);
     const relatedLinks=relatedFamilies(family.id,claims.data,related.data,[...(claimCards.data??[]),...bookSources]);
-    return {family,cards:cards.data,details:visibleVillages(family.id,details.data),censusVillages:tableVillages.error?[]:(tableVillages.data??[]),related:related.data,lineage,relatedLinks,histories:sourcedHistories(historyResponse.data),marks:publicMarks(response.data).filter(m=>m.family_id===family.id)};
+    return {family,cards:cards.data,details:visibleVillages(family.id,details.data),censusVillages:tableVillages.error?[]:(tableVillages.data??[]),related:related.data,notable:notable.data,lineage,relatedLinks,histories:sourcedHistories(historyResponse.data),marks:publicMarks(response.data).filter(m=>m.family_id===family.id)};
   });
