@@ -57,6 +57,13 @@ export function SurnamePage({
   const lead = cards[0];
   const leadKind = lead ? sourceKind(lead) : null;
   const empty = <p className="app-empty">Пока нет данных. Дополните историю</p>;
+  const homeVillages = details?.home_villages ?? [];
+  /*
+   * Раскладка по полноте (очередь владельца, п. 11): полная и средняя страница показывают только то, что есть;
+   * скромная (нет ни карточек, ни родословной, ни сёл) не повторяет «пока нет данных» в каждом блоке:
+   * остаётся анонс родословной с приглашением рассказать историю (правила, п. 3) и карта.
+   */
+  const modest = !cards.length && !data.lineage.root && !homeVillages.length;
   // Только точное совпадение названия фамилии по family_key; похожие написания не показываются.
   const monumentData = useQuery(monumentsQuery());
   // Покинутые сёла («Потерянная Осетия»): родовое селение помечается словом «покинуто».
@@ -129,7 +136,7 @@ export function SurnamePage({
       </div>
       {tab === "overview" && (
         <>
-          <section className="surname-section">
+          {!modest && <section className="surname-section">
             <h2 className="section-title">О фамилии</h2>
             {lead ? (
               <>
@@ -149,35 +156,35 @@ export function SurnamePage({
             ) : (
               empty
             )}
-          </section>
+          </section>}
           {/* Полная схема рода — только во вкладке «Родословная»; здесь анонс со ссылкой. */}
           <RodoslovnayaTeaser familyId={family.id} familyName={family.name} lineage={data.lineage} places={places} related={data.relatedLinks.map((item) => item.name)} onOpen={() => choose("tree")} />
-          <div className="app-list overview-links">
-            <Button variant="ghost" className="app-list-row" onClick={() => choose("villages")}>
+          {(homeVillages.length > 0 || documents.length > 0 || cards.length > 0) && <div className="app-list overview-links">
+            {homeVillages.length > 0 && <Button variant="ghost" className="app-list-row" onClick={() => choose("villages")}>
               <MapPin />
               <span className="list-copy">
                 <strong>Основные селения</strong>
-                <small>{details?.home_villages.map((name) => (isAbandoned(name) ? `${name} (покинуто)` : name)).join(" · ") || "Пока нет данных. Дополните историю"}</small>
+                <small>{homeVillages.map((name) => (isAbandoned(name) ? `${name} (покинуто)` : name)).join(" · ")}</small>
               </span>
               <ChevronRight />
-            </Button>
-            <Button variant="ghost" className="app-list-row" onClick={() => choose("sources")}>
+            </Button>}
+            {documents.length > 0 && <Button variant="ghost" className="app-list-row" onClick={() => choose("sources")}>
               <ScrollText />
               <span className="list-copy">
                 <strong>Исторические упоминания</strong>
-                <small>{documents[0]?.title || "Пока нет данных. Дополните историю"}</small>
+                <small>{documents[0]?.title}</small>
               </span>
               <ChevronRight />
-            </Button>
-            <Button variant="ghost" className="app-list-row" onClick={() => choose("sources")}>
+            </Button>}
+            {cards.length > 0 && <Button variant="ghost" className="app-list-row" onClick={() => choose("sources")}>
               <BookOpen />
               <span className="list-copy">
                 <strong>Источники</strong>
               </span>
               <span className="count-badge">{cards.length}</span>
               <ChevronRight />
-            </Button>
-          </div>
+            </Button>}
+          </div>}
           {monuments.length > 0 && (
             <section className="surname-section family-monuments">
               <h2 className="section-title">Памятники рода</h2>
