@@ -155,15 +155,29 @@ def post(villages, links):
     url, key = os.environ["SUPABASE_URL"], os.environ["SUPABASE_SERVICE_ROLE_KEY"]
     H = {"apikey": key, "Authorization": f"Bearer {key}", "Content-Type": "application/json", "Prefer": "return=representation"}
 
-    def api(path, body):
-        req = urllib.request.Request(f"{url}/rest/v1/{path}", data=json.dumps(body, ensure_ascii=False).encode(), headers=H, method="POST")
+    def api(path, body=None):
+        req = urllib.request.Request(f"{url}/rest/v1/{path}", data=None if body is None else json.dumps(body, ensure_ascii=False).encode(),
+                                     headers=H, method="GET" if body is None else "POST")
         return json.load(urllib.request.urlopen(req))
 
-    for i in range(0, len(villages), 200):
-        chunk = villages[i:i + 200]
+    # Повторный запуск: сёла, уже записанные раньше, берутся из базы, не пишутся второй раз.
+    have = {(r["name"].lower(), (r["qualifier"] or "").lower()): r["id"] for r in api("villages?select=id,name,qualifier&limit=10000")}
+    for v in villages: v["id"] = have.get((v["name"].lower(), (v["qualifier"] or "").lower()))
+    new = [v for v in villages if not v["id"]]
+    for i in range(0, len(new), 200):
+        chunk = new[i:i + 200]
         rows = api("villages", [{k: v[k] for k in ("name", "qualifier", "kind", "lat", "lon", "coord_source", "source")} for v in chunk])
         for v, r in zip(chunk, rows): v["id"] = r["id"]
-    al = [{"village_id": v["id"], "alias": a, "source": s} for v in villages for a, s in sorted(v["aliases"])]
+    # Одно название у села один раз (без учёта регистра); источники перечисляются через «; ».
+    merged = {}
+    for v in villages:
+        for a, s in sorted(v["aliases"]):
+            k = (v["id"], a.lower())
+            if k in merged:
+                if s not in merged[k]["source"].split("; "): merged[k]["source"] += "; " + s
+            else:
+                merged[k] = {"village_id": v["id"], "alias": a, "source": s}
+    al = list(merged.values())
     for i in range(0, len(al), 500): api("village_aliases", al[i:i + 500])
     fl = [{"family_id": l["family_id"], "village_id": l["v"]["id"], "source": l["source"], "page": l["page"],
            "site_name": l["site_name"], "census": l["census"]} for l in links.values()]
