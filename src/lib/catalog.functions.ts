@@ -5,6 +5,7 @@ import { buildLineage, relatedFamilies } from "./lineage";
 import { allRows } from "./all-rows";
 import { visibleVillages, type CensusVillage } from "./family-villages";
 import type { NotablePerson } from "./notable";
+import OLD_FAMILY_SLUGS from "@/data/old-family-slugs.json";
 
 export const getCatalog = createServerFn({ method: "GET" })
   .inputValidator((input: unknown) => z.object({ q: z.string().max(150).default("") }).parse(input))
@@ -69,9 +70,10 @@ export const getFamily = createServerFn({ method: "GET" })
       const alias=await db.from('family_aliases').select('family_id').eq('alias',data.slug).maybeSingle();
       if(alias.data) familyResponse=await db.from('families').select('id,name,slug,aliases,is_stub').eq('id',alias.data.family_id).maybeSingle();
     }
-    // Старый адрес family-<uuid> (до 8.12.2026): фамилия по id, маршрут отдаёт 301 на новый адрес.
-    const oldId = data.slug.match(/^family-([0-9a-f-]{36})$/)?.[1];
-    if (!familyResponse.data && oldId) familyResponse = await db.from('families').select('id,name,slug,aliases,is_stub').eq('id', oldId).maybeSingle();
+    // Старый адрес family-<uuid> (до 8.12.2026; uuid в адресе не равен id фамилии): новый адрес по таблице,
+    // маршрут отдаёт 301 на него.
+    const newSlug = !familyResponse.data ? (OLD_FAMILY_SLUGS as Record<string, string>)[data.slug] : undefined;
+    if (newSlug) familyResponse = await db.from('families').select('id,name,slug,aliases,is_stub').eq('slug', newSlug).maybeSingle();
     if (familyResponse.error) throw new Error(familyResponse.error.message);
     if (!familyResponse.data) return null;
     const family = familyResponse.data;
