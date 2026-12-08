@@ -1,9 +1,9 @@
--- Переключение сайта на таблицы сёл (очередь владельца, п. 8, 8.12.2026). НЕ ПРИМЕНЕНА: ждёт «да» владельца.
--- Таблицы сёл остаются закрытыми (читает только админ). Публике — одна узкая функция: сёла одной фамилии
--- с источником, страницей, видом села, координатами и числом дворов по переписям (без имён людей).
--- Сёла без источника («сайт, источник не указан» без подтверждения переписью) функция отдаёт с пометкой
--- unsourced = true: сайт их пока показывает как раньше, скрытие отдельным решением (docs/sela-bez-istochnika.md).
--- Таблицы не меняются, данные не меняются: резервная копия не нужна.
+-- Переключение сайта на таблицы сёл (решение владельца 8.12.2026, вечер, п. 8 и 9).
+-- Таблицы сёл остаются закрытыми (читает только админ). Публике одна узкая функция: сёла одной фамилии.
+-- Наружу: село (название, уточнение, вид, точка на карте), источник и страница, дворы по переписям 1863 и 1886
+-- (год, том, страницы, дворы, название села в переписи). Имён людей в выдаче нет: поля переписи перечислены явно.
+-- П. 9: связи «сайт, источник не указан» без подтверждения переписью наружу не отдаются (скрыты, не удалены).
+-- Таблицы и данные не меняются.
 
 create or replace function public.public_family_villages(_family_id uuid)
 returns table (
@@ -13,25 +13,28 @@ returns table (
   kind text,
   lat double precision,
   lon double precision,
-  sources jsonb,      -- [{source, page}] по книгам и сайтам, без «сайт, источник не указан»
-  census_dvory int,   -- сумма дворов по переписям 1863 и 1886
-  census jsonb,       -- [{год, том, страницы, дворы}] без имён людей
-  unsourced boolean   -- ни книги, ни сайта, ни переписи
+  sources jsonb,
+  census_dvory int,
+  census jsonb
 )
 language sql stable security definer set search_path = public as $$
+  with fv as (
+    select * from public.family_villages
+    where family_id = _family_id
+      and (source <> 'сайт, источник не указан' or census_confirmed)
+  )
   select v.id, v.name, v.qualifier, v.kind, v.lat, v.lon,
-    coalesce(jsonb_agg(distinct jsonb_build_object('source', fv.source, 'page', fv.page))
-      filter (where fv.source not in ('перепись', 'сайт, источник не указан')), '[]'::jsonb),
-    coalesce(sum((c->>'дворы')::int), 0)::int,
-    coalesce(jsonb_agg(c - 'имена') filter (where c is not null), '[]'::jsonb),
-    bool_and(fv.source = 'сайт, источник не указан' and not fv.census_confirmed)
-  from public.family_villages fv
-  join public.villages v on v.id = fv.village_id
-  left join lateral jsonb_array_elements(fv.census) c on true
-  where fv.family_id = _family_id
-  group by v.id;
+    coalesce((select jsonb_agg(distinct jsonb_build_object('source', x.source, 'page', x.page))
+              from fv x where x.village_id = v.id and x.source not in ('перепись', 'сайт, источник не указан')), '[]'::jsonb),
+    coalesce((select sum((c->>'дворы')::int) from fv x, jsonb_array_elements(x.census) c where x.village_id = v.id), 0)::int,
+    coalesce((select jsonb_agg(jsonb_build_object('год', c->'год', 'том', c->'том', 'страницы', c->'страницы',
+                                                  'дворы', c->'дворы', 'село в переписи', c->'село в переписи')
+                               order by c->>'год')
+              from fv x, jsonb_array_elements(x.census) c where x.village_id = v.id), '[]'::jsonb)
+  from public.villages v
+  where v.id in (select village_id from fv);
 $$;
 
 revoke all on function public.public_family_villages(uuid) from public;
 grant execute on function public.public_family_villages(uuid) to anon, authenticated;
-comment on function public.public_family_villages(uuid) is 'Сёла фамилии для страницы: источник, дворы по переписям; без имён людей. Таблицы сёл остаются закрытыми.';
+comment on function public.public_family_villages(uuid) is 'Сёла фамилии для страницы: село, источник, дворы по переписям; без имён людей; сёла без источника скрыты. Таблицы сёл закрыты.';
