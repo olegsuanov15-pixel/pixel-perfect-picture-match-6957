@@ -44,6 +44,12 @@ export type LineageVersion = { label: string; root: LineageNode };
 export type Lineage = { root: LineageNode | null; versions: LineageVersion[] };
 
 const MAX_DEPTH = 8;
+const TRUST_DOCUMENT = 0;
+const TRUST_MONOGRAPH = 1;
+/** Документы XIX века (Марзоев «Фамилии Осетии» публикует прошения и родословные росписи) выше монографий. */
+export function sourceTrust(sourceTitle: string) {
+  return /Фамилии Осетии/.test(sourceTitle) ? TRUST_DOCUMENT : TRUST_MONOGRAPH;
+}
 const MAX_VERSIONS = 6;
 
 /** «от Кубатиевых»: genitive plural of a surname in the catalogue form «Кубатиевы». */
@@ -570,11 +576,32 @@ export function buildLineage(
 
   // A version is named after the first family where it parts from the others («от Кубатиевых», «от Алборовых»),
   // or after its forefather when the ways up are the same («предок — Калок»).
+  /*
+   * Порядок версий по доверию (решение владельца 8.12.2026): прошения и документы XIX века
+   * (Марзоев «Фамилии Осетии») выше монографий. Доверие версии — лучшее из её собственных связей:
+   * своей «ветви от» и связи вершины с её предком. Равные по доверию остаются в прежнем порядке.
+   */
+  const trustOf = (claim: LineageClaim) => sourceTrust(cardById.get(sourceId(claim))?.source_title ?? "");
+  const versionTrust = (item: { path: string[]; founder: string | undefined; own: string | undefined }) => {
+    const top = item.path[item.path.length - 1] as string;
+    const mine = [
+      ...branchedFrom.filter((claim) => claim.subject_family_id === familyId && claim.object_family_id === item.path[1]),
+      ...founderDescends.filter(
+        (claim) =>
+          (claim.subject_family_id === top && claim.object_ancestor_id === item.founder) ||
+          (item.own !== undefined && claim.subject_family_id === familyId && claim.object_ancestor_id === item.own),
+      ),
+    ];
+    return mine.length ? Math.min(...mine.map(trustOf)) : TRUST_MONOGRAPH;
+  };
   const versions = built
     .filter(
       (item): item is { path: string[]; founder: string | undefined; own: string | undefined; root: LineageNode } =>
         item.root !== null,
     )
+    .map((item, index) => ({ item, index, trust: versionTrust(item) }))
+    .sort((a, b) => a.trust - b.trust || a.index - b.index)
+    .map(({ item }) => item)
     .map(({ path, founder, own: alone, root }) => {
       if (alone) return { label: `предок ${ancestorById.get(alone)?.name}`, root };
       const at = path.findIndex((id, i) => i > 0 && !built.every((other) => other.path[i] === id));

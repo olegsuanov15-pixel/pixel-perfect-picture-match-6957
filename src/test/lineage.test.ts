@@ -138,6 +138,17 @@ describe("several «пошла от» parents", () => {
     );
   });
 
+  it("puts the version from a XIX-century document before the monograph (owner, 8.12.2026)", () => {
+    const marzoev = { id: "marz", type: "book", source_title: "Марзоев И. Т. (сост.) «Фамилии Осетии. Вып. 4» (СОИГСИ, 2024)", source_url: "" };
+    const mixed = [
+      claim("branched_from", ["f", "gabu"], ["f", "albo"]),
+      claim("branched_from", ["f", "gabu"], ["f", "kuba"], "marz"),
+    ];
+    const lineage = buildLineage("gabu", mixed, [], fams, [...cards, marzoev]);
+    expect(lineage.versions.map((version) => version.label)).toEqual(["от Кубатиевых", "от Алборовых"]);
+    expect(lineage.root).toBe(lineage.versions[0]?.root);
+  });
+
   it("names the other version on the parent's page", () => {
     const lineage = buildLineage("kuba", versions, [], fams, cards);
     expect(lineage.versions).toEqual([]);
