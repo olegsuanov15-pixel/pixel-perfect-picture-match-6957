@@ -206,8 +206,7 @@ export function rodoTree(
     const families = node.children.filter((child) => child.kind === "family");
     if (role === "main" && !sons.some((son) => contains(son, (item) => Boolean(item.current)))) {
       mainAncestor = node.name;
-      // От предка несколько фамилий (Цахил → Кулаевы, Габуевы, …): главная — фамилия страницы.
-      mainFamily = (families.find((family) => family.current) ?? (families.length === 1 ? families[0] : null))?.name ?? null;
+      mainFamily = families.length === 1 ? families[0]!.name : null;
     }
     return {
       key: node.key,
@@ -235,7 +234,7 @@ export function rodoTree(
       return ancestorRodo(node, role);
     if (node.kind === "ancestor") {
       const families = node.children.filter((child) => child.kind === "family");
-      const single = families.find((family) => family.current) ?? (families.length === 1 ? families[0]! : null);
+      const single = families.length === 1 ? families[0]! : null;
       if (role === "main") {
         mainAncestor = node.name;
         mainFamily = single?.name ?? null;
@@ -574,18 +573,6 @@ export function teaserSummary(tree: RodoTree): string {
     parts.push(`Родоначальник ${tree.chain[0]}${tree.place ? ` из с. ${tree.place}` : ""}`);
     const own = mainFamily?.name ?? tree.mainFamily;
     parts.push(`${own ? `предки ${familyGenitive(own)}` : "предки"} по линии: ${tree.chain.join(", ")}`);
-    // От последнего предка линии несколько фамилий: перечислить все, фамилия страницы первой.
-    // Имя предка не склоняем: «От предка Цахил пошли четыре фамилии: …».
-    const last = (nodes: RodoNode[]): RodoNode | undefined => {
-      const next = nodes.find((node) => node.role === "main" && !node.slug);
-      return next ? (last(next.children) ?? next) : undefined;
-    };
-    const anchor = last(tree.root);
-    const kin = (anchor?.children ?? []).filter((child) => child.slug && child.role !== "unknown");
-    if (anchor && kin.length > 1) {
-      const names = [...kin].sort((a, b) => Number(Boolean(b.current)) - Number(Boolean(a.current))).map((node) => node.name);
-      parts.push(`от предка ${anchor.name} пошли ${numberWord(names.length, "f")} ${plural(names.length, "фамилия", "фамилии", "фамилий")}: ${listRu(names)}`);
-    }
   } else if (tree.father && tree.mainAncestor) {
     // Родоначальник первым, имя без склонения: «Сахаг из с. Сахагката и его четыре сына: …»
     const from = tree.place ? ` из с. ${tree.place}` : "";
@@ -603,14 +590,11 @@ export function teaserSummary(tree: RodoTree): string {
       return m === 1 && n > 1 && own ? `${node.name} (от него ${own})` : node.name;
     };
     parts.push(
-      n === 1 && m > 1
-        ? // Один сын и несколько фамилий от него: «и его сын Калока (от него Брциевы и Бугаевы)».
-          `родоначальник ${tree.father}${from} и его сын ${sons[0]!.name} (от него ${listRu(sonFamilies)})`
-        : n === 1
+      n === 1
         ? `родоначальник ${tree.father}${from} и его сын ${sons[0]!.name}`
         : `родоначальник ${tree.father}${from} и его ${numberWord(n)} ${plural(n, "сын", "сына", "сыновей")}: ${listRu(sons.map(son))}`,
     );
-    if (m > 1 && n > 1)
+    if (m > 1)
       parts.push(
         `${n === m ? "они" : "сыновья"} основали ${numberWord(m, "f")} ${plural(m, "фамилию", "фамилии", "фамилий")}: ${listRu(sonFamilies.map(familyGenitive))}`,
       );

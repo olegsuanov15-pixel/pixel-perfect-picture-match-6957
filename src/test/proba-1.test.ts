@@ -169,48 +169,4 @@ describe("пачка 3: схема", () => {
     expect(ts).toHaveLength(1);
     expect(versionsTeaser(ts)).toMatch(/Габа, Тега, Бесол/);
   });
-
-  it("Кулаевы и Бесоловы после склейки Цахила (8.12): перечень фамилий от Цахила, одна линия у Бесоловых", () => {
-    const q300 = "Их предком был Цахил";
-    const chain = "у Кусагона был сын Цахил, у Цахила — Гарсо, у Гарсо — Тега, у Тега — Бесол";
-    const claims = [
-      claim("descends_from", ["f", "kul"], ["a", "Цахил"], q300, "300"),
-      claim("descends_from", ["f", "gab"], ["a", "Цахил"], q300, "300"),
-      claim("descends_from", ["f", "kar"], ["a", "Цахил"], q300, "300"),
-      claim("descends_from", ["f", "seb"], ["a", "Цахил"], q300, "300"),
-      claim("descends_from", ["f", "kul"], ["a", "Кула"], "Кула, внука Кусагона", "300"),
-      claim("descends_from", ["a", "Цахил"], ["a", "Кусагон"], chain, "82"),
-      claim("descends_from", ["a", "Кусагон"], ["a", "Габа"], "Старшим из них был Кусагон", "82"),
-      claim("descends_from", ["a", "Гарсо"], ["a", "Цахил"], chain, "82"),
-      claim("descends_from", ["a", "Тега"], ["a", "Гарсо"], chain, "82"),
-      claim("descends_from", ["a", "Бесол"], ["a", "Тега"], chain, "82"),
-      claim("descends_from", ["a", "Дежи"], ["a", "Бесол"], "У Бесола было семь сыновей", "82"),
-      claim("descends_from", ["f", "bes"], ["a", "Бесол"], "От Бесола пошли три фамилии", "82"),
-      claim("descends_from", ["f", "bes"], ["a", "Дежи"], "являются потомками Дежи", "82"),
-      claim("descends_from", ["f", "bes"], ["a", "Габа"], "фамилия произошла от Габа", "81"),
-    ];
-    const ancestors = anc("Цахил", "Кула", "Кусагон", "Габа", "Гарсо", "Тега", "Бесол", "Дежи");
-    const families = [["kul", "Кулаевы"], ["gab", "Габуевы"], ["kar", "Караевы"], ["seb", "Себетовы"], ["bes", "Бесоловы"]].map(
-      ([id, name]) => ({ id: id!, name: name!, slug: id! }),
-    );
-    expect(versionsTeaser(trees("kul", claims, ancestors, families))).toBe(
-      "По одной версии, предок Кула. По другой версии, родоначальник Габа. Предки Кулаевых по линии: Габа, Кусагон, Цахил. От предка Цахил пошли четыре фамилии: Кулаевы, Габуевы, Караевы и Себетовы.",
-    );
-    const bes = trees("bes", claims, ancestors, families);
-    expect(bes).toHaveLength(1);
-    expect(versionsTeaser(bes)).toBe("Родоначальник Габа. Предки Бесоловых по линии: Габа, Кусагон, Цахил, Гарсо, Тега, Бесол, Дежи.");
-  });
-
-  it("Брциевы: один сын Калока и две фамилии от него, без «Сыновья основали»", () => {
-    const q = "У него было четыре сына: Калока, Дадига, Таджи и Баджи. От Калока произошли следующие фамилии: … Брциевы, … Бугаевы.";
-    const claims = [
-      claim("descends_from", ["a", "Калока"], ["a", "Цмити"], q, "90"),
-      claim("descends_from", ["f", "brc"], ["a", "Калока"], q, "90"),
-      claim("descends_from", ["f", "bug"], ["a", "Калока"], q, "90"),
-    ];
-    const families = [{ id: "brc", name: "Брциевы", slug: "brtsievy" }, { id: "bug", name: "Бугаевы", slug: "bugaevy" }];
-    const text = versionsTeaser(trees("brc", claims, anc("Калока", "Цмити"), families));
-    expect(text).toBe("Родоначальник Цмити и его сын Калока (от него Брциевы и Бугаевы).");
-    expect(text).not.toMatch(/Сыновья/);
-  });
 });

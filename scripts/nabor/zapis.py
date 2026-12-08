@@ -82,17 +82,17 @@ end $f$;""", "do $$", "declare fid uuid; oid uuid; aid uuid; n int;", "begin",
             sql.append(f"  select id into {var} from families where name={q(ref['family'])};")
             sql.append(f"  if {var} is null then raise exception 'нет фамилии %', {q(ref['family'])}; end if;")
             return "family"
-        # ключ кэша: имя + источник + страница, иначе «Цмити» со с. 199 подставлялся в связь со с. 90 (пачка 5)
-        key = ref["ancestor"] if c is None else f"{ref['ancestor']}|{BOOKS[c['book']]['id']}|{int(c['page_index'])}"
-        sql.append(f"  select id into {var} from _anc where name={q(key)};")
+        sql.append(f"  select id into {var} from _anc where name={q(ref['ancestor'])};")
         if c is not None:
             # тот же предок уже в базе: то же имя и связь из того же источника на той же или соседней странице
-            # (Гаха у Черджиевых и Гаховых, Гутнов, с. 147). Только по имени не склеиваем: дубли в отчёте дирижёра.
+            # (Гаха у Черджиевых и Гаховых, Гутнов, с. 147). Только по имени не склеиваем: такие пары в plan.md.
             doc = BOOKS[c["book"]]["id"]; idx = int(c["page_index"])
             sql.append(f"  if {var} is null then select a.id into {var} from ancestors a join lineage_claims l on a.id in (l.subject_ancestor_id,l.object_ancestor_id)"
                        f" where a.name={q(ref['ancestor'])} and l.source_document_id={q(doc)} and abs(l.source_page_index-{idx})<=1 limit 1;"
-                       f" if {var} is not null then insert into _anc values ({q(key)},{var}) on conflict do nothing; end if; end if;")
-        sql.append(f"  if {var} is null then insert into ancestors(name,village) values ({q(ref['ancestor'])},null) returning id into {var}; insert into _anc values ({q(key)},{var}); end if;")
+                       f" if {var} is not null then insert into _anc values ({q(ref['ancestor'])},{var}) on conflict do nothing; end if; end if;")
+            sql.append(f"  if {var} is null and exists (select 1 from ancestors where name={q(ref['ancestor'])}) then raise notice 'новый узел при существующем имени: %', {q(ref['ancestor'])}; end if;")
+            namesakes.add(ref["ancestor"])
+        sql.append(f"  if {var} is null then insert into ancestors(name,village) values ({q(ref['ancestor'])},null) returning id into {var}; insert into _anc values ({q(ref['ancestor'])},{var}); end if;")
         return "ancestor"
     if ready:
         files = [{"family": "очередь", "family_id": None, "_queue": ready}] + files

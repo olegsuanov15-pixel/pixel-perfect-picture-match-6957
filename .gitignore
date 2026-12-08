@@ -38,7 +38,6 @@ dist-ssr
 # Библиотека источников: книги с авторскими правами, не коммитить
 sources-library/
 data/nabor/*
-data/razbor/
 !data/nabor/progress.json
 !data/nabor/ochered.json
 !data/nabor/kandidaty.json

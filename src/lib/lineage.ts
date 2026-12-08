@@ -183,12 +183,15 @@ export function buildLineage(
     for (const up of fathersOf(id)) if (!seen.has(up)) { seen.add(up); elders(up, seen); }
     return seen;
   };
-  /*
-   * Сокращается и предок, по которому названа фамилия: «Бесоловы от Бесола» и «Бесоловы от Дежи, сына
-   * Бесола» (Гутнов, с. 82) — одна линия Бесол → Дежи → Бесоловы, а не две одинаковые версии.
-   */
+  // Предок, по которому названа фамилия (Бесол → Бесоловы), не сокращается никогда.
+  const eponym = (claim: LineageClaim) => {
+    const stem = (ancestorById.get(claim.object_ancestor_id as string)?.name ?? "").replace(/[аеиоуыэюя]$/, "");
+    const family = familyById.get(claim.subject_family_id as string)?.name ?? "";
+    return stem.length > 1 && family.startsWith(stem);
+  };
   const founderDescends = founderDescendsAll.filter(
     (claim) =>
+      eponym(claim) ||
       !founderDescendsAll.some(
         (other) =>
           other !== claim &&
