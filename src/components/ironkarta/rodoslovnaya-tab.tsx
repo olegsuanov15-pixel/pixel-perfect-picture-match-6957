@@ -684,10 +684,17 @@ function Legend({ tree, withLine }: { tree: RodoTree; withLine: boolean }) {
       dot: { background: C.main },
     });
   const branchOf = main && roles.has("main") ? main : tree.rootFamily;
+  // Ветви не только ниже фамилии страницы (Синдировы от Кулаевых на странице Бесоловых): общее название.
+  let stray = false;
+  const under = (node: RodoNode, below: boolean) => {
+    if (node.role === "branch" && !below && roles.has("main")) stray = true;
+    node.children.forEach((child) => under(child, below || Boolean(node.current)));
+  };
+  tree.root.forEach((node) => under(node, false));
   if (roles.has("branch") && branchOf)
     items.push({
       key: "branch",
-      label: `Фамилии от ${familyGenitive(branchOf)}`,
+      label: stray ? "Боковые ветви" : `Фамилии от ${familyGenitive(branchOf)}`,
       dot: { background: C.branch },
     });
   if (roles.has("brother"))
@@ -890,12 +897,15 @@ function rootCards(
 ): RootCard[] {
   const cards: RootCard[] = [];
   const main = tree.mainFamily;
-  const visit = (node: RodoNode, parent: RodoNode | null, ring: RodoNode) => {
+  // below: узел ниже фамилии страницы (Дзагоевы и Парастаевы ниже Суановых).
+  const visit = (node: RodoNode, parent: RodoNode | null, ring: RodoNode, below = false) => {
     if (node.slug && node.slug !== ownSlug && node.role !== "stub") {
       // Место как на круге: из связи (именительный падеж), иначе родовое село.
       const village = node.place ?? place(node.slug);
       const parts = [village];
-      if (node.role === "main") parts.push("главная ветвь");
+      if (node.role === "main")
+        // Другая фамилия того же предка (Цахил → Кулаевы, Караевы) — не главная ветвь страницы.
+        parts.push(!node.onLine && parent && !parent.slug ? `от предка ${parent.name}` : "главная ветвь");
       else if (node.role === "brother")
         parts.push(
           tree.father
@@ -905,22 +915,22 @@ function rootCards(
             : `от ${familyGenitive(tree.center)}`,
         );
       else if (node.role === "branch") {
-        const parentFamily = parent?.slug ? (parent.role === "main" ? main : parent.name) : null;
+        const parentFamily = parent?.slug ? (parent.current ? main : parent.name) : null;
         if (parentFamily && parentFamily !== main) parts.push(`от ${familyGenitive(parentFamily)}`);
-        if (main) parts.push(`от ${familyGenitive(main)}`);
-        else if (tree.rootFamily) parts.push(`от ${familyGenitive(tree.rootFamily)}`);
+        if (main && (below || !parentFamily)) parts.push(`от ${familyGenitive(main)}`);
+        else if (!main && tree.rootFamily) parts.push(`от ${familyGenitive(tree.rootFamily)}`);
       }
       const color =
         node.role === "brother" ? C.brother : node.role === "branch" ? C.branch : C.main;
       cards.push({
         key: node.key,
-        name: node.role === "main" && main ? main : node.name,
+        name: node.name,
         slug: node.slug,
         sub: parts.filter(Boolean).join(" · "),
         color,
       });
     }
-    node.children.forEach((child) => visit(child, node, ring));
+    node.children.forEach((child) => visit(child, node, ring, below || Boolean(node.current)));
   };
   for (const node of tree.root) if (node.role === "brother") visit(node, null, node);
   for (const node of tree.root) if (node.role !== "brother") visit(node, null, node);
