@@ -1820,6 +1820,22 @@ h1 {
 .family-monuments .app-list-row > svg:first-child { color: var(--ik-ochre); }
 .family-monuments-source { font-size: 12px; color: var(--muted-foreground); }
 .family-monuments-source a { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
+
+/* Известные представители (правила, п. 4): список людей по книгам, подпись источника под каждым. */
+.notable-list { display: grid; gap: 0; margin: 14px 0 8px; padding: 0; list-style: none; border: 1px solid var(--border); border-radius: 18px; background: var(--paper); box-shadow: var(--shadow-soft); overflow: hidden; }
+.notable-row { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 12px; padding: 14px 18px; }
+.notable-row + .notable-row { border-top: 1px solid var(--border); }
+.notable-row > svg { width: 20px; height: 20px; margin-top: 2px; color: var(--primary); }
+.notable-copy { display: grid; gap: 3px; min-width: 0; }
+.notable-copy strong { font-weight: 600; overflow-wrap: anywhere; }
+.notable-years { font-weight: 400; color: var(--muted-foreground); white-space: nowrap; }
+.notable-about { font-size: 15px; line-height: 1.45; overflow-wrap: anywhere; }
+.notable-source { font-size: 12px; line-height: 1.4; color: var(--muted-foreground); }
+.notable-more { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 4px; font-weight: 600; color: var(--primary); background: none; border: 0; cursor: pointer; }
+.notable-more svg { width: 18px; transition: transform 160ms ease-out; }
+.notable-more .notable-more-open { transform: rotate(180deg); }
+@media (prefers-reduced-motion: reduce) { .notable-more svg { transition: none; } }
+.notable-note { margin-top: 4px; font-size: 12px; color: var(--muted-foreground); }
 @media (max-width: 700px) {
   /* Чипы типов памятников занимают строку под вкладками: зум и подпись карты опускаются ниже них. */
   .map-app:has(.monument-chips) .maplibregl-ctrl-top-right { top: 222px; }

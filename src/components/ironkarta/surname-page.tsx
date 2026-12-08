@@ -20,6 +20,8 @@ import { RodoslovnayaTab, RodoslovnayaTeaser } from "./rodoslovnaya-tab";
 import type { FamilyPlace } from "@/lib/rodoslovnaya";
 import { lineageNames } from "@/lib/lineage";
 import { BookmarkButton } from "./bookmark-button";
+import { NotablePeople } from "./notable-people";
+import { notableRows } from "@/lib/notable";
 import { familiesByKey, MONUMENT_KIND_LABEL, monumentPointId, monumentsOfFamily, monumentsQuery, monumentStatus } from "@/lib/monuments";
 
 export type SurnameTab = "overview" | "tree" | "villages" | "sources";
@@ -205,6 +207,7 @@ export function SurnamePage({
               </p>
             </section>
           )}
+          <NotablePeople rows={notableRows(data.notable ?? [])} />
           <section className="surname-section">
             <h2 className="section-title">{family.name} на карте</h2>
             <div className="surname-map">
