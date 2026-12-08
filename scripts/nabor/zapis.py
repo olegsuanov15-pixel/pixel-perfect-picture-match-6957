@@ -47,6 +47,7 @@ def run(batch, slugs):
     files = [json.loads((NABOR / f"{s}.checked.json").read_text()) for s in slugs]
     catalog = {r["name"]: r["id"] for r in json.loads((NABOR / "families.json").read_text())}
     known = set(catalog)
+    namesakes = set()
     qfile = NABOR / "ochered.json"
     old_queue = json.loads(qfile.read_text()) if qfile.exists() else []
     queue = []
@@ -76,12 +77,21 @@ end $f$;""", "do $$", "declare fid uuid; oid uuid; aid uuid; n int;", "begin",
     def guard(item):
         b = BOOKS[item["book"]]
         sql.append(f"  perform pg_temp.chk({q(b['id'])},{int(item['page_index'])},{q(norm(item['quote'].strip()))});")
-    def fam_ref(ref, var):
+    def fam_ref(ref, var, c=None):
         if "family" in ref:
             sql.append(f"  select id into {var} from families where name={q(ref['family'])};")
             sql.append(f"  if {var} is null then raise exception 'нет фамилии %', {q(ref['family'])}; end if;")
             return "family"
         sql.append(f"  select id into {var} from _anc where name={q(ref['ancestor'])};")
+        if c is not None:
+            # тот же предок уже в базе: то же имя и связь из того же источника на той же или соседней странице
+            # (Гаха у Черджиевых и Гаховых, Гутнов, с. 147). Только по имени не склеиваем: такие пары в plan.md.
+            doc = BOOKS[c["book"]]["id"]; idx = int(c["page_index"])
+            sql.append(f"  if {var} is null then select a.id into {var} from ancestors a join lineage_claims l on a.id in (l.subject_ancestor_id,l.object_ancestor_id)"
+                       f" where a.name={q(ref['ancestor'])} and l.source_document_id={q(doc)} and abs(l.source_page_index-{idx})<=1 limit 1;"
+                       f" if {var} is not null then insert into _anc values ({q(ref['ancestor'])},{var}) on conflict do nothing; end if; end if;")
+            sql.append(f"  if {var} is null and exists (select 1 from ancestors where name={q(ref['ancestor'])}) then raise notice 'новый узел при существующем имени: %', {q(ref['ancestor'])}; end if;")
+            namesakes.add(ref["ancestor"])
         sql.append(f"  if {var} is null then insert into ancestors(name,village) values ({q(ref['ancestor'])},null) returning id into {var}; insert into _anc values ({q(ref['ancestor'])},{var}); end if;")
         return "ancestor"
     if ready:
@@ -91,7 +101,7 @@ end $f$;""", "do $$", "declare fid uuid; oid uuid; aid uuid; n int;", "begin",
             sql.append("  -- очередь: фамилии появились в каталоге")
             for x in d["_queue"]:
                 c = x["claim"]; guard(c)
-                sk = fam_ref(c["subject"], "fid"); ok = fam_ref(c["object"], "oid"); b = BOOKS[c["book"]]
+                sk = fam_ref(c["subject"], "fid", c); ok = fam_ref(c["object"], "oid", c); b = BOOKS[c["book"]]
                 key = ("least(fid::text,oid::text)||'|related_unspecified|'||greatest(fid::text,oid::text)" if c["relation"] == "related_unspecified" else f"fid::text||'|{c['relation']}|'||oid::text")
                 sql.append(f"  delete from lineage_claims where status='draft' and draft_key={key}||'|{b['id']}|{int(c['page_index'])}';")
                 sql.append(f"  insert into lineage_claims(relation,subject_{sk}_id,object_{ok}_id,source_document_id,source_page_index,page,quote,origin,status,reviewed_at,reason)"
@@ -144,7 +154,7 @@ end $f$;""", "do $$", "declare fid uuid; oid uuid; aid uuid; n int;", "begin",
                 plan.append(f"- в очередь (нет фамилии {', '.join(missing)} в каталоге, встанет, когда появится): «{c['quote'][:140]}» · {credit(c)}")
                 continue
             guard(c)
-            sk = fam_ref(c["subject"], "fid"); ok = fam_ref(c["object"], "oid")
+            sk = fam_ref(c["subject"], "fid", c); ok = fam_ref(c["object"], "oid", c)
             b = BOOKS[c["book"]]
             if sk == "family" and ok == "family":
                 sql.append("  if not exists (select 1 from lineage_claims where status='approved' and ((subject_family_id=fid and object_family_id=oid) or (subject_family_id=oid and object_family_id=fid)) and (relation=" + q(c['relation']) + " or relation='related_unspecified' and " + ("true" if c['relation']=='related_unspecified' else "false") + ")) then")
