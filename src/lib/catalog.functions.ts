@@ -69,6 +69,10 @@ export const getFamily = createServerFn({ method: "GET" })
       const alias=await db.from('family_aliases').select('family_id').eq('alias',data.slug).maybeSingle();
       if(alias.data) familyResponse=await db.from('families').select('id,name,slug,aliases,is_stub').eq('id',alias.data.family_id).maybeSingle();
     }
+    // Старый адрес family-<uuid> (до 8.12.2026): фамилия по id, маршрут отдаёт 301 на новый адрес.
+    const oldId = data.slug.match(/^family-([0-9a-f-]{36})$/)?.[1];
+    if (!familyResponse.data && oldId) familyResponse = await db.from('families').select('id,name,slug,aliases,is_stub').eq('id', oldId).maybeSingle();
+    if (familyResponse.error) throw new Error(familyResponse.error.message);
     if (!familyResponse.data) return null;
     const family = familyResponse.data;
     // Все запросы фамилии сразу, а не по очереди: каждый ждёт ответа базы (страница фамилии грузилась ~2 с).
