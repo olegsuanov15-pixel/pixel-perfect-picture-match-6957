@@ -20,46 +20,6 @@
   }
  },
  {
-  "family": "Абациевы",
-  "family_id": "34ee23da-bd18-4a57-9990-0450a843786b",
-  "missing": [
-   "Цоколаевы"
-  ],
-  "claim": {
-   "relation": "related_unspecified",
-   "subject": {
-    "family": "Абациевы"
-   },
-   "object": {
-    "family": "Цоколаевы"
-   },
-   "book": "gutnov-osetinskie-familii-2012",
-   "page_index": 222,
-   "printed_page": "223",
-   "quote": "ЕЛКАНОВЫ (ЕЛХЪАНАТуС). У Каира из Дзивгиса было шесть \nсыновей: Елкан, Цокол, Хаут, Абаци, Хуцист, Муза и Кучи. От них  \nпошли родственные фамилии Елкановых, Цоколаевых, Хаутовых, Абациевых, \nХуцистовых, Музаевых и Кучиевых (аервадаелтае)."
-  }
- },
- {
-  "family": "Абациевы",
-  "family_id": "34ee23da-bd18-4a57-9990-0450a843786b",
-  "missing": [
-   "Музаевы"
-  ],
-  "claim": {
-   "relation": "related_unspecified",
-   "subject": {
-    "family": "Абациевы"
-   },
-   "object": {
-    "family": "Музаевы"
-   },
-   "book": "gutnov-osetinskie-familii-2012",
-   "page_index": 222,
-   "printed_page": "223",
-   "quote": "ЕЛКАНОВЫ (ЕЛХЪАНАТуС). У Каира из Дзивгиса было шесть \nсыновей: Елкан, Цокол, Хаут, Абаци, Хуцист, Муза и Кучи. От них  \nпошли родственные фамилии Елкановых, Цоколаевых, Хаутовых, Абациевых, \nХуцистовых, Музаевых и Кучиевых (аервадаелтае)."
-  }
- },
- {
   "family": "Адаевы",
   "family_id": "ccf828d0-fc63-499f-a063-aac42bd32f51",
   "missing": [
@@ -240,46 +200,6 @@
   }
  },
  {
-  "family": "Амбаловы",
-  "family_id": "b6d80d7a-0dfd-4590-b29a-7cff62116bbe",
-  "missing": [
-   "Цабиевы"
-  ],
-  "claim": {
-   "relation": "related_unspecified",
-   "subject": {
-    "family": "Амбаловы"
-   },
-   "object": {
-    "family": "Цабиевы"
-   },
-   "book": "gutnov-osetinskie-familii-2012",
-   "page_index": 232,
-   "printed_page": "233",
-   "quote": "Следовательно, из \nплемени Цахила вышли следующие родственные фамилии (аервадаелтае) \nна северных склонах Кавказского хребта: Агнаевы, Амбаловы, Габолаевы, \nЗангиевы, Карсановы, Марзоевы, Таболовы, Таутиевы, Тебиевы,  \nЦабиевы, Цахиловы."
-  }
- },
- {
-  "family": "Амбаловы",
-  "family_id": "b6d80d7a-0dfd-4590-b29a-7cff62116bbe",
-  "missing": [
-   "Цахиловы"
-  ],
-  "claim": {
-   "relation": "related_unspecified",
-   "subject": {
-    "family": "Амбаловы"
-   },
-   "object": {
-    "family": "Цахиловы"
-   },
-   "book": "gutnov-osetinskie-familii-2012",
-   "page_index": 232,
-   "printed_page": "233",
-   "quote": "Следовательно, из \nплемени Цахила вышли следующие родственные фамилии (аервадаелтае) \nна северных склонах Кавказского хребта: Агнаевы, Амбаловы, Габолаевы, \nЗангиевы, Карсановы, Марзоевы, Таболовы, Таутиевы, Тебиевы,  \nЦабиевы, Цахиловы."
-  }
- },
- {
   "family": "Базаевы",
   "family_id": "c6c5ad8c-43f4-4016-b529-258d682139a0",
   "missing": [
@@ -292,26 +212,6 @@
    },
    "object": {
     "family": "Диаконовы"
-   },
-   "book": "gutnov-osetinskie-familii-2012",
-   "page_index": 53,
-   "printed_page": "54",
-   "quote": "Родственниками Базаевых (аервадэелтае) являются Диаконовы, \nКулуховы, Нартикоевы, Наниевы."
-  }
- },
- {
-  "family": "Базаевы",
-  "family_id": "c6c5ad8c-43f4-4016-b529-258d682139a0",
-  "missing": [
-   "Кулуховы"
-  ],
-  "claim": {
-   "relation": "related_unspecified",
-   "subject": {
-    "family": "Базаевы"
-   },
-   "object": {
-    "family": "Кулуховы"
    },
    "book": "gutnov-osetinskie-familii-2012",
    "page_index": 53,
@@ -340,26 +240,6 @@
   }
  },
  {
-  "family": "Будаевы",
-  "family_id": "d4a21111-4d5c-4f89-b586-561ad7b106ce",
-  "missing": [
-   "Темуровы"
-  ],
-  "claim": {
-   "relation": "branched_from",
-   "subject": {
-    "family": "Темуровы"
-   },
-   "object": {
-    "family": "Будаевы"
-   },
-   "book": "gutnov-osetinskie-familii-2012",
-   "page_index": 106,
-   "printed_page": 107,
-   "quote": "По другой версии, Батаровы и Темуровы произошли от Будаевых."
-  }
- },
- {
   "family": "Гетоевы",
   "family_id": "2705674e-d504-4314-91f0-4c7a62a233d0",
   "missing": [
@@ -372,46 +252,6 @@
    },
    "object": {
     "family": "Озиевы"
-   },
-   "book": "gutnov-osetinskie-familii-2012",
-   "page_index": 152,
-   "printed_page": "153",
-   "quote": "Вместе с Озиевыми, Тургиевыми и Казаховыми составляют родственную \nгруппу (аервадаелтае). Но кровного родства между ними нет."
-  }
- },
- {
-  "family": "Гетоевы",
-  "family_id": "2705674e-d504-4314-91f0-4c7a62a233d0",
-  "missing": [
-   "Тургиевы"
-  ],
-  "claim": {
-   "relation": "related_unspecified",
-   "subject": {
-    "family": "Гетоевы"
-   },
-   "object": {
-    "family": "Тургиевы"
-   },
-   "book": "gutnov-osetinskie-familii-2012",
-   "page_index": 152,
-   "printed_page": "153",
-   "quote": "Вместе с Озиевыми, Тургиевыми и Казаховыми составляют родственную \nгруппу (аервадаелтае). Но кровного родства между ними нет."
-  }
- },
- {
-  "family": "Гетоевы",
-  "family_id": "2705674e-d504-4314-91f0-4c7a62a233d0",
-  "missing": [
-   "Казаховы"
-  ],
-  "claim": {
-   "relation": "related_unspecified",
-   "subject": {
-    "family": "Гетоевы"
-   },
-   "object": {
-    "family": "Казаховы"
    },
    "book": "gutnov-osetinskie-familii-2012",
    "page_index": 152,
@@ -560,26 +400,6 @@
   }
  },
  {
-  "family": "Габуловы",
-  "family_id": "e3dda4be-eed7-4601-aa8c-20ce8f52886c",
-  "missing": [
-   "Мецаевы"
-  ],
-  "claim": {
-   "relation": "related_unspecified",
-   "subject": {
-    "family": "Габуловы"
-   },
-   "object": {
-    "family": "Мецаевы"
-   },
-   "book": "gutnov-osetinskie-familii-2012",
-   "page_index": 135,
-   "printed_page": "136",
-   "quote": "Впоследствии от них пошли  \nфамилии Галабаевых, Габуловых, Саламовых, Наскидаевых и Мецаевых. Жили \nэти фамилии в Алагирском ущелье в селении Донисар. И сегодня они  \nподдерживают родственные отношения (аервадаелтае)."
-  }
- },
- {
   "family": "Гаитовы",
   "family_id": "bca4541c-fbf3-44e4-ab97-ae57f054c0f1",
   "missing": [
@@ -592,26 +412,6 @@
    },
    "object": {
     "ancestor": "Худзи"
-   },
-   "book": "gutnov-osetinskie-familii-2012",
-   "page_index": 296,
-   "printed_page": "297",
-   "quote": "Как показывает общее древо куртатинских фамилий, у сына Курта \nНайфона было пять сыновей: Худзи, Гайто, Фарни, Бореи, Хадарц. \nОт них пошли фамилии Худзиевых, Гайтовых, Фарниевых, Борсиевых, \nХадарцевых."
-  }
- },
- {
-  "family": "Гаитовы",
-  "family_id": "bca4541c-fbf3-44e4-ab97-ae57f054c0f1",
-  "missing": [
-   "Борсиевы"
-  ],
-  "claim": {
-   "relation": "descends_from",
-   "subject": {
-    "family": "Борсиевы"
-   },
-   "object": {
-    "ancestor": "Бореи"
    },
    "book": "gutnov-osetinskie-familii-2012",
    "page_index": 296,
@@ -657,6 +457,66 @@
    "page_index": 385,
    "printed_page": "386",
    "quote": "По другой версии, Тедтоевы своими родственниками называют Цере- \nкаевых, Муциевых, Хабицевых, Бритаевых, Гайтовых."
+  }
+ },
+ {
+  "family": "Гаховы",
+  "family_id": "9bd2aa2e-380d-4da9-8742-6308912a2a36",
+  "missing": [
+   "Гелдиевы"
+  ],
+  "claim": {
+   "relation": "related_unspecified",
+   "subject": {
+    "family": "Гаховы"
+   },
+   "object": {
+    "family": "Гелдиевы"
+   },
+   "book": "gutnov-osetinskie-familii-2012",
+   "page_index": 183,
+   "printed_page": 184,
+   "quote": "Таким образом, Черджиевы, \nГабуевы, Джелиевы, Гелдиевы, Гаховы, Гаджиновы, Гелдиашвили  \nявляются родственными фамилиями (аервадгелтае)."
+  }
+ },
+ {
+  "family": "Гиголаевы",
+  "family_id": "c1c7316a-83b3-4aed-a652-c108b4999d4c",
+  "missing": [
+   "Дудиевы"
+  ],
+  "claim": {
+   "relation": "branched_from",
+   "subject": {
+    "family": "Гиголаевы"
+   },
+   "object": {
+    "family": "Дудиевы"
+   },
+   "book": "gutnov-osetinskie-familii-2012",
+   "page_index": 154,
+   "printed_page": "155",
+   "quote": "По одной родословной, фамилия Гиголаевых происходит от \nДудиевых родом из Урстуалта."
+  }
+ },
+ {
+  "family": "Гогаевы",
+  "family_id": "8d7bcf80-9ef4-41f7-a42e-12e01d078256",
+  "missing": [
+   "Дзалаевы"
+  ],
+  "claim": {
+   "relation": "related_unspecified",
+   "subject": {
+    "family": "Гогаевы"
+   },
+   "object": {
+    "family": "Дзалаевы"
+   },
+   "book": "gutnov-osetinskie-familii-2012",
+   "page_index": 157,
+   "printed_page": "158",
+   "quote": "Родственниками (аервадэелтае) Гогаевы считают Дзалаевых, Дамбего- \nвых и Сурхаевых."
   }
  }
 ]

@@ -112,6 +112,7 @@ ITOG = """select json_build_object(
    'claims',(select count(*) from lineage_claims l where l.status='approved' and (l.subject_family_id=f.id or l.object_family_id=f.id)),
    'drafts',(select count(*) from lineage_claims l where l.status='draft' and (l.subject_family_id=f.id or l.object_family_id=f.id))) order by f.name)
    from families f where f.id in ({ids})),
+ 'dubli',(select json_agg(name order by name) from (select name from ancestors group by name having count(*)>1) x),
  'families',(select json_agg(json_build_object('name',f.name,'slug',f.slug,'id',f.id,
    'cards',(select count(*) from surname_cards c where c.family_id=f.id and c.status='published'),
    'det',(select count(*) from family_details d where d.family_id=f.id),
@@ -129,6 +130,20 @@ def update_progress(fn):
         prog = json.loads((N / "progress.json").read_text())
         fn(prog)
         save_progress(prog)
+
+
+def limit_hit(out):
+    return any("usage_limit_reached" in p.read_text(errors="ignore")[-3000:] for p in (out / "logs").glob("*.log"))
+
+
+def resume_ctx(batch, par):
+    """Пачка, собранная, но не записанная в прошлый раз (например, из-за лимита)."""
+    out = N / batch
+    fams = json.loads((out / "semya.json").read_text())
+    prog = json.loads((N / "progress.json").read_text())
+    names = set(prog["batches"][batch]["families"])
+    got = [f for f in fams if f["name"] in names and (N / f"{f['slug']}.checked.json").exists()]
+    return {"batch": batch, "out": out, "got": got, "failed": [], "t0": time.time(), "t_sbor": 0, "par": par} if got else None
 
 
 def collect_batch(size, par):
@@ -149,12 +164,26 @@ def collect_batch(size, par):
     with ThreadPoolExecutor(par) as ex:
         oks = list(ex.map(lambda f: sbor(f, batch), fams))
     got = [f for f, ok in zip(fams, oks) if ok]
+    if limit_hit(out):
+        def drop(p):
+            if got:
+                p["batches"][batch]["families"] = [f["name"] for f in got]
+                p["batches"][batch]["stage"] = "sobrana"
+            else:
+                p["batches"].pop(batch, None)
+        update_progress(drop)
+        log(f"{batch}: лимит использования Claude, остановка; собрано {len(got)}, допишется при следующем запуске")
+        return "limit"
     failed = [f["name"] for f, ok in zip(fams, oks) if not ok]
     t_sbor = time.time() - t0
     if not got:
         log(f"{batch}: ни одна фамилия не собрана, остановка")
         return "stop"
-    update_progress(lambda p: p["batches"][batch].__setitem__("stage", "sobrana"))
+    def mark(p):
+        # не собранные фамилии освобождаются для следующих пачек
+        p["batches"][batch]["families"] = [f["name"] for f in got]
+        p["batches"][batch]["stage"] = "sobrana"
+    update_progress(mark)
     return {"batch": batch, "out": out, "got": got, "failed": failed, "t0": t0, "t_sbor": t_sbor, "par": par}
 
 
@@ -222,6 +251,8 @@ def write_batch(ctx):
     for r in (itog or {}).get("itog") or []:
         t = teasers.get(r["slug"], ["?"])
         rep.append(f"| {r['name']} | {r['cards']} | {r['villages']} | {r['claims']} | {r['drafts']} | {t[0]}{' · версии: ' + t[1] if len(t) > 1 and t[1] else ''} |")
+    if itog and itog.get("dubli"):
+        rep += ["", "Предки с одинаковым именем в разных узлах (сверить владельцу, по догадке не склеиваются): " + ", ".join(itog["dubli"])]
     if failed:
         rep += ["", "Не собраны (вернутся в следующую пачку): " + ", ".join(failed)]
     if errors:
@@ -249,6 +280,15 @@ if __name__ == "__main__":
     from concurrent.futures import ThreadPoolExecutor as TPE
     start, done_n, pending = time.time(), 0, None
     with TPE(1) as writer:  # один пишущий процесс
+        prog = json.loads((N / "progress.json").read_text())
+        for b, v in prog["batches"].items():
+            if v["stage"].startswith("sobrana"):
+                ctx = resume_ctx(b, par)
+                if ctx:
+                    log(f"{b}: дописываю пачку, собранную раньше ({len(ctx['got'])} фамилий)")
+                    if pending is not None:
+                        pending.result()
+                    pending = writer.submit(lambda c=ctx: (write_batch(c), len(c["got"])))
         for i in range(batches):
             ctx = collect_batch(size, par)  # сбор следующей пачки идёт, пока пишется предыдущая
             if pending is not None:
