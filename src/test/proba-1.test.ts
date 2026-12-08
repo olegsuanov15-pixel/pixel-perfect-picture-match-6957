@@ -136,3 +136,37 @@ describe("пачка 2: исправления анонсов", () => {
     expect(text).not.toMatch(/По другой версии/);
   });
 });
+
+describe("пачка 3: схема", () => {
+  it("Богиевы: фамилия-родитель и свой предок на одной странице дают одну линию", () => {
+    const claims = [
+      claim("descends_from", ["f", "bog"], ["a", "Боги"], "Тасоев Боги стал кровником и бежал в Северную Осетию.", "101"),
+      claim("branched_from", ["f", "bog"], ["f", "tas"], "Согласно фамильному преданию, Богиевы произошли от Тасоевых.", "101"),
+    ];
+    const fams = [{ id: "bog", name: "Богиевы", slug: "bogievy" }, { id: "tas", name: "Тасоевы", slug: "tasoevy" }];
+    const ts = trees("bog", claims, anc("Боги"), fams);
+    expect(ts).toHaveLength(1);
+    expect(versionsTeaser(ts)).toBe("Богиевы пошли от Тасоевых: их предок Боги.");
+  });
+
+  it("Газзаевы: свой предок на другой странице остаётся отдельной версией", () => {
+    const claims = [
+      claim("descends_from", ["f", "gaz"], ["a", "Хурум"], "Хурум", "134"),
+      claim("branched_from", ["f", "gaz"], ["f", "koch"], "от Кочиевых", "290"),
+    ];
+    const fams = [{ id: "gaz", name: "Газзаевы", slug: "gazzaevy" }, { id: "koch", name: "Кочиевы", slug: "kochievy" }];
+    expect(trees("gaz", claims, anc("Хурум"), fams)).toHaveLength(2);
+  });
+
+  it("Бесоловы: прямая связь с дальним предком из цепочки не даёт своей версии", () => {
+    const claims = [
+      claim("descends_from", ["f", "bes"], ["a", "Габа"], "фамилия произошла от Габа", "81"),
+      claim("descends_from", ["f", "bes"], ["a", "Бесол"], "От Бесола пошли три фамилии", "82"),
+      claim("descends_from", ["a", "Бесол"], ["a", "Тега"], "Тега … Бесол", "82"),
+      claim("descends_from", ["a", "Тега"], ["a", "Габа"], "Габа … Тега", "82"),
+    ];
+    const ts = trees("bes", claims, anc("Габа", "Тега", "Бесол"), [{ id: "bes", name: "Бесоловы", slug: "besolovy" }]);
+    expect(ts).toHaveLength(1);
+    expect(versionsTeaser(ts)).toMatch(/Габа, Тега, Бесол/);
+  });
+});

@@ -144,7 +144,7 @@ export function buildLineage(
     ...chainEdges,
   ];
   // Родоначальники — только предки без фамилии-родителя: предок цепочки (Загой) стоит внутри ветви.
-  const founderDescends = descends.filter(
+  const founderDescendsAll = descends.filter(
     (claim) => !ancestorParents.has(claim.object_ancestor_id as string),
   );
   const siblings = sourced.filter(
@@ -173,6 +173,33 @@ export function buildLineage(
         .map((claim) => claim.object_ancestor_id as string),
     ),
   ];
+
+  /*
+   * Прямая связь «фамилия от предка» с предком, который и так стоит выше другого её предка
+   * (Бесоловы от Габа и Бесоловы от Бесола, а Бесол потомок Габа), — сокращение цепочки (pravila, п. 3):
+   * своей версии не даёт, цитата остаётся в «Все версии и источники».
+   */
+  const elders = (id: string, seen = new Set<string>()): Set<string> => {
+    for (const up of fathersOf(id)) if (!seen.has(up)) { seen.add(up); elders(up, seen); }
+    return seen;
+  };
+  // Предок, по которому названа фамилия (Бесол → Бесоловы), не сокращается никогда.
+  const eponym = (claim: LineageClaim) => {
+    const stem = (ancestorById.get(claim.object_ancestor_id as string)?.name ?? "").replace(/[аеиоуыэюя]$/, "");
+    const family = familyById.get(claim.subject_family_id as string)?.name ?? "";
+    return stem.length > 1 && family.startsWith(stem);
+  };
+  const founderDescends = founderDescendsAll.filter(
+    (claim) =>
+      eponym(claim) ||
+      !founderDescendsAll.some(
+        (other) =>
+          other !== claim &&
+          other.subject_family_id === claim.subject_family_id &&
+          other.object_ancestor_id !== claim.object_ancestor_id &&
+          elders(other.object_ancestor_id as string).has(claim.object_ancestor_id as string),
+      ),
+  );
 
   // Сыновья предка в цепочке выше отца братьев; заполняется только для такой цепочки.
   const descent = new Map<string, string[]>();
@@ -480,8 +507,9 @@ export function buildLineage(
     );
   /*
    * Свой предок у фамилии с фамилией-родителем (Газзаевы от Кочиевых, их предок Газа): предок-человек
-   * стоит между ними, Кочиевы → Газа → Газзаевы. Под родителем он стоит, только если источник связывает их
-   * одной цитатой; иначе это отдельная версия с предком в центре (Хурум → Газзаевы).
+   * стоит между ними, Кочиевы → Газа → Газзаевы. Под родителем он стоит, если источник связывает их одной
+   * цитатой или говорит о них на той же странице (Богиевы от Тасоевых и Тасоев Боги, с. 101); иначе это
+   * отдельная версия с предком в центре (Хурум → Газзаевы, другая страница).
    */
   const ownParents = parentsOf(familyId, branchedFrom);
   const own = ownParents.length
@@ -492,7 +520,7 @@ export function buildLineage(
       (edge) =>
         edge.subject_family_id === familyId &&
         sourceId(edge) === sourceId(claim) &&
-        edge.quote === claim.quote,
+        (edge.quote === claim.quote || Boolean(edge.page && edge.page === claim.page)),
     );
   const tied = own.filter((claim) => tieOf(claim).length);
   const alone = [...new Set(own.filter((claim) => !tieOf(claim).length).map((claim) => claim.object_ancestor_id as string))];
