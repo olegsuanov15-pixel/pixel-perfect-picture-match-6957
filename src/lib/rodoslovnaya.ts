@@ -415,8 +415,7 @@ export function brothersPhrase(
   if (!n) return "";
   const names = brothers.map((brother) => brother.name);
   const families = [
-    ...(founderFamily ? [founderFamily] : []),
-    ...brothers.flatMap((brother) => brother.families),
+    ...new Set([...(founderFamily ? [founderFamily] : []), ...brothers.flatMap((brother) => brother.families)]),
   ];
   const who =
     n === 1
@@ -593,9 +592,12 @@ export function teaserSummary(tree: RodoTree): string {
       (node): node is RodoNode => Boolean(node),
     );
     const n = sons.length;
-    const sonFamilies = sons.flatMap((node) =>
-      node.children.filter((child) => child.slug).map((child) => child.name),
-    );
+    // Фамилия от двух сыновей сразу (по разным книгам) называется один раз.
+    const sonFamilies = [
+      ...new Set(
+        sons.flatMap((node) => node.children.filter((child) => child.slug).map((child) => child.name)),
+      ),
+    ];
     const m = sonFamilies.length;
     // Фамилия только у одного из сыновей: она стоит при его имени, «Ада (от него Адаевы) и Кульчи».
     const son = (node: RodoNode) => {
