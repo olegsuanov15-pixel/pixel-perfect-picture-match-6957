@@ -30,10 +30,26 @@ export type CensusVillage = {
   census: { год: number; том: string | null; страницы: string[]; дворы: number; "село в переписи": string }[];
 };
 
+/**
+ * Заголовки разделов переписи 1863 года, а не названия сёл (решение владельца 9.12.2026): «Аул Тагаурских алдаров»
+ * (с. 326) открывает список алдаров, «Аул генерала Туганова» (с. 87) назван по владельцу. С сайта убраны везде,
+ * в таблицах сёл остаются.
+ */
+export const CENSUS_HEADINGS = new Set(["Тагаурских Алдаров", "Генерала Туганова"]);
+
+export function withoutHeadings(table: CensusVillage[]): CensusVillage[] {
+  return table
+    .filter((v) => !CENSUS_HEADINGS.has(v.name))
+    .map((v) => ({ ...v, census: v.census.filter((c) => !CENSUS_HEADINGS.has(c["село в переписи"])) }));
+}
+
+/** Дворы одной переписи: год, том (у 1886 года), печатные страницы. */
+export type CensusCount = { year: number; dvory: number; tom?: string | null; pages?: string[] };
+
 export type VillageRow = {
   name: string;
   region?: string | null | undefined;
-  census: { year: number; dvory: number }[];
+  census: CensusCount[];
   fromTable: boolean;
   /** Село есть только в переписи, точки на карте нет: название как в переписи. */
   asInCensus?: boolean;
@@ -41,10 +57,35 @@ export type VillageRow = {
 
 const key = (s: string) => s.replace(/\s*[(—].*$/, "").trim().toLowerCase().replace(/ё/g, "е");
 
-function censusOf(v: CensusVillage) {
-  const by = new Map<number, number>();
-  for (const c of v.census) by.set(Number(c.год), (by.get(Number(c.год)) ?? 0) + Number(c.дворы || 0));
-  return [...by].sort((a, b) => a[0] - b[0]).map(([year, dvory]) => ({ year, dvory }));
+function censusOf(v: CensusVillage): CensusCount[] {
+  const by = new Map<string, CensusCount>();
+  for (const c of v.census) {
+    const year = Number(c.год), tom = c.том ? String(c.том) : null;
+    const k = `${year}|${tom ?? ""}`;
+    const cur = by.get(k) ?? { year, tom, dvory: 0, pages: [] };
+    cur.dvory += Number(c.дворы || 0);
+    cur.pages = [...new Set([...(cur.pages ?? []), ...(c.страницы ?? []).map(String)])];
+    by.set(k, cur);
+  }
+  return [...by.values()].sort((a, b) => a.year - b.year || Number(a.tom ?? 0) - Number(b.tom ?? 0));
+}
+
+/** «326–328, 331»: три и больше подряд идущих страниц одним диапазоном. */
+export function pageRanges(pages: string[]) {
+  const nums = [...new Set(pages.map(Number).filter((n) => Number.isFinite(n)))].sort((a, b) => a - b);
+  const out: string[] = [];
+  for (let i = 0; i < nums.length; i++) {
+    let j = i;
+    while (j + 1 < nums.length && nums[j + 1] === nums[j]! + 1) j++;
+    if (j - i >= 2) { out.push(`${nums[i]}–${nums[j]}`); i = j; } else out.push(`${nums[i]}`);
+  }
+  return out.join(", ");
+}
+
+/** «т. 3, с. 16, 17» или «с. 87» (перепись 1863 года в одном томе). */
+export function censusWhere(c: CensusCount) {
+  const pages = c.pages?.length ? pageRanges(c.pages) : "";
+  return [c.tom ? `т. ${c.tom}` : "", pages ? `с. ${pages}` : ""].filter(Boolean).join(", ");
 }
 
 /**
@@ -74,14 +115,22 @@ function dvorWord(n: number) {
   return b === 1 ? "двор" : b >= 2 && b <= 4 ? "двора" : "дворов";
 }
 
-/** «по переписи 1863 года 17 дворов, 1886 года 21 двор» */
+/** «по переписи 1863 года 17 дворов (с. 326–328); 1886 года 21 двор (т. 3, с. 16, 17)» */
 export function censusText(census: VillageRow["census"]) {
-  const parts = census.filter((c) => c.dvory > 0).map((c) => `${c.year} года ${c.dvory} ${dvorWord(c.dvory)}`);
-  return parts.length ? `по переписи ${parts.join(", ")}` : "";
+  const parts = census.filter((c) => c.dvory > 0).map((c) => {
+    const where = censusWhere(c);
+    return `${c.year} года ${c.dvory} ${dvorWord(c.dvory)}${where ? ` (${where})` : ""}`;
+  });
+  return parts.length ? `по переписи ${parts.join("; ")}` : "";
 }
 
-/** Для «Обзора»: «9 дворов по переписи 1886 года» (последняя перепись с дворами). */
+/** Для «Обзора»: «9 дворов по переписи 1886 года, т. 3, с. 16» (последняя перепись с дворами, все её тома). */
 export function censusShort(census: VillageRow["census"]) {
-  const last = [...census].reverse().find((c) => c.dvory > 0);
-  return last ? `${last.dvory} ${dvorWord(last.dvory)} по переписи ${last.year} года` : "";
+  const withDvory = census.filter((c) => c.dvory > 0);
+  const last = withDvory[withDvory.length - 1];
+  if (!last) return "";
+  const same = withDvory.filter((c) => c.year === last.year);
+  const dvory = same.reduce((n, c) => n + c.dvory, 0);
+  const where = same.map(censusWhere).filter(Boolean).join("; ");
+  return `${dvory} ${dvorWord(dvory)} по переписи ${last.year} года${where ? `, ${where}` : ""}`;
 }

@@ -3,7 +3,7 @@ import { z } from "zod";
 import { matchesSurname, publicMarks, sourcedHistories } from "./catalog-rules";
 import { buildLineage, relatedFamilies } from "./lineage";
 import { allRows } from "./all-rows";
-import { visibleVillages, type CensusVillage } from "./family-villages";
+import { visibleVillages, withoutHeadings, type CensusVillage } from "./family-villages";
 // Пустые фамилии без точек на карте (задача владельца 8.12.2026, п. 4а): скрыты из каталога и поиска, из базы не удалены.
 // Список: docs/pustye-familii.md, пересчёт scripts/razbor/o_familii.py.
 import HIDDEN_FAMILIES from "@/data/familii-skryty.json";
@@ -116,5 +116,5 @@ export const getFamily = createServerFn({ method: "GET" })
     const bookSources=(books.data??[]).map(b=>({id:b.id,type:'book',source_title:b.citation,source_url:b.url}));
     const lineage=buildLineage(family.id,claims.data,ancestors.data,related.data,[...(claimCards.data??[]),...bookSources]);
     const relatedLinks=relatedFamilies(family.id,claims.data,related.data,[...(claimCards.data??[]),...bookSources]);
-    return {family,cards:cards.data,details:visibleVillages(family.id,details.data),censusVillages:tableVillages.error?[]:(tableVillages.data??[]),related:related.data,notable:notable.data,lineage,relatedLinks,histories:sourcedHistories(historyResponse.data),marks:publicMarks(response.data).filter(m=>m.family_id===family.id)};
+    return {family,cards:cards.data,details:visibleVillages(family.id,details.data),censusVillages:tableVillages.error?[]:withoutHeadings(tableVillages.data??[]),related:related.data,notable:notable.data,lineage,relatedLinks,histories:sourcedHistories(historyResponse.data),marks:publicMarks(response.data).filter(m=>m.family_id===family.id)};
   });
