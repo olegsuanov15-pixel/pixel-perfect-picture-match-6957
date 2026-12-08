@@ -1082,9 +1082,12 @@ export function RodoslovnayaTeaser({
   places,
   related = [],
   onOpen,
+  storyLabel,
 }: {
   familyId: string;
   familyName: string;
+  /** Подпись кнопки пустого анонса; на скромной странице «Рассказать историю рода» (она там одна). */
+  storyLabel?: string | undefined;
   /** Родственные фамилии (ӕрвадӕлтӕ): если других связей нет, анонс называет их. */
   related?: string[];
   lineage: Lineage;
@@ -1117,7 +1120,7 @@ export function RodoslovnayaTeaser({
         <StorySubmission
           familyId={familyId}
           kind="share"
-          label="Рассказать историю"
+          label={storyLabel ?? "Рассказать историю"}
           className="rodo-dark rodo-story-btn"
         />
       </section>

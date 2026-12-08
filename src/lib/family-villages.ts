@@ -79,3 +79,9 @@ export function censusText(census: VillageRow["census"]) {
   const parts = census.filter((c) => c.dvory > 0).map((c) => `${c.year} года ${c.dvory} ${dvorWord(c.dvory)}`);
   return parts.length ? `по переписи ${parts.join(", ")}` : "";
 }
+
+/** Для «Обзора»: «9 дворов по переписи 1886 года» (последняя перепись с дворами). */
+export function censusShort(census: VillageRow["census"]) {
+  const last = [...census].reverse().find((c) => c.dvory > 0);
+  return last ? `${last.dvory} ${dvorWord(last.dvory)} по переписи ${last.year} года` : "";
+}

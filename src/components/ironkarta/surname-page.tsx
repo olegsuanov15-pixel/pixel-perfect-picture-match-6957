@@ -2,7 +2,7 @@ import { toast } from "sonner";
 import { useMemo, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { useQuery, useSuspenseQuery } from "@tanstack/react-query";
-import { censusText, villageRows } from "@/lib/family-villages";
+import { censusShort, censusText, villageRows } from "@/lib/family-villages";
 import { ArrowLeft, BookOpen, ChevronRight, GitBranch, Landmark, Layers, MapPin, MoreHorizontal, Plus, ScrollText, Share2 } from "lucide-react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { AddPoint } from "./add-point";
@@ -55,18 +55,18 @@ export function SurnamePage({
   const villages = collectVillages(catalog.data.allFamilies, catalog.data.details);
   // Родовые сёла: записи family_details (без скрытых) и сёла из таблиц с дворами по переписям 1863 и 1886.
   const villageList = villageRows(details?.home_villages ?? [], details?.region, data.censusVillages ?? []);
+  const modest = !cards.length && !data.lineage.root && !villageList.length;
   const choose = (value: SurnameTab) => onTab?.(value);
   const documents = cards.filter((card) => card.type === "document");
   const lead = cards[0];
   const leadKind = lead ? sourceKind(lead) : null;
   const empty = <p className="app-empty">Пока нет данных. Дополните историю</p>;
-  const homeVillages = details?.home_villages ?? [];
   /*
    * Раскладка по полноте (очередь владельца, п. 11): полная и средняя страница показывают только то, что есть;
    * скромная (нет ни карточек, ни родословной, ни сёл) не повторяет «пока нет данных» в каждом блоке:
    * остаётся анонс родословной с приглашением рассказать историю (правила, п. 3) и карта.
    */
-  const modest = !cards.length && !data.lineage.root && !homeVillages.length;
+
   // Только точное совпадение названия фамилии по family_key; похожие написания не показываются.
   const monumentData = useQuery(monumentsQuery());
   // Покинутые сёла («Потерянная Осетия»): родовое селение помечается словом «покинуто».
@@ -161,13 +161,13 @@ export function SurnamePage({
             )}
           </section>}
           {/* Полная схема рода — только во вкладке «Родословная»; здесь анонс со ссылкой. */}
-          <RodoslovnayaTeaser familyId={family.id} familyName={family.name} lineage={data.lineage} places={places} related={data.relatedLinks.map((item) => item.name)} onOpen={() => choose("tree")} />
-          {(homeVillages.length > 0 || documents.length > 0 || cards.length > 0) && <div className="app-list overview-links">
-            {homeVillages.length > 0 && <Button variant="ghost" className="app-list-row" onClick={() => choose("villages")}>
+          <RodoslovnayaTeaser storyLabel={modest ? "Рассказать историю рода" : undefined} familyId={family.id} familyName={family.name} lineage={data.lineage} places={places} related={data.relatedLinks.map((item) => item.name)} onOpen={() => choose("tree")} />
+          {(villageList.length > 0 || documents.length > 0 || cards.length > 0) && <div className="app-list overview-links">
+            {villageList.length > 0 && <Button variant="ghost" className="app-list-row" onClick={() => choose("villages")}>
               <MapPin />
               <span className="list-copy">
                 <strong>Основные селения</strong>
-                <small>{homeVillages.map((name) => (isAbandoned(name) ? `${name} (покинуто)` : name)).join(" · ")}</small>
+                <small>{villageList.map((row) => [row.name, isAbandoned(row.name) ? "покинуто" : "", censusShort(row.census)].filter(Boolean).join(", ")).join(" · ")}</small>
               </span>
               <ChevronRight />
             </Button>}
@@ -328,8 +328,9 @@ export function SurnamePage({
         </DialogContent>
       </Dialog>
       <div className="surname-actions">
-        <StorySubmission familyId={family.id} kind="share" />
-        <StorySubmission familyId={family.id} kind="correction" />
+        {/* Скромная страница: одна кнопка «Рассказать историю рода» в анонсе родословной (решение владельца 8.12.2026, п. 11). */}
+        {!modest && <StorySubmission familyId={family.id} kind="share" />}
+        {!modest && <StorySubmission familyId={family.id} kind="correction" />}
       </div>
     </main>
   );
