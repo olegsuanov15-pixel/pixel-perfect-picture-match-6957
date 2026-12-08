@@ -4,6 +4,10 @@ import { matchesSurname, publicMarks, sourcedHistories } from "./catalog-rules";
 import { buildLineage, relatedFamilies } from "./lineage";
 import { allRows } from "./all-rows";
 import { visibleVillages, type CensusVillage } from "./family-villages";
+// Пустые фамилии без точек на карте (задача владельца 8.12.2026, п. 4а): скрыты из каталога и поиска, из базы не удалены.
+// Список: docs/pustye-familii.md, пересчёт scripts/razbor/o_familii.py.
+import HIDDEN_FAMILIES from "@/data/familii-skryty.json";
+const hiddenFamily = (id: string) => id in (HIDDEN_FAMILIES as Record<string, string>);
 import type { NotablePerson } from "./notable";
 import OLD_FAMILY_SLUGS from "@/data/old-family-slugs.json";
 
@@ -42,7 +46,7 @@ export const getCatalog = createServerFn({ method: "GET" })
     const visibleIds=new Set([...marks.map(m=>m.family_id),...details.data.map(d=>d.family_id),...cards.data.map(c=>c.family_id)]);
     if(participants.error)throw new Error('Не удалось загрузить статистику');
     if(counts.error)throw new Error('Не удалось загрузить участников');
-    return {participantCounts:counts.data,participantCount:Number(participants.data),families:families.filter(f=>visibleIds.has(f.id)&&matchesSurname(f,data.q)),allFamilies:families.filter(f=>matchesSurname(f,data.q)),details:details.data.map(d=>visibleVillages(d.family_id,d)),cards:cards.data,marks};
+    return {participantCounts:counts.data,participantCount:Number(participants.data),families:families.filter(f=>visibleIds.has(f.id)&&!hiddenFamily(f.id)&&matchesSurname(f,data.q)),allFamilies:families.filter(f=>!hiddenFamily(f.id)&&matchesSurname(f,data.q)),details:details.data.map(d=>visibleVillages(d.family_id,d)),cards:cards.data,marks};
   });
 export const getFamily = createServerFn({ method: "GET" })
   .inputValidator((input: unknown) =>
