@@ -43,6 +43,18 @@ export type LineageVersion = { label: string; root: LineageNode };
 /** `root` is the tree, or the first version; `versions` lists every version when there are two or more. */
 export type Lineage = { root: LineageNode | null; versions: LineageVersion[] };
 
+/** Набор узлов дерева: имя и вид каждого узла, без порядка. */
+function nodeSet(root: LineageNode): string {
+  const keys: string[] = [];
+  const walk = (node: LineageNode) => {
+    keys.push(`${node.kind}:${node.slug ?? node.name}`);
+    node.children.forEach(walk);
+  };
+  walk(root);
+  return keys.sort().join("|");
+}
+const sameNodes = (a: LineageNode, b: LineageNode) => nodeSet(a) === nodeSet(b);
+
 const MAX_DEPTH = 8;
 const TRUST_DOCUMENT = 0;
 const TRUST_MONOGRAPH = 1;
@@ -608,7 +620,9 @@ export function buildLineage(
       if (at < 0 && founder) return { label: `предок ${ancestorById.get(founder)?.name}`, root };
       const parent = path[at > 0 ? at : 1] as string;
       return { label: fromFamily(nameOf(parent)), root };
-    });
+    })
+    // Те же люди и фамилии, только корнем выбран другой брат (Парнауаз и Реваз у Тулоевых): одна версия.
+    .filter((version, index, all) => all.findIndex((other) => sameNodes(other.root, version.root)) === index);
   return { root: versions[0]?.root ?? null, versions: versions.length > 1 ? versions : [] };
 }
 

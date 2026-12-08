@@ -902,17 +902,25 @@ const evidenceKey = (node: LineageNode | undefined) => {
  * (у Карацевых своя связь одна на обе версии, расходятся они выше, у Елоевых).
  */
 function versionLabel(index: number, root: LineageNode, all: LineageNode[] = [root]) {
-  const up = (node: LineageNode) => pathToCurrent(node).reverse();
-  const mine = up(root);
-  const others = all.filter((other) => other !== root).map(up);
-  const depth = mine.findIndex(
-    (node, k) => node.evidence.length > 0 && others.every((other) => evidenceKey(other[k]) !== evidenceKey(node)),
-  );
-  const evidence = (mine[depth >= 0 ? depth : 0] ?? mine[0])?.evidence[0];
-  if (!evidence) return `Версия ${index + 1}`;
-  const title = evidence.card.source_title ?? "";
-  const page = evidence.page ? `, с. ${evidence.page}` : "";
-  return `Версия ${index + 1} · ${shortSource(title) || "источник"}${page}`;
+  const parts = (node: LineageNode) => {
+    const up = (item: LineageNode) => pathToCurrent(item).reverse();
+    const mine = up(node);
+    const others = all.filter((other) => other !== node).map(up);
+    const depth = mine.findIndex(
+      (item, k) => item.evidence.length > 0 && others.every((other) => evidenceKey(other[k]) !== evidenceKey(item)),
+    );
+    const at = depth >= 0 ? depth : 0;
+    const evidence = (mine[at] ?? mine[0])?.evidence[0];
+    if (!evidence) return { source: "", via: "" };
+    const page = evidence.page ? `, с. ${evidence.page}` : "";
+    // Узел выше расходящейся связи: им различаются версии с одной страницы («· через Зангиевых» не склоняем: имя как есть).
+    const via = mine[at + 1]?.name ?? mine[at]?.name ?? "";
+    return { source: `${shortSource(evidence.card.source_title ?? "") || "источник"}${page}`, via };
+  };
+  const mine = parts(root);
+  if (!mine.source) return `Версия ${index + 1}`;
+  const clash = all.some((other) => other !== root && parts(other).source === mine.source);
+  return `Версия ${index + 1} · ${mine.source}${clash && mine.via ? ` · ${mine.via}` : ""}`;
 }
 
 /** «Фамилии одного корня»: все фамилии схемы, кроме этой; сначала братья, затем ветви. */
