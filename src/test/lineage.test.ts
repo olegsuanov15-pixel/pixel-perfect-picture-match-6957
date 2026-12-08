@@ -267,3 +267,48 @@ describe("chain through an ancestor (Суановы → Загой → Дзаг�
     expect(suanovy.children[0]!.children.map((n) => n.name)).toEqual(["Дзагоевы"]);
   });
 });
+
+describe("versions of kinship between ancestors", () => {
+  const fams = [{ id: "kund", name: "Кундуховы", slug: "kundukhovy" }, { id: "tul", name: "Тулатовы", slug: "tulatovy" }];
+  const anc = [
+    { id: "tulat", name: "Тулат", village: null },
+    { id: "kundukh", name: "Кундух", village: null },
+  ];
+  const books = [
+    { id: "tag", type: "version", source_title: "Марзоев И.-Б., «Тагаурские князья в Северной Осетии», 2018", source_url: "" },
+    { id: "gut", type: "version", source_title: "Гутнов Ф. Х., «Осетинские фамилии», 2012", source_url: "" },
+  ];
+  const list = [
+    claim("descends_from", ["f", "kund"], ["a", "kundukh"], "tag"),
+    claim("descends_from", ["f", "tul"], ["a", "tulat"], "tag"),
+    claim("descends_from", ["a", "kundukh"], ["a", "tulat"], "tag"),
+    claim("sibling_of", ["a", "tulat"], ["a", "kundukh"], "gut"),
+  ];
+  const names = (node: { name: string; children: { name: string; children: unknown[] }[] }): string =>
+    `${node.name}(${node.children.map((c) => names(c as never)).join(",")})`;
+
+  it("shows «son» and «brother» as two versions, the lineage book first", () => {
+    const lineage = buildLineage("kund", list, anc, fams, books);
+    expect(lineage.versions).toHaveLength(2);
+    // Основная: Тулат → Кундух → Кундуховы.
+    expect(names(lineage.versions[0]!.root as never)).toMatch(/^Тулат\(.*Кундух\(Кундуховы/);
+    // Вторая: Тулат и Кундух братья, ни один не над другим.
+    expect(names(lineage.versions[1]!.root as never)).not.toMatch(/Тулат\([^)]*Кундух\(/);
+    expect(new Set(lineage.versions.map((v) => v.label)).size).toBe(2);
+  });
+
+  it("gives one version per father when two sources name different fathers", () => {
+    const a2 = [...anc, { id: "ruvas", name: "Рувасон", village: null }, { id: "mizur", name: "Мизур", village: null }];
+    const l2 = [
+      claim("descends_from", ["f", "kund"], ["a", "kundukh"], "gut"),
+      claim("descends_from", ["a", "kundukh"], ["a", "mizur"], "gut"),
+      claim("descends_from", ["a", "kundukh"], ["a", "ruvas"], "gut"),
+      claim("descends_from", ["a", "ruvas"], ["a", "mizur"], "gut"),
+    ];
+    const lineage = buildLineage("kund", l2, a2, fams, books);
+    expect(lineage.versions).toHaveLength(2);
+    const shapes = lineage.versions.map((v) => names(v.root as never));
+    expect(shapes).toContain("Мизур(Кундух(Кундуховы()),Рувасон())");
+    expect(shapes).toContain("Мизур(Рувасон(Кундух(Кундуховы())))");
+  });
+});

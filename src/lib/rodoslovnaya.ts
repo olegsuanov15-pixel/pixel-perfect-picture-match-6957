@@ -525,6 +525,23 @@ function versionLabel(i: number, total: number) {
 export function versionsTeaser(trees: RodoTree[]): string {
   const heads = trees.map(ancestorHead);
   if (trees.length < 2) return trees[0] ? teaserSummary(trees[0]) : "";
+  // Один родоначальник, разные сыновья-предки (Цимити → Дзити или Калаог): версии называются по месту
+  // расхождения, без повторения общего перечня. Имена не склоняем.
+  const own = currentFamily(trees[0]!.root);
+  const fathers = new Set(trees.map((tree) => tree.father));
+  const founders = trees.map((tree) => tree.mainAncestor);
+  if (
+    own &&
+    fathers.size === 1 &&
+    trees[0]!.father &&
+    founders.every(Boolean) &&
+    new Set(founders).size === trees.length &&
+    trees.every((tree) => tree.chain.length <= 2)
+  ) {
+    return founders
+      .map((name, i) => `${versionLabel(i, trees.length)}предок ${familyGenitive(own)} ${name}, его отец ${trees[0]!.father}.`)
+      .join(" ");
+  }
   if (heads.some((head) => !head)) {
     // Версии разной формы (Буда с братьями и Туаз; Газзаевы от Кочиевых и Хурум): каждая своей сводкой.
     const leads = [
@@ -541,6 +558,16 @@ export function versionsTeaser(trees: RodoTree[]): string {
   const lead = heads.map((head, i) => `${versionLabel(i, heads.length)}${head}.`);
   const rest = teaserSummary(trees[0]!).split(". ").slice(1).join(". ");
   return [...lead, rest].filter(Boolean).join(" ");
+}
+
+/** Фамилия страницы на схеме (узел «вы здесь»). */
+function currentFamily(nodes: RodoNode[]): string | null {
+  for (const node of nodes) {
+    if (node.current && node.slug) return node.name;
+    const below = currentFamily(node.children);
+    if (below) return below;
+  }
+  return null;
 }
 
 export function teaserSummary(tree: RodoTree): string {
@@ -571,7 +598,8 @@ export function teaserSummary(tree: RodoTree): string {
   if (tree.chain.length > 2) {
     // Цепочка от самого раннего названного предка: «Родоначальник Газай. Предки Хаевых по линии: …»
     parts.push(`Родоначальник ${tree.chain[0]}${tree.place ? ` из с. ${tree.place}` : ""}`);
-    const own = mainFamily?.name ?? tree.mainFamily;
+    // Линия ведёт к фамилии страницы: её и называем (не Козаевых на странице Бесоловых).
+    const own = currentFamily(tree.root) ?? mainFamily?.name ?? tree.mainFamily;
     parts.push(`${own ? `предки ${familyGenitive(own)}` : "предки"} по линии: ${tree.chain.join(", ")}`);
     // От последнего предка линии несколько фамилий: перечислить все, фамилия страницы первой.
     // Имя предка не склоняем: «От предка Цахил пошли четыре фамилии: …».
@@ -583,7 +611,7 @@ export function teaserSummary(tree: RodoTree): string {
     const kin = (anchor?.children ?? []).filter((child) => child.slug && child.role !== "unknown");
     if (anchor && kin.length > 1) {
       const names = [...kin].sort((a, b) => Number(Boolean(b.current)) - Number(Boolean(a.current))).map((node) => node.name);
-      parts.push(`от предка ${anchor.name} пошли ${numberWord(names.length, "f")} ${plural(names.length, "фамилия", "фамилии", "фамилий")}: ${listRu(names)}`);
+      parts.push(`от предка ${anchor.name} пошли ${numberWord(names.length, "f")} ${plural(names.length, "фамилия", "фамилии", "фамилий")}: ${listRu(names.map(familyGenitive))}`);
     }
   } else if (tree.father && tree.mainAncestor) {
     // Родоначальник первым, имя без склонения: «Сахаг из с. Сахагката и его четыре сына: …»

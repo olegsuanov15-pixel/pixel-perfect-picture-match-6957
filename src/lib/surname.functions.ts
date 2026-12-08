@@ -1,4 +1,5 @@
 import { createServerFn } from '@tanstack/react-start';
+import { allRows } from "./all-rows";
 import { getRequestHeader, getRequestIP } from '@tanstack/react-start/server';
 import { requireSupabaseAuth } from '@/integrations/supabase/auth-middleware';
 import { z } from 'zod';
@@ -33,11 +34,11 @@ export const getSurnameAdmin = createServerFn({method:'GET'}).middleware([requir
   const role = await context.supabase.rpc('has_role',{_user_id:context.userId,_role:'admin'});
   if(role.error || !role.data) throw new Error('Нет прав администратора');
   const [families,cards,details,submissions,aliasRows] = await Promise.all([
-    context.supabase.from('families').select('id,name,slug,aliases').order('name'),
-    context.supabase.from('surname_cards').select('*').order('sort_order'),
-    context.supabase.from('family_details').select('*'),
+    allRows((a,b)=>context.supabase.from('families').select('id,name,slug,aliases').order('name').order('id').range(a,b)),
+    allRows((a,b)=>context.supabase.from('surname_cards').select('*').order('sort_order').order('id').range(a,b)),
+    allRows((a,b)=>context.supabase.from('family_details').select('*').order('family_id').range(a,b)),
     context.supabase.from('story_submissions').select('*').order('created_at',{ascending:false}),
-    context.supabase.from('family_aliases').select('alias,family_id'),
+    allRows((a,b)=>context.supabase.from('family_aliases').select('alias,family_id').order('alias').range(a,b)),
   ]);
   if(families.error||cards.error||details.error||submissions.error||aliasRows.error) throw new Error('Не удалось загрузить истории');
   return {families:families.data.map(family=>({...family,aliases:[...new Set([...family.aliases,...aliasRows.data.filter(row=>row.family_id===family.id).map(row=>row.alias)])]})),cards:cards.data,details:details.data,submissions:submissions.data};

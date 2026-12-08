@@ -39,7 +39,8 @@ export type LineageNode = {
   children: LineageNode[];
 };
 /** One reading of the line when the sources give this family several «пошла от» parents. */
-export type LineageVersion = { label: string; root: LineageNode };
+/** `basis` — связь, на которой стоит версия родства (Кундух брат Тулата, Гутнов, с. 302): по ней подпись. */
+export type LineageVersion = { label: string; root: LineageNode; basis?: { source: string; page: string | null } };
 /** `root` is the tree, or the first version; `versions` lists every version when there are two or more. */
 export type Lineage = { root: LineageNode | null; versions: LineageVersion[] };
 
@@ -57,10 +58,17 @@ const sameNodes = (a: LineageNode, b: LineageNode) => nodeSet(a) === nodeSet(b);
 
 const MAX_DEPTH = 8;
 const TRUST_DOCUMENT = 0;
+const TRUST_LINEAGE_BOOK = 0.5;
 const TRUST_MONOGRAPH = 1;
-/** Документы XIX века (Марзоев «Фамилии Осетии» публикует прошения и родословные росписи) выше монографий. */
+/**
+ * Документы XIX века (Марзоев «Фамилии Осетии» публикует прошения и родословные росписи) выше монографий.
+ * Родословная одного рода по документам («Тагаурские князья» Марзоева) выше общей монографии
+ * (решение владельца 8.12.2026: Кундух «сын Тулата» по «Тагаурским князьям» — основная версия, «брат» у Гутнова — вторая).
+ */
 export function sourceTrust(sourceTitle: string) {
-  return /Фамилии Осетии/.test(sourceTitle) ? TRUST_DOCUMENT : TRUST_MONOGRAPH;
+  if (/Фамилии Осетии/.test(sourceTitle)) return TRUST_DOCUMENT;
+  if (/Тагаурские князья/.test(sourceTitle)) return TRUST_LINEAGE_BOOK;
+  return TRUST_MONOGRAPH;
 }
 const MAX_VERSIONS = 6;
 
@@ -69,7 +77,7 @@ export function fromFamily(name: string) {
   return /ы$/.test(name) ? `от ${name.slice(0, -1)}ых` : `от фамилии ${name}`;
 }
 
-export function buildLineage(
+function buildOne(
   familyId: string,
   claims: LineageClaim[],
   ancestors: LineageAncestor[],
@@ -627,6 +635,160 @@ export function buildLineage(
 }
 
 /** Every family that already stands in the sourced tree. */
+/** Путь от корня до фамилии страницы: версия родства нужна, только если он другой (боковые ветви не в счёт). */
+function mainLine(root: LineageNode): LineageNode[] {
+  const walk = (node: LineageNode): LineageNode[] | null => {
+    if (node.current) return [node];
+    for (const child of node.children) {
+      const rest = walk(child);
+      if (rest) return [node, ...rest];
+    }
+    return null;
+  };
+  return walk(root) ?? [root];
+}
+function shape(root: LineageNode): string {
+  const walk = (node: LineageNode): string[] | null => {
+    const here = `${node.kind}:${node.slug ?? node.name}`;
+    if (node.current) return [here];
+    for (const child of node.children) {
+      const rest = walk(child);
+      if (rest) return [here, ...rest];
+    }
+    return null;
+  };
+  return (walk(root) ?? [`${root.kind}:${root.slug ?? root.name}`]).join(">");
+}
+
+/**
+ * Расходящееся родство предков (решение владельца 8.12.2026): у предка два отца по разным источникам
+ * (Тазарет — сын Мизура, Марзоев, с. 220, или Рувасона, с. 233) или один источник называет его сыном,
+ * другой братом того же человека (Кундух — сын Тулата или брат). Каждое прочтение — версия схемы;
+ * основная по порядку доверия источников, при равенстве — первая по странице.
+ * Возвращает для каждого расхождения прочтения: какие связи в этом прочтении не учитываются.
+ */
+function kinshipConflicts(
+  claims: LineageClaim[],
+  trustOf: (claim: LineageClaim) => number,
+): { kid: string; readings: Set<string>[] }[] {
+  const between = (a: string, b: string) => (c: LineageClaim) =>
+    (c.subject_ancestor_id === a && c.object_ancestor_id === b) || (c.subject_ancestor_id === b && c.object_ancestor_id === a);
+  const fatherLinks = claims.filter((c) => c.relation === "descends_from" && c.subject_ancestor_id && c.object_ancestor_id);
+  const siblingLinks = claims.filter((c) => c.relation === "sibling_of" && c.subject_ancestor_id && c.object_ancestor_id);
+  const order = (groups: LineageClaim[][]) =>
+    groups
+      .map((group, index) => ({ group, index, trust: Math.min(...group.map(trustOf)) }))
+      .sort((a, b) => a.trust - b.trust || a.index - b.index)
+      .map(({ group }) => group);
+  const conflicts: { kid: string; readings: Set<string>[] }[] = [];
+  const kids = [...new Set(fatherLinks.map((c) => c.subject_ancestor_id as string))];
+  for (const kid of kids) {
+    const byFather = new Map<string, LineageClaim[]>();
+    for (const c of fatherLinks.filter((c) => c.subject_ancestor_id === kid))
+      byFather.set(c.object_ancestor_id as string, [...(byFather.get(c.object_ancestor_id as string) ?? []), c]);
+    // Два отца: в каждом прочтении остаётся связь с одним из них.
+    if (byFather.size > 1) {
+      const groups = order([...byFather.values()]);
+      conflicts.push({ kid, readings: groups.map((keep) => new Set(groups.filter((g) => g !== keep).flat().map((c) => c.id))) });
+    }
+    // Сын и брат одного человека: прочтение «сын» и прочтение «брат».
+    for (const [father, sonOf] of byFather) {
+      const brotherOf = siblingLinks.filter(between(kid, father));
+      if (!brotherOf.length) continue;
+      const groups = order([sonOf, brotherOf]);
+      conflicts.push({ kid, readings: groups.map((keep) => new Set((keep === sonOf ? brotherOf : sonOf).map((c) => c.id))) });
+    }
+  }
+  return conflicts;
+}
+
+/**
+ * Прямая связь с предком, который уже стоит в цепочке другой версии (Бесоловы «от Габа», с. 81, и цепочка
+ * Габа → Кусагон → … → Бесол, с. 82), — сокращение цепочки, своей версии не даёт (pravila, п. 3).
+ */
+function withoutShortcuts(lineage: Lineage): Lineage {
+  if (lineage.versions.length < 2) return lineage;
+  // Предок в центре группы («group:id») и тот же предок узлом («ancestor:id») — один человек.
+  const lines = lineage.versions.map((version) =>
+    mainLine(version.root).map((node) => node.key.replace(/^(ancestor|group):/, "ancestor:")),
+  );
+  const kept = lineage.versions.filter((_, i) => {
+    const mine = lines[i]!;
+    // Только прямая связь «фамилия от предка» (линия из двух узлов): разные фамилии-родители — настоящие версии.
+    return !lines.some(
+      (other, j) =>
+        j !== i && mine.length === 2 && mine[0]!.startsWith("ancestor:") && other.length > mine.length && other[0] === mine[0] && mine.every((key) => other.includes(key)),
+    );
+  });
+  if (kept.length === lineage.versions.length) return lineage;
+  if (kept.length < 2) return { root: kept[0]!.root, versions: [] };
+  return { root: kept[0]!.root, versions: kept };
+}
+
+export function buildLineage(
+  familyId: string,
+  claims: LineageClaim[],
+  ancestors: LineageAncestor[],
+  families: LineageFamily[],
+  cards: LineageCard[],
+): Lineage {
+  const cardById = new Map(cards.map((card) => [card.id, card]));
+  const trustOf = (claim: LineageClaim) =>
+    sourceTrust(cardById.get(claim.source_card_id ?? claim.source_document_id ?? "")?.source_title ?? "");
+  const conflicts = kinshipConflicts(claims, trustOf);
+  if (!conflicts.length) return withoutShortcuts(buildOne(familyId, claims, ancestors, families, cards));
+  const without = (drop: Set<string>) => claims.filter((claim) => !drop.has(claim.id));
+  // Основное прочтение: в каждом расхождении — первое по доверию.
+  const mainDrop = new Set(conflicts.flatMap(({ readings }) => [...readings[0]!]));
+  const main = withoutShortcuts(buildOne(familyId, without(mainDrop), ancestors, families, cards));
+  const versions: LineageVersion[] = main.versions.length
+    ? [...main.versions]
+    : main.root
+      ? [{ label: "", root: main.root }]
+      : [];
+  const seen = new Set(versions.map((version) => shape(version.root)));
+  // Основное прочтение подписывается спорной связью, если версия родства одна (Кундух сын Тулата, «Тагаурские князья»).
+  if (versions.length === 1 && conflicts.length === 1) {
+    const { readings } = conflicts[0]!;
+    const keptMain = claims.find((claim) => readings.slice(1).some((r) => r.has(claim.id)) && !readings[0]!.has(claim.id));
+    const card = keptMain && cardById.get(keptMain.source_card_id ?? keptMain.source_document_id ?? "");
+    if (card) versions[0] = { ...versions[0]!, basis: { source: card.source_title ?? "", page: keptMain!.page } };
+  }
+  conflicts.forEach(({ kid, readings }, at) => {
+    for (const reading of readings.slice(1)) {
+      // Остальные расхождения в основном прочтении, это — в другом.
+      const drop = new Set([
+        ...conflicts.flatMap((other, i) => (i === at ? [] : [...other.readings[0]!])),
+        ...reading,
+      ]);
+      const other = buildOne(familyId, without(drop), ancestors, families, cards);
+      const roots = other.versions.length ? other.versions : other.root ? [{ label: "", root: other.root }] : [];
+      const kept = claims.find((claim) => !drop.has(claim.id) && readings.some((r) => r.has(claim.id)));
+      const card = kept && cardById.get(kept.source_card_id ?? kept.source_document_id ?? "");
+      for (const version of roots) {
+        const key = shape(version.root);
+        // Версия родства показывает сам спорный предок на линии фамилии; иначе это побочный след прочтения.
+        const onLine = mainLine(version.root).some((node) => node.key === `ancestor:${kid}` || node.key === `group:${kid}`);
+        if (!onLine || seen.has(key) || versions.length >= MAX_VERSIONS) continue;
+        seen.add(key);
+        versions.push(card ? { ...version, basis: { source: card.source_title ?? "", page: kept!.page } } : version);
+      }
+    }
+  });
+  if (versions.length < 2) return { root: versions[0]?.root ?? main.root, versions: [] };
+  const pruned = withoutShortcuts({ root: versions[0]!.root, versions });
+  if (pruned.versions.length < 2) return pruned;
+  // Подпись версии — ключ кнопки: у версий родства она своя («другое родство 2»).
+  const used = new Set<string>();
+  const labelled = pruned.versions.map((version, index) => {
+    let label = version.label || `другое родство ${index + 1}`;
+    if (used.has(label)) label = `${label} (${index + 1})`;
+    used.add(label);
+    return { ...version, label };
+  });
+  return { root: labelled[0]!.root, versions: labelled };
+}
+
 export function lineageNames(lineage: Lineage): Set<string> {
   const names = new Set<string>();
   const walk = (node: LineageNode) => {
