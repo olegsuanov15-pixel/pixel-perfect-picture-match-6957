@@ -92,7 +92,18 @@ end $f$;""", "do $$", "declare fid uuid; oid uuid; aid uuid; n int;", "begin",
             sql.append(f"  if {var} is null then select a.id into {var} from ancestors a join lineage_claims l on a.id in (l.subject_ancestor_id,l.object_ancestor_id)"
                        f" where a.name={q(ref['ancestor'])} and l.source_document_id={q(doc)} and abs(l.source_page_index-{idx})<=1 limit 1;"
                        f" if {var} is not null then insert into _anc values ({q(key)},{var}) on conflict do nothing; end if; end if;")
-        sql.append(f"  if {var} is null then insert into ancestors(name,village) values ({q(ref['ancestor'])},null) returning id into {var}; insert into _anc values ({q(key)},{var}); end if;")
+        # тёзка уже есть: новое имя получает уточнение «у {Фамилии}» (решение владельца 8.12; триггер
+        # ancestors_namesake_guard не даёт второго тёзку без уточнения); тот же род дважды: плюс страница
+        fam = (d.get("family") or "") if isinstance(d, dict) else ""
+        gen = fam[:-1] + "ых" if fam.endswith(("овы", "евы", "ины", "ывы")) else fam
+        qual = f"у {gen}" if gen else "без рода"
+        pp = (c.get("page") or c.get("printed_page")) if c is not None else None
+        page = f", с. {pp}" if pp else ""
+        nm = q(ref['ancestor'])
+        sql.append(f"  if {var} is null then insert into ancestors(name,village,qualifier) values ({nm},null,"
+                   f" case when not exists (select 1 from ancestors where lower(name)=lower({nm})) then null"
+                   f" when not exists (select 1 from ancestors where lower(name)=lower({nm}) and qualifier={q(qual)}) then {q(qual)}"
+                   f" else {q(qual + page)} end) returning id into {var}; insert into _anc values ({q(key)},{var}); end if;")
         return "ancestor"
     if ready:
         files = [{"family": "очередь", "family_id": None, "_queue": ready}] + files
