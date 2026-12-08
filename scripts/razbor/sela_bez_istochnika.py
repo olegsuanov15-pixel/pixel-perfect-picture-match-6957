@@ -5,7 +5,7 @@
   SUPABASE_URL=… SUPABASE_SERVICE_ROLE_KEY=… python3 scripts/razbor/sela_bez_istochnika.py <папка выгрузки каталога>
 Пишет docs/sela-bez-istochnika.md и data/razbor/sela-bez-istochnika.json.
 """
-import json, os, sys, urllib.request
+import json, re, os, sys, urllib.request
 from collections import defaultdict
 from pathlib import Path
 
@@ -31,6 +31,22 @@ def main(catdir):
         if r["census_confirmed"]: conf[(r["family_id"], r["village_id"])].add("перепись")
         if r["source"].startswith("Марзоев (сост.)"): conf[(r["family_id"], r["village_id"])].add("Марзоев")
     site = {(r["family_id"], r["site_name"]): r["village_id"] for r in fv if r["site_name"]}
+    # Село названо в опубликованной карточке фамилии или в одобренной цитате её родословной — источник есть
+    # (у Суановых Тли и Ксурт из Гутнова, у Кулаевых Хонсар из «Потерянной Осетии»), 8.12.2026, вечер.
+    text = defaultdict(str)
+    for c in rest("surname_cards?select=family_id,title,summary&status=eq.published"):
+        text[c["family_id"]] += " " + (c["title"] or "") + " " + (c["summary"] or "")
+    for c in rest("lineage_claims?select=subject_family_id,object_family_id,quote&status=eq.approved"):
+        for f in (c["subject_family_id"], c["object_family_id"]):
+            if f: text[f] += " " + (c["quote"] or "")
+    text = {k: v.lower().replace("ё", "е") for k, v in text.items()}
+
+    def in_cards(fid, raw):
+        names = re.split(r"\s*(?:→|,|;|\s[—–-]\s|\sи\s)\s*", re.sub(r"\([^)]*\)", " ", raw))
+        names = [n.strip().lower().replace("ё", "е") for n in names if n.strip()]
+        names = [n for n in names if not re.search(r"ущелье|общество|осетия", n)]
+        stem = lambda n: n[:-1] if len(n) > 4 and n[-1] in "аеиоуыяь" else n
+        return bool(names) and all(re.search(r"(?<![а-я])" + re.escape(stem(n)), text.get(fid, "")) for n in names[:1])
     out, stat = [], defaultdict(int)
     for d in det:
         srcs = {s.get("village") for s in (d.get("home_village_sources") or [])}
@@ -40,6 +56,7 @@ def main(catdir):
             vid = site.get((d["family_id"], v))
             c = conf.get((d["family_id"], vid)) if vid else None
             if c: stat["подтверждено: " + " и ".join(sorted(c))] += 1; continue
+            if in_cards(d["family_id"], v): stat["подтверждено: карточка или цитата фамилии"] += 1; continue
             stat["не подтверждено"] += 1
             out.append({"family": names.get(d["family_id"], "?"), "family_id": d["family_id"], "village": v,
                         "v_table": bool(vid)})
