@@ -2,6 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { matchesSurname, publicMarks, sourcedHistories } from "./catalog-rules";
 import { buildLineage, relatedFamilies } from "./lineage";
+import { allRows } from "./all-rows";
 
 export const getCatalog = createServerFn({ method: "GET" })
   .inputValidator((input: unknown) => z.object({ q: z.string().max(150).default("") }).parse(input))
@@ -10,10 +11,10 @@ export const getCatalog = createServerFn({ method: "GET" })
     const db = publicDatabase();
     // Всё, кроме постраничной выборки фамилий, запрашивается параллельно с ней.
     const rest = Promise.all([
-      db.from('family_aliases').select('alias,family_id'),
+      allRows((a,b)=>db.from('family_aliases').select('alias,family_id').order('alias').range(a,b)),
       db.rpc("public_map_points"),
-      db.from('family_details').select('family_id,home_villages,home_village_sources,region,progenitor'),
-      db.from('surname_cards').select('id,family_id,title,summary,type,sort_order,source_title,source_url').eq('status','published').order('sort_order'),
+      allRows((a,b)=>db.from('family_details').select('family_id,home_villages,home_village_sources,region,progenitor').order('family_id').range(a,b)),
+      allRows((a,b)=>db.from('surname_cards').select('id,family_id,title,summary,type,sort_order,source_title,source_url').eq('status','published').order('sort_order').order('id').range(a,b)),
       db.rpc('public_participant_count'),
       db.rpc('public_family_participant_counts'),
     ]);
@@ -81,9 +82,9 @@ export const getFamily = createServerFn({ method: "GET" })
       db.rpc("public_map_points"),
       db.from('surname_cards').select('id,family_id,type,title,summary,source_title,source_url,sort_order,status,origin').eq('family_id',family.id).eq('status','published').order('sort_order').order('created_at'),
       db.from('family_details').select('home_villages,home_village_sources,region,related_family_ids,related_family_names,progenitor').eq('family_id',family.id).maybeSingle(),
-      db.from('families').select('id,name,slug,aliases,is_stub').order('name'),
-      db.from('lineage_claims').select('id,relation,subject_family_id,subject_ancestor_id,object_family_id,object_ancestor_id,source_card_id,source_document_id,quote,page').eq('status','approved'),
-      db.from('ancestors').select('id,name,village'),
+      allRows((a,b)=>db.from('families').select('id,name,slug,aliases,is_stub').order('name').order('id').range(a,b)),
+      allRows((a,b)=>db.from('lineage_claims').select('id,relation,subject_family_id,subject_ancestor_id,object_family_id,object_ancestor_id,source_card_id,source_document_id,quote,page').eq('status','approved').order('id').range(a,b)),
+      allRows((a,b)=>db.from('ancestors').select('id,name,village').order('id').range(a,b)),
     ]);
     if (historyResponse.error) throw new Error(historyResponse.error.message);
     if(response.error)throw new Error(response.error.message);

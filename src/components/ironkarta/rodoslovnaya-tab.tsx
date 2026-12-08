@@ -875,6 +875,9 @@ type RootCard = { key: string; name: string; slug: string; sub: string; color: s
 
 /** Короткая ссылка на источник: «Гутнов Ф. Х., «Осетинские фамилии», 2012» → «Гутнов». */
 function shortSource(title: string) {
+  // «Генеалогия народов Кавказа. Традиции и современность. Вып. VII» (СОИГСИ, 2015) → «Генеалогия народов Кавказа»
+  const quoted = title.trim().match(/^«([^.»]+)/);
+  if (quoted) return `«${quoted[1]!.trim()}»`;
   const head = title.split(",")[0]!.trim();
   const words = head.split(/\s+/);
   if (words.length > 1 && /^[А-ЯЁ]\.$/.test(words[1]!)) return words[0]!;
@@ -901,7 +904,13 @@ const evidenceKey = (node: LineageNode | undefined) => {
  * Идём от текущей фамилии вверх; первая связь, которой нет в остальных версиях, даёт подпись
  * (у Карацевых своя связь одна на обе версии, расходятся они выше, у Елоевых).
  */
-function versionLabel(index: number, root: LineageNode, all: LineageNode[] = [root]) {
+function versionLabel(
+  index: number,
+  root: LineageNode,
+  all: LineageNode[] = [root],
+  basis?: { source: string; page: string | null },
+) {
+  if (basis?.source) return `Версия ${index + 1} · ${shortSource(basis.source)}${basis.page ? `, с. ${basis.page}` : ""}`;
   const parts = (node: LineageNode) => {
     const up = (item: LineageNode) => pathToCurrent(item).reverse();
     const mine = up(node);
@@ -1285,7 +1294,7 @@ export function RodoslovnayaTab({
               aria-pressed={index === version}
               onClick={() => setVersion(index)}
             >
-              {versionLabel(index, item.root, lineage.versions.map((v) => v.root))}
+              {versionLabel(index, item.root, lineage.versions.map((v) => v.root), item.basis)}
             </button>
           ))}
         </div>
@@ -1470,7 +1479,7 @@ export function useKabinetRodo({
       : roots.length > 1
         ? versionsTeaser(roots.map((item) => rodoTree(item, places, null, known)))
         : teaserSummary(baseTree),
-    version: roots.length > 1 && root ? versionLabel(0, root, roots) : "",
+    version: roots.length > 1 && root ? versionLabel(0, root, roots, lineage.versions[0]?.basis) : "",
   };
 }
 

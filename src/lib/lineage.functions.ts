@@ -1,4 +1,5 @@
 import { createServerFn } from "@tanstack/react-start";
+import { allRows } from "./all-rows";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { familyKey } from "./family-normalization";
@@ -19,17 +20,20 @@ export const getLineageQueue = createServerFn({ method: "GET" })
     await assertAdmin(context);
     const db = context.supabase;
     const [claims, families, documents, cards] = await Promise.all([
-      db
-        .from("lineage_claims")
-        .select("id,relation,subject_family_id,subject_name,object_family_id,object_name,subject_ancestor_id,object_ancestor_id,source_card_id,source_document_id,source_page_index,page,quote,origin,status,reason,checks,created_at,reviewed_at")
-        .neq("status", "archived")
-        .order("source_document_id")
-        .order("source_page_index")
-        .order("created_at")
-        .limit(5000),
-      db.from("families").select("id,name,slug,is_stub").order("name"),
+      allRows((a, b) =>
+        db
+          .from("lineage_claims")
+          .select("id,relation,subject_family_id,subject_name,object_family_id,object_name,subject_ancestor_id,object_ancestor_id,source_card_id,source_document_id,source_page_index,page,quote,origin,status,reason,checks,created_at,reviewed_at")
+          .neq("status", "archived")
+          .order("source_document_id")
+          .order("source_page_index")
+          .order("created_at")
+          .order("id")
+          .range(a, b),
+      ),
+      allRows((a, b) => db.from("families").select("id,name,slug,is_stub").order("name").order("id").range(a, b)),
       db.from("source_documents").select("id,citation,title,publication_year"),
-      db.from("surname_cards").select("id,title,source_title,source_url,type"),
+      allRows((a, b) => db.from("surname_cards").select("id,title,source_title,source_url,type").order("id").range(a, b)),
     ]);
     if (claims.error || families.error || documents.error || cards.error) throw new Error("Не удалось загрузить очередь связей");
     // Источники-сайты (lostosetia.ru): «печатная страница» — это адрес объекта, в черновике номера страницы нет.
