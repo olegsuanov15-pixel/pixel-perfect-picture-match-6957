@@ -2,6 +2,7 @@ import { toast } from "sonner";
 import { useMemo, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { useQuery, useSuspenseQuery } from "@tanstack/react-query";
+import { censusText, villageRows } from "@/lib/family-villages";
 import { ArrowLeft, BookOpen, ChevronRight, GitBranch, Landmark, Layers, MapPin, MoreHorizontal, Plus, ScrollText, Share2 } from "lucide-react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { AddPoint } from "./add-point";
@@ -52,6 +53,8 @@ export function SurnamePage({
     );
   }, [catalog.data]);
   const villages = collectVillages(catalog.data.allFamilies, catalog.data.details);
+  // Родовые сёла: записи family_details (без скрытых) и сёла из таблиц с дворами по переписям 1863 и 1886.
+  const villageList = villageRows(details?.home_villages ?? [], details?.region, data.censusVillages ?? []);
   const choose = (value: SurnameTab) => onTab?.(value);
   const documents = cards.filter((card) => card.type === "document");
   const lead = cards[0];
@@ -246,8 +249,11 @@ export function SurnamePage({
         <section className="surname-section">
           <h2 className="section-title">Родовые сёла</h2>
           <div className="app-list">
-            {details?.home_villages.map((name) => {
-              const village = villageByName(villages, name, details.region);
+            {villageList.map((row) => {
+              const { name } = row;
+              const village = villageByName(villages, name, row.region ?? "");
+              const census = censusText(row.census);
+              const note = [row.region, row.asInCensus ? "название как в переписи" : "", census].filter(Boolean).join(" · ");
               const copy = (
                 <>
                   <MapPin />
@@ -256,7 +262,7 @@ export function SurnamePage({
                       {name}
                       {isAbandoned(name) && <span className="village-abandoned">покинуто</span>}
                     </strong>
-                    {details.region && <small>{details.region}</small>}
+                    {note && <small>{note}</small>}
                   </span>
                   <ChevronRight />
                 </>
@@ -272,7 +278,8 @@ export function SurnamePage({
               );
             })}
           </div>
-          {!details?.home_villages.length && empty}
+          {villageList.some((row) => row.census.length) && <p className="surname-note">Число дворов по посемейным спискам 1886 года и именному списку 1863 года; имён людей из переписей на сайте нет.</p>}
+          {!villageList.length && empty}
         </section>
       )}
       {tab === "sources" && (

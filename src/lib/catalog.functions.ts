@@ -3,6 +3,7 @@ import { z } from "zod";
 import { matchesSurname, publicMarks, sourcedHistories } from "./catalog-rules";
 import { buildLineage, relatedFamilies } from "./lineage";
 import { allRows } from "./all-rows";
+import { visibleVillages, type CensusVillage } from "./family-villages";
 
 export const getCatalog = createServerFn({ method: "GET" })
   .inputValidator((input: unknown) => z.object({ q: z.string().max(150).default("") }).parse(input))
@@ -39,7 +40,7 @@ export const getCatalog = createServerFn({ method: "GET" })
     const visibleIds=new Set([...marks.map(m=>m.family_id),...details.data.map(d=>d.family_id),...cards.data.map(c=>c.family_id)]);
     if(participants.error)throw new Error('Не удалось загрузить статистику');
     if(counts.error)throw new Error('Не удалось загрузить участников');
-    return {participantCounts:counts.data,participantCount:Number(participants.data),families:families.filter(f=>visibleIds.has(f.id)&&matchesSurname(f,data.q)),allFamilies:families.filter(f=>matchesSurname(f,data.q)),details:details.data,cards:cards.data,marks};
+    return {participantCounts:counts.data,participantCount:Number(participants.data),families:families.filter(f=>visibleIds.has(f.id)&&matchesSurname(f,data.q)),allFamilies:families.filter(f=>matchesSurname(f,data.q)),details:details.data.map(d=>visibleVillages(d.family_id,d)),cards:cards.data,marks};
   });
 export const getFamily = createServerFn({ method: "GET" })
   .inputValidator((input: unknown) =>
@@ -70,7 +71,7 @@ export const getFamily = createServerFn({ method: "GET" })
     if (!familyResponse.data) return null;
     const family = familyResponse.data;
     // Все запросы фамилии сразу, а не по очереди: каждый ждёт ответа базы (страница фамилии грузилась ~2 с).
-    const [historyResponse,response,cards,details,related,claims,ancestors]=await Promise.all([
+    const [historyResponse,response,cards,details,related,claims,ancestors,tableVillages]=await Promise.all([
       db
         .from("family_histories")
         .select(
@@ -85,6 +86,8 @@ export const getFamily = createServerFn({ method: "GET" })
       allRows((a,b)=>db.from('families').select('id,name,slug,aliases,is_stub').order('name').order('id').range(a,b)),
       allRows((a,b)=>db.from('lineage_claims').select('id,relation,subject_family_id,subject_ancestor_id,object_family_id,object_ancestor_id,source_card_id,source_document_id,quote,page').eq('status','approved').order('id').range(a,b)),
       allRows((a,b)=>db.from('ancestors').select('id,name,village').order('id').range(a,b)),
+      // Сёла из таблиц: узкая функция, таблицы сёл закрыты (миграция 20261208200000). Типы базы не перегенерированы.
+      (db.rpc as unknown as (fn:string,args:object)=>PromiseLike<{data:CensusVillage[]|null;error:unknown}>)('public_family_villages',{_family_id:family.id}),
     ]);
     if (historyResponse.error) throw new Error(historyResponse.error.message);
     if(response.error)throw new Error(response.error.message);
@@ -99,5 +102,5 @@ export const getFamily = createServerFn({ method: "GET" })
     const bookSources=(books.data??[]).map(b=>({id:b.id,type:'book',source_title:b.citation,source_url:b.url}));
     const lineage=buildLineage(family.id,claims.data,ancestors.data,related.data,[...(claimCards.data??[]),...bookSources]);
     const relatedLinks=relatedFamilies(family.id,claims.data,related.data,[...(claimCards.data??[]),...bookSources]);
-    return {family,cards:cards.data,details:details.data,related:related.data,lineage,relatedLinks,histories:sourcedHistories(historyResponse.data),marks:publicMarks(response.data).filter(m=>m.family_id===family.id)};
+    return {family,cards:cards.data,details:visibleVillages(family.id,details.data),censusVillages:tableVillages.error?[]:(tableVillages.data??[]),related:related.data,lineage,relatedLinks,histories:sourcedHistories(historyResponse.data),marks:publicMarks(response.data).filter(m=>m.family_id===family.id)};
   });
