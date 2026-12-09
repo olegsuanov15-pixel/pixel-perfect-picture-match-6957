@@ -1186,9 +1186,23 @@ export function RodoslovnayaTab({
   const { user } = useParticipant();
   // Своя линия: только у вошедшего владельца, только на странице фамилии из его профиля.
   const mine = useQuery({ ...myLineQuery(user?.id ?? ""), enabled: Boolean(user) });
+  // У отдельной ветви рода (дигорские Абаевы) родовое село фамилии не подставляется: оно относится к основной линии.
+  const isBranch = Boolean(lineage.versions[Math.min(version, roots.length - 1)]?.branch);
+  const treePlaces = useMemo(() => {
+    if (!isBranch || !root) return places;
+    const slugs: string[] = [];
+    const walk = (node: LineageNode) => {
+      if (node.current && node.slug) slugs.push(node.slug);
+      node.children.forEach(walk);
+    };
+    walk(root);
+    const rest = new Map(places);
+    slugs.forEach((slug) => rest.delete(slug));
+    return rest;
+  }, [isBranch, places, root]);
   const baseTree = useMemo(
-    () => (root ? rodoTree(root, places, null, known) : null),
-    [root, places, known],
+    () => (root ? rodoTree(root, treePlaces, null, known) : null),
+    [root, treePlaces, known],
   );
   // Родоначальник: предок главной ветви, иначе progenitor из карточки фамилии, если это одно имя.
   const founderName =
@@ -1231,8 +1245,9 @@ export function RodoslovnayaTab({
     };
   }, [flash]);
   const tree = useMemo(
-    () => (root && own ? rodoTree(root, places, own, known) : baseTree),
-    [root, places, own, known, baseTree],
+    // Своя линия не пристраивается к отдельной ветви рода: родство с ней не утверждается.
+    () => (root && own && !isBranch ? rodoTree(root, treePlaces, own, known) : baseTree),
+    [root, treePlaces, own, known, baseTree, isBranch],
   );
   const layout = useMemo(() => (tree ? radialLayout(tree) : null), [tree]);
   useEffect(() => {
@@ -1466,7 +1481,8 @@ export function useKabinetRodo({
     : lineage.root
       ? [lineage.root]
       : [];
-  const root = roots[0] ?? null;
+  // Отдельная ветвь рода (дигорские Абаевы) не основа своей линии: берём первую версию без неё.
+  const root = (lineage.versions.length ? lineage.versions.find((item) => !item.branch)?.root : roots[0]) ?? null;
   // Анонс и подпись версии по книгам: версия предания только на схеме.
   const bookRoots = lineage.versions.length ? lineage.versions.filter((item) => !item.tradition && !item.branch).map((item) => item.root) : roots;
   const baseTree = useMemo(() => (root ? rodoTree(root, places, null, known) : null), [root, places, known]);
