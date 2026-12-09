@@ -1,6 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery, useSuspenseQuery } from "@tanstack/react-query";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { BookOpen, ChevronRight, ExternalLink, Globe2, Landmark, Library, MapPin, Plus, Search, SlidersHorizontal, Users, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -142,7 +142,16 @@ function MapHome() {
   const selectedSpot = selectedVillage ? [selectedVillage, ...sameSpot(villages, selectedVillage)] : [];
   const countriesCount = new Set(marks.map((mark) => mark.country)).size;
   // Отметки переписи без аккаунтов, поэтому счётчик показывает фамилии на карте, а не зарегистрированных участников.
-  const familiesCount = new Set(marks.map((mark) => mark.family_id)).size;
+  // На вкладке «Селения» — фамилии найденных сёл; на остальных — фамилии отметок.
+  const familiesCount = mode === "settlements" ? new Set(villages.flatMap((village) => village.families.map((family) => family.id))).size : new Set(marks.map((mark) => mark.family_id)).size;
+  // Подсказки селений в поиске: живые сёла карты и покинутые сёла «Потерянной Осетии» (по всем, без фильтра запроса).
+  const placeSuggestions = useMemo(() => {
+    const all = groupVillages(villageEntries(data.allFamilies, data.details).entries).filter((village) => !inAbkhazia(village.latitude, village.longitude));
+    const alive = all.map((village) => ({ id: village.id, name: village.name, hint: village.note ? "селение, по источнику не ясно" : "селение на карте" }));
+    const seen = new Set(alive.map((item) => item.name.toLocaleLowerCase("ru")));
+    const gone = (abandonedData.data ?? []).filter((item) => !seen.has(abandonedName(item).toLocaleLowerCase("ru"))).map((item) => ({ id: abandonedPointId(item), name: abandonedName(item), hint: "покинутое село" }));
+    return [...alive, ...gone];
+  }, [data.allFamilies, data.details, abandonedData.data]);
   const countries = [...new Set(data.marks.map((mark) => mark.country))].sort();
   const selectedCenter = selectedAbandoned && !selectedVillage ? { latitude: selectedAbandoned.lat, longitude: selectedAbandoned.lng } : selectedMonument ? { latitude: selectedMonument.lat, longitude: selectedMonument.lng } : selectedVillage ? { latitude: selectedVillage.latitude, longitude: selectedVillage.longitude } : selectedMark?.latitude != null && selectedMark.longitude != null ? { latitude: selectedMark.latitude, longitude: selectedMark.longitude } : null;
   const path = pathFamily && mode === "families" ? familyPath(pathFamily, data.details.find((row) => row.family_id === pathFamily.id), points.filter((item) => item.latitude != null && item.longitude != null).map((item) => ({ country: item.country, city: item.city, latitude: item.latitude, longitude: item.longitude }))) : null;
@@ -179,6 +188,8 @@ function MapHome() {
           families={data.allFamilies}
           onChange={(value) => void navigate({ search: (prev) => ({ ...prev, q: value, family: undefined, point: undefined }), replace: true })}
           onPick={(family) => void navigate({ search: (prev) => ({ ...prev, q: family.name, family: family.slug, mode: "families", point: undefined }) })}
+          places={placeSuggestions}
+          onPlace={(id) => void navigate({ search: (prev) => ({ ...prev, mode: "settlements", q: placeSuggestions.find((item) => item.id === id)?.name ?? prev.q ?? "", family: undefined, point: id }) })}
           pickHint="путь на карте"
           trailing={
             <Button variant="ghost" size="icon" aria-label="Фильтры карты" onClick={() => setFilters((value) => !value)}>
@@ -259,6 +270,7 @@ function MapHome() {
         path={path}
         intro={mode === "families" && !point && !q && !country && !pathFamily ? { marks: marks.length, countries: countriesCount } : null}
         introReplay={intro === 1}
+        globe
         onSelect={(item) => {
           setExpanded(false);
           void navigate({ search: (prev) => ({ ...prev, point: item.id }) });

@@ -15,6 +15,8 @@ export function SurnameSuggest({
   trailing,
   onPick,
   pickHint = "страница фамилии",
+  places = [],
+  onPlace,
 }: {
   value: string;
   onChange: (value: string) => void;
@@ -27,16 +29,24 @@ export function SurnameSuggest({
   onPick?: (family: FamilyRecord) => void;
   /** Подпись справа у подсказки. */
   pickHint?: string;
+  /** Селения для подсказок (на главной): найденные по названию, идут перед фамилиями. */
+  places?: { id: string; name: string; hint: string }[];
+  onPlace?: (id: string) => void;
 }) {
   const navigate = useNavigate();
   const listId = useId();
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(-1);
-  const items = surnameSuggestions(families, value);
+  type Item = { kind: "place"; id: string; name: string; hint: string } | { kind: "family"; id: string; name: string; hint: string; family: FamilyRecord };
+  const query = value.trim().toLocaleLowerCase("ru");
+  const placeItems: Item[] = query && onPlace ? places.filter((place) => place.name.toLocaleLowerCase("ru").includes(query)).slice(0, 5).map((place) => ({ kind: "place", ...place })) : [];
+  const items: Item[] = [...placeItems, ...surnameSuggestions(families, value).map((family): Item => ({ kind: "family", id: family.id, name: family.name, hint: pickHint, family }))];
   const shown = open && items.length > 0;
 
-  const go = (family: FamilyRecord) => {
+  const go = (item: Item) => {
     setOpen(false);
+    if (item.kind === "place") return onPlace?.(item.id);
+    const family = item.family;
     if (onPick) return onPick(family);
     void navigate({ to: "/surname/$slug", params: { slug: family.name.toLocaleLowerCase("ru") } });
   };
@@ -87,19 +97,19 @@ export function SurnameSuggest({
         {trailing}
       </div>
       {shown && (
-        <ul className="surname-suggest-list" id={listId} role="listbox" aria-label="Фамилии из каталога">
-          {items.map((family, index) => (
+        <ul className="surname-suggest-list" id={listId} role="listbox" aria-label={placeItems.length ? "Селения и фамилии" : "Фамилии из каталога"}>
+          {items.map((item, index) => (
             <li
-              key={family.id}
+              key={`${item.kind}:${item.id}`}
               id={`${listId}-${index}`}
               role="option"
               aria-selected={index === active}
               // mousedown keeps focus in the input, so the list is still there when the tap lands.
               onMouseDown={(event) => event.preventDefault()}
-              onClick={() => go(family)}
+              onClick={() => go(item)}
             >
-              <span>{family.name}</span>
-              <small>{pickHint}</small>
+              <span>{item.name}</span>
+              <small>{item.hint}</small>
             </li>
           ))}
         </ul>

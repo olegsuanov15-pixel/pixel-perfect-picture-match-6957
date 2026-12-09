@@ -504,6 +504,7 @@ export function WorldMap({
   intro = null,
   introReplay = false,
   path = null,
+  globe = false,
 }: {
   selected?: string;
   onSelect?: (point: MapPoint) => void;
@@ -516,6 +517,8 @@ export function WorldMap({
   introReplay?: boolean;
   /** «Путь фамилии»: дуги из родового селения к местам отметок; пока он есть, камерой управляет он. */
   path?: FamilyPath | null;
+  /** Главная: карта открывается глобусом и остаётся им (на крупном зуме MapLibre сам выпрямляет её). */
+  globe?: boolean;
 }) {
   const containerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<MapLibreMap | null>(null);
@@ -530,6 +533,7 @@ export function WorldMap({
   const introRef = useRef(intro);
   const introReplayRef = useRef(introReplay);
   const introActive = useRef(false);
+  const globeRef = useRef(globe);
   introRef.current = intro;
   introReplayRef.current = introReplay;
   const [ready, setReady] = useState(false);
@@ -585,7 +589,20 @@ export function WorldMap({
       map.addControl(new maplibre.AttributionControl({ compact: false }), "bottom-right");
       mapRef.current = map;
       pulses.set(map, createVillagePulse(map));
-      if (playIntro) map.once("style.load", () => map?.setProjection({ type: "globe" }));
+      // Глобус и цвета Иронкарты сразу при разборе стиля, до плиток: иначе первые секунды виден белый шар positron.
+      const keepGlobe = globeRef.current;
+      map.once("style.load", () => {
+        if (!map) return;
+        if (playIntro || keepGlobe) map.setProjection({ type: "globe" });
+        try {
+          applyIronkartaStyle(map);
+        } catch (error) {
+          console.error(error);
+        }
+        container.classList.add("is-styled");
+        // Для проверок (e2e/glavnaya.mjs): какая проекция стоит после открытия.
+        container.dataset["projection"] = playIntro || keepGlobe ? "globe" : "mercator";
+      });
       try {
         // Во время интро маркеров нет: точки проявляет слой волны, кластеры ставятся один раз в конце.
         if (!playIntro) placeMarkers(map, maplibre, pointsRef.current, selectedRef.current, showPopupRef.current, onSelectRef.current, markersRef.current);
@@ -612,19 +629,30 @@ export function WorldMap({
         });
         if (playIntro && stats) {
           const current = map;
-          stopIntro = runIntro({
+          // Интро ждёт первые плитки (idle, не дольше 4 с): на медленной сети иначе глобус и перелёт проходили бы
+          // на пустом фоне, и человек видел только плоский конец интро.
+          let started = false;
+          const begin = () => {
+            if (started || cancelled) return;
+            started = true;
+            window.clearTimeout(fallback);
+            stopIntro = runIntro({
             map: current,
             container,
             stats,
             points: pointsRef.current.flatMap((point) => (point.latitude === null || point.longitude === null ? [] : [{ latitude: point.latitude, longitude: point.longitude, country: point.country }])),
             finalView: () => viewInside(focusRef.current, container),
             paper: IK.road,
+            keepGlobe,
             showMarkers: () => placeMarkers(current, maplibre, pointsRef.current, selectedRef.current, showPopupRef.current, onSelectRef.current, markersRef.current),
             onFinish: () => {
               introActive.current = false;
               warmShaders(current);
             },
           });
+          };
+          const fallback = window.setTimeout(begin, 4000);
+          current.once("idle", begin);
         }
         setReady(true);
       });
