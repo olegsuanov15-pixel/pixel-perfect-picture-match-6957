@@ -28,3 +28,20 @@ describe("факты из книг", () => {
     expect(villageFacts(rows, new Set(["f"]), key, "Кобан").map((r) => r.id)).toEqual(["a"]);
   });
 });
+
+describe("название села у факта", () => {
+  it("берёт форму из книги и русскую в кавычках или скобках", async () => {
+    const { factVillageNames } = await import("@/lib/book-facts");
+    expect(factVillageNames("Гуыбатыхъæу «Губатикау»")).toEqual(["Гуыбатыхъæу", "Губатикау"]);
+    expect(factVillageNames("Цæйхъæу (Цей)")).toEqual(["Цæйхъæу", "Цей"]);
+    expect(factVillageNames(null)).toEqual([]);
+  });
+});
+
+describe("повторы цитат на странице села", () => {
+  it("оставляет полную цитату один раз", async () => {
+    const { uniqueQuotes } = await import("@/lib/book-facts");
+    const rows = [fact({ id: "a", quote: "Жилые башни Кучиевых (6)." }), fact({ id: "b", family_id: "g", quote: "Жилые башни Кучиевых (6). Особенный интерес вызывает ганах." }), fact({ id: "c", family_id: "g", quote: "Жилые башни Кучиевых (6)." })];
+    expect(uniqueQuotes(rows).map((r) => r.id)).toEqual(["b"]);
+  });
+});

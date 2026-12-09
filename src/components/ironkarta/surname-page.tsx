@@ -236,6 +236,7 @@ export function SurnamePage({
           )}
           <BookFactSection title="Переселения" facts={factsOf(bookFacts, "migration")} />
           <BookFactSection title="События" facts={factsOf(bookFacts, "event")} />
+          <BookFactSection title="Места рода" facts={factsOf(bookFacts, "village")} />
           <NotablePeople rows={notableRows(data.notable ?? [])} />
           <section className="surname-section">
             <h2 className="section-title">{family.name} на карте</h2>
