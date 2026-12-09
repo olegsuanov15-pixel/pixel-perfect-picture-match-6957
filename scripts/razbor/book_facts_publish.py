@@ -1,7 +1,7 @@
 """Публикация book_facts (задание 10.12, п. 2): отбор, повторы, выборка 30 для сверки со сканом, запись.
 SB=... python3 -I scripts/razbor/book_facts_publish.py select   -> data/razbor/publish/candidates.json
 Только книги с нормальным текстом, типы migration/event/monument, статус second_pass/scan_checked, фамилия по точному ключу."""
-import json, os, re, sys, urllib.parse, urllib.request
+import json, os, re, sys, time, urllib.parse, urllib.request
 OUT = 'data/razbor/publish'
 env = dict(l.strip().split('=', 1) for l in open('.env') if '=' in l and not l.startswith('#'))
 URL = env['VITE_SUPABASE_URL'].strip('"'); KEY = os.environ['SB']
@@ -104,5 +104,30 @@ def publish():
         n += 1; qo += quote_only
     print('опубликовано', n, 'только цитата', qo)
 
+LIVING = """Для каждой цитаты ответь: названо ли в ней по имени конкретное частное лицо, которое может быть живо сейчас
+(действует «в наши дни», «ныне», «сейчас», родилось после 1925 года, современный информатор, хранитель, житель)?
+Исторические лица (до XX века), предки, публичные лица по должности (генерал, министр, глава) — не в счёт.
+Ответ только JSON: {"verdicts":[{"id":"...","living":true|false,"who":"кто"}]}"""
+def lv_send(path=None):
+    import anthropic
+    rows = json.load(open(sys.argv[2])); reqs = []
+    for k in range(0, len(rows), 25):
+        text = '\n\n'.join(json.dumps({'id': f['id'], 'quote': f.get('quote_scan') or f['quote']}, ensure_ascii=False) for f in rows[k:k+25])
+        reqs.append({'custom_id': f'g{k:05d}', 'params': {'model': 'claude-sonnet-5-5', 'max_tokens': 3000, 'thinking': {'type': 'between_tools'},
+                     'system': LIVING, 'messages': [{'role': 'user', 'content': 'Цитаты:\n\n' + text}]}})
+    c = anthropic.Anthropic(); b = c.messages.batches.create(requests=reqs)
+    while c.messages.batches.retrieve(b.id).processing_status != 'ended': time.sleep(30)
+    v, u = {}, {'input': 0, 'output': 0}
+    for r in c.messages.batches.results(b.id):
+        if r.result.type != 'succeeded': continue
+        m = r.result.message; u['input'] += m.usage.input_tokens; u['output'] += m.usage.output_tokens
+        t = ''.join(x.text for x in m.content if x.type == 'text')
+        try:
+            for x in json.loads(t[t.index('{'):t.rindex('}') + 1])['verdicts']: v[x['id']] = x
+        except Exception: pass
+    cost = u['input'] / 1e6 + u['output'] * 5 / 1e6
+    json.dump({'cost': cost, 'verdicts': v}, open(sys.argv[3], 'w'), ensure_ascii=False, indent=1)
+    print('cost $%.2f' % cost, len(v), 'живые', [(x['id'][:8], x.get('who')) for x in v.values() if x.get('living')])
+
 if __name__ == '__main__':
-    {'select': select, 'ex_send': ex_send, 'ex_fetch': ex_fetch, 'publish': publish}[sys.argv[1]]()
+    {'select': select, 'ex_send': ex_send, 'ex_fetch': ex_fetch, 'publish': publish, 'lv_send': lv_send}[sys.argv[1]]()
