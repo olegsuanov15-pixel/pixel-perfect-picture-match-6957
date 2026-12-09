@@ -2279,3 +2279,7 @@ button.rodo-teaser:focus-visible { outline: 2px solid #8E2A25; outline-offset: 3
 .page-sources ul { display: grid; gap: 6px; padding: 0; list-style: none; font-size: 13px; line-height: 1.5; }
 .page-sources a { color: var(--primary); text-decoration: underline; text-underline-offset: 2px; }
 .page-sources small { font-size: 13px; color: var(--muted-foreground); }
+
+/* Карта фамилии до загрузки: та же высота, чтобы страница не прыгала. */
+.surname-map:empty { width: 100%; max-width: 700px; height: 350px; border-radius: 14px; background: var(--paper); }
+@media (max-width: 700px) { .surname-map:empty { height: 250px; } }

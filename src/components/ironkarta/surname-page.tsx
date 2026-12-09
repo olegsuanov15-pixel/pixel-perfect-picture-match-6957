@@ -1,5 +1,5 @@
 import { toast } from "sonner";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
 import { useQuery, useSuspenseQuery } from "@tanstack/react-query";
 import { censusShort, censusText, villageRows } from "@/lib/family-villages";
@@ -231,13 +231,13 @@ export function SurnamePage({
           <NotablePeople rows={notableRows(data.notable ?? [])} />
           <section className="surname-section">
             <h2 className="section-title">{family.name} на карте</h2>
-            <div className="surname-map">
+            <NearViewport className="surname-map">
               <WorldMap
                 points={marks.map((point) => ({ ...point, family: family.name, slug: family.slug }))}
                 selected={selected}
                 onSelect={(point) => setSelected(point.id)}
               />
-            </div>
+            </NearViewport>
             <div className="location-list">
               {groupedCities(marks).map((point) => (
                 <div className="location-row" key={`${point.country}|${point.city}`}>
@@ -366,5 +366,30 @@ export function SurnamePage({
         {!modest && <StorySubmission familyId={family.id} kind="correction" />}
       </div>
     </main>
+  );
+}
+
+/**
+ * Карта фамилии внизу «Обзора»: библиотека карты, плитки и шрифты (около 1,5 МБ на телефоне) грузятся,
+ * только когда блок подходит к экрану (задание 9.12, п. 5). До этого блок держит свою высоту.
+ */
+function NearViewport({ className, children }: { className: string; children: ReactNode }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [near, setNear] = useState(false);
+  useEffect(() => {
+    const node = ref.current;
+    if (!node || near) return;
+    if (typeof IntersectionObserver === "undefined") {
+      setNear(true);
+      return;
+    }
+    const observer = new IntersectionObserver((entries) => entries.some((entry) => entry.isIntersecting) && setNear(true), { rootMargin: "400px 0px" });
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, [near]);
+  return (
+    <div ref={ref} className={className}>
+      {near ? children : null}
+    </div>
   );
 }
