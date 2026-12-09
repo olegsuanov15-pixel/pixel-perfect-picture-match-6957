@@ -22,7 +22,8 @@ import type { FamilyPlace } from "@/lib/rodoslovnaya";
 import { lineageNames } from "@/lib/lineage";
 import { BookmarkButton } from "./bookmark-button";
 import { NotablePeople } from "./notable-people";
-import { notableRows } from "@/lib/notable";
+import { NOTABLE_SOURCES, notableRows } from "@/lib/notable";
+import { pageSources } from "@/lib/page-sources";
 import { familiesByKey, MONUMENT_KIND_LABEL, monumentPointId, monumentsOfFamily, monumentsQuery, monumentStatus } from "@/lib/monuments";
 
 export type SurnameTab = "overview" | "tree" | "villages" | "sources";
@@ -76,6 +77,16 @@ export function SurnamePage({
   const isAbandoned = (raw: string) =>
     Boolean(abandonedData.data && homePlaces(raw, details?.region ?? "").some((place) => abandonedFor(abandonedData.data, place.name, place.center)));
   const monuments = monumentData.data ? monumentsOfFamily(monumentData.data, family, familiesByKey(catalog.data.allFamilies)) : [];
+  const pageSourceList = pageSources({
+    cards,
+    lineage: data.lineage,
+    related: data.relatedLinks,
+    censusVillages: data.censusVillages ?? [],
+    homeVillageSources: details?.home_village_sources,
+    notable: data.notable ?? [],
+    notableBooks: NOTABLE_SOURCES,
+    monuments,
+  });
 
   async function share() {
     const url = window.location.href;
@@ -288,6 +299,25 @@ export function SurnamePage({
       {tab === "sources" && (
         <section className="surname-section" id="surname-sources">
           <h2 className="section-title">Что рассказывают источники</h2>
+          {pageSourceList.length > 0 && (
+            <div className="page-sources">
+              <h3>Все источники страницы</h3>
+              <ul>
+                {pageSourceList.map((group) => (
+                  <li key={group.key}>
+                    {group.url ? (
+                      <a href={group.url} target="_blank" rel="noopener noreferrer nofollow">
+                        {group.label}
+                      </a>
+                    ) : (
+                      <span>{group.label}</span>
+                    )}
+                    {group.detail && <small>: {group.detail}</small>}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
           {cards.length ? (
             <div className="surname-grid">
               {cards.map((card) => (
@@ -317,7 +347,7 @@ export function SurnamePage({
                 </article>
               ))}
             </div>
-          ) : (
+          ) : pageSourceList.length ? null : (
             empty
           )}
         </section>
