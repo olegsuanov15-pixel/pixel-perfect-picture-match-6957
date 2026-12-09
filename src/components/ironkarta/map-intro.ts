@@ -4,7 +4,7 @@ import { HOME_COUNTRIES, countryStats } from "@/lib/map-countries";
 import { FLAG, drawArcs, drawOrigins, isPhone, runComets, type ArcSet, type Comets } from "./map-arcs";
 
 /**
- * Интро главной карты (~9 с): глобус медленно поворачивается, камера плавно летит к Владикавказу, точка один раз
+ * Интро главной карты (~4,5 с, при каждом открытии общего вида главной): глобус медленно поворачивается, камера плавно летит к Владикавказу, точка один раз
  * пульсирует, камера отъезжает к обычному виду главной и в самом конце глобус перетекает в плоскую карту.
  * Отметки проявляются одной волной от Владикавказа в WebGL-слое (без DOM-маркеров и пересчёта кластеров),
  * потом слой мягко сменяется обычными кластерами. Любое касание, прокрутка, клик или клавиша показывают итог сразу.
@@ -18,33 +18,28 @@ export const INTRO_SEEN_KEY = "ironkarta:intro-seen";
 export const introStart: { center: [number, number]; zoom: number } = { center: [4, 28], zoom: 1.2 };
 const VLADIKAVKAZ: [number, number] = [44.68, 43.02];
 
-const ROTATE_MS = 2500;
-const FLY_IN_MS = 2500;
-const PAUSE_MS = 1000;
-const FLY_OUT_MS = 2500;
+// Решение владельца 10.12.2026: интро при каждом открытии, не дольше ~4–5 с.
+const ROTATE_MS = 700;
+const FLY_IN_MS = 1200;
+const PAUSE_MS = 300;
+const FLY_OUT_MS = 1400;
 /** Доля отъезда, после которой глобус начинает перетекать в плоскую карту. */
 const FLATTEN_FROM = 0.55;
 /** Доля отъезда, когда камера почти остановилась и начинается волна. */
 const WAVE_FROM = 0.72;
-const WAVE_MS = 1500;
+const WAVE_MS = 900;
 const BANDS = 16;
-const BAND_FADE_MS = 520;
+const BAND_FADE_MS = 400;
 const COUNTER_HOLD_MS = 2000;
 const HANDOFF_MS = 500;
-const ARCS_FADE_MS = 1500;
+const ARCS_FADE_MS = 800;
 
 const SOURCE = "ik-intro-points";
 const layerId = (band: number) => `ik-intro-band-${band}`;
 
-/** Первый визит (или ?intro=1) и без prefers-reduced-motion. Без доступа к localStorage интро не показывается. */
-export function introAllowed(replay: boolean) {
-  if (typeof window === "undefined" || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return false;
-  if (replay) return true;
-  try {
-    return !window.localStorage.getItem(INTRO_SEEN_KEY);
-  } catch {
-    return false;
-  }
+/** При каждом открытии, кроме prefers-reduced-motion. replay (?intro=1) оставлен для ссылок, интро и так покажется. */
+export function introAllowed(_replay: boolean) {
+  return typeof window !== "undefined" && !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 }
 
 function markSeen() {
@@ -126,7 +121,7 @@ export function runIntro({
   points,
   finalView,
   paper,
-  keepGlobe = false,
+  onFlat,
   showMarkers,
   onFinish,
 }: {
@@ -136,8 +131,8 @@ export function runIntro({
   points: IntroPoint[];
   finalView: () => View;
   paper: string;
-  /** Главная остаётся глобусом: без перехода в плоскую карту в конце отъезда и при пропуске. */
-  keepGlobe?: boolean;
+  /** Карта стала плоской (конец интро или пропуск). */
+  onFlat?: () => void;
   /** Ставит обычные маркеры и кластеры. */
   showMarkers: () => void;
   onFinish: () => void;
@@ -311,10 +306,11 @@ export function runIntro({
     const dot = origin;
     let flat = false;
     const flatten = () => {
-      if (flat || keepGlobe) return;
+      if (flat) return;
       flat = true;
       try {
         map.setProjection({ type: "mercator" });
+        onFlat?.();
       } catch {
         /* Карту успели убрать со страницы. */
       }
@@ -353,7 +349,7 @@ export function runIntro({
       flatten();
     };
     map.on("movestart", onMove);
-    void Promise.race([flying?.done ?? Promise.resolve(), new Promise<void>((resolve) => window.setTimeout(resolve, 3000))]).then(() => {
+    void Promise.race([flying?.done ?? Promise.resolve(), new Promise<void>((resolve) => window.setTimeout(resolve, 300))]).then(() => {
       reveal();
     });
   };
@@ -374,7 +370,8 @@ export function runIntro({
       origin?.remove();
       arcs?.remove();
       removeWave();
-      if (!keepGlobe) map.setProjection({ type: "mercator" });
+      map.setProjection({ type: "mercator" });
+      onFlat?.();
       const end = finalView();
       map.jumpTo({ center: end.center, zoom: end.zoom, padding: end.padding });
       container.classList.remove("is-intro", "is-revealing");
@@ -408,14 +405,16 @@ export function runIntro({
     if (done) return;
     // 3. Пауза, точка спокойно пульсирует один раз.
     showOrigin();
-    await wait(PAUSE_MS);
+    // Пауза держится, пока прогружаются подробные плитки Осетии, но не дольше чем на 0,7 с сверх обычной.
+    const tilesHere = new Promise<void>((resolve) => (map.areTilesLoaded() ? resolve() : map.once("idle", () => resolve())));
+    await Promise.race([Promise.all([wait(PAUSE_MS), tilesHere]), wait(PAUSE_MS + 700)]);
     if (done) return;
     // 4. Отъезд к обычному виду главной; в конце глобус перетекает в плоскую карту, волна стартует, когда камера почти встала.
     performance.mark("ik-intro-flyout");
     const end = finalView();
     // Глобус начинает выпрямляться с доли FLATTEN_FROM отъезда (по зуму, с учётом easing).
     const startZoom = map.getZoom();
-    if (!keepGlobe) flattenTowards(map, end.zoom, (startZoom - end.zoom) * (1 - easeInOutSine(FLATTEN_FROM)));
+    flattenTowards(map, end.zoom, (startZoom - end.zoom) * (1 - easeInOutSine(FLATTEN_FROM)));
     const landed = moved();
     map.easeTo({ center: end.center, zoom: end.zoom, padding: end.padding, duration: FLY_OUT_MS, easing: easeInOutSine, essential: true });
     timers.push(

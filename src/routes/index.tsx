@@ -270,7 +270,6 @@ function MapHome() {
         path={path}
         intro={mode === "families" && !point && !q && !country && !pathFamily ? { marks: marks.length, countries: countriesCount } : null}
         introReplay={intro === 1}
-        globe
         onSelect={(item) => {
           setExpanded(false);
           void navigate({ search: (prev) => ({ ...prev, point: item.id }) });

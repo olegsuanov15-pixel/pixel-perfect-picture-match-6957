@@ -30,6 +30,11 @@ const IK = {
 
 // Подписи карты по-русски, иначе латиницей: местное письмо (грузинское, арабское, деванагари…) тянуло
 // десятки файлов шрифтов на телефоне (задание 9.12, п. 5). Местное название только если нет ни того, ни другого.
+/** Радиус шара MapLibre (globe) в пикселях на зуме z: мир 512·2^z по экватору (сверено по снимкам 390–1920: 186–193 px). */
+function globeRadius(zoom: number) {
+  return Math.round((512 * 2 ** zoom) / (2 * Math.PI));
+}
+
 const LABEL = ["coalesce", ["get", "name:ru"], ["get", "name:latin"], ["get", "name"]];
 const STYLE = "https://tiles.openfreemap.org/styles/positron";
 
@@ -504,7 +509,6 @@ export function WorldMap({
   intro = null,
   introReplay = false,
   path = null,
-  globe = false,
 }: {
   selected?: string;
   onSelect?: (point: MapPoint) => void;
@@ -517,8 +521,6 @@ export function WorldMap({
   introReplay?: boolean;
   /** «Путь фамилии»: дуги из родового селения к местам отметок; пока он есть, камерой управляет он. */
   path?: FamilyPath | null;
-  /** Главная: карта открывается глобусом и остаётся им (на крупном зуме MapLibre сам выпрямляет её). */
-  globe?: boolean;
 }) {
   const containerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<MapLibreMap | null>(null);
@@ -533,7 +535,6 @@ export function WorldMap({
   const introRef = useRef(intro);
   const introReplayRef = useRef(introReplay);
   const introActive = useRef(false);
-  const globeRef = useRef(globe);
   introRef.current = intro;
   introReplayRef.current = introReplay;
   const [ready, setReady] = useState(false);
@@ -554,8 +555,18 @@ export function WorldMap({
     let map: MapLibreMap | null = null;
     let cancelled = false;
     let stopIntro: (() => void) | null = null;
+    let introFallback = 0;
     const observer = new ResizeObserver(() => map?.resize());
     observer.observe(container);
+    // Силуэт глобуса на месте будущего шара: центр карты с отступами, радиус шара на стартовом зуме интро.
+    {
+      const pad = viewInside(focusRef.current, container).padding;
+      const x = (container.clientWidth + (pad.left ?? 0) - (pad.right ?? 0)) / 2;
+      const y = (container.clientHeight + (pad.top ?? 0) - (pad.bottom ?? 0)) / 2;
+      container.style.setProperty("--ik-globe-x", `${x}px`);
+      container.style.setProperty("--ik-globe-y", `${y}px`);
+      container.style.setProperty("--ik-globe-r", `${globeRadius(introStart.zoom)}px`);
+    }
     void import("maplibre-gl").then((maplibre) => {
       if (cancelled || !containerRef.current) return;
       libRef.current = maplibre;
@@ -563,13 +574,16 @@ export function WorldMap({
       const stats = introRef.current;
       const playIntro = Boolean(stats) && introAllowed(introReplayRef.current);
       introActive.current = playIntro;
-      if (playIntro) container.classList.add("is-intro");
+      if (playIntro) container.classList.add("is-intro", "is-waiting");
       map = new maplibre.Map({
         container,
         style: STYLE,
         center: playIntro ? introStart.center : start.center,
         zoom: playIntro ? introStart.zoom : start.zoom,
         attributionControl: false,
+        // Интро: плитки мелкого масштаба с начала держатся в кэше и закрывают шар при отъезде, пока грузятся новые
+        // (иначе на широком экране шар на отъезде был пустым наполовину).
+        maxTileCacheZoomLevels: playIntro ? 12 : 5,
         dragRotate: false,
         pitchWithRotate: false,
         cooperativeGestures: !container.closest(".map-app"),
@@ -589,11 +603,30 @@ export function WorldMap({
       map.addControl(new maplibre.AttributionControl({ compact: false }), "bottom-right");
       mapRef.current = map;
       pulses.set(map, createVillagePulse(map));
+      // Интро ждёт плитки глобуса. Не дождались за 4 с от создания карты: сразу плоская карта без анимации
+      // (решение владельца 10.12.2026). Таймер здесь, а не в «load»: событие load само ждёт плиток.
+      let introPhase: "waiting" | "started" | "flat" = playIntro ? "waiting" : "flat";
+      if (playIntro)
+        introFallback = window.setTimeout(() => {
+          if (introPhase !== "waiting" || cancelled || !map) return;
+          introPhase = "flat";
+          container.dataset["introTiles"] = "timeout";
+          try {
+            map.setProjection({ type: "mercator" });
+          } catch {
+            /* Стиль ещё не разобран: глобус тогда и не поставится. */
+          }
+          const end = viewInside(focusRef.current, container);
+          map.jumpTo({ center: end.center, zoom: end.zoom, padding: end.padding });
+          container.classList.remove("is-waiting", "is-intro");
+          container.dataset["projection"] = "mercator";
+          introActive.current = false;
+          placeMarkers(map, maplibre, pointsRef.current, selectedRef.current, showPopupRef.current, onSelectRef.current, markersRef.current);
+        }, 4000);
       // Глобус и цвета Иронкарты сразу при разборе стиля, до плиток: иначе первые секунды виден белый шар positron.
-      const keepGlobe = globeRef.current;
       map.once("style.load", () => {
         if (!map) return;
-        if (playIntro || keepGlobe) map.setProjection({ type: "globe" });
+        if (introPhase === "waiting") map.setProjection({ type: "globe" });
         try {
           applyIronkartaStyle(map);
         } catch (error) {
@@ -601,7 +634,7 @@ export function WorldMap({
         }
         container.classList.add("is-styled");
         // Для проверок (e2e/glavnaya.mjs): какая проекция стоит после открытия.
-        container.dataset["projection"] = playIntro || keepGlobe ? "globe" : "mercator";
+        container.dataset["projection"] = introPhase === "waiting" ? "globe" : "mercator";
       });
       try {
         // Во время интро маркеров нет: точки проявляет слой волны, кластеры ставятся один раз в конце.
@@ -618,24 +651,24 @@ export function WorldMap({
           pulses.get(map)?.install();
           map.addControl(createTerrainControl(map), "top-right");
           // Во время интро не компилируем шейдеры подробной карты: это заметно в анимации глобуса.
-          if (!playIntro) warmShaders(map);
+          if (introPhase === "flat") warmShaders(map);
         } catch (error) {
           console.error(error);
         }
-        if (!playIntro) placeMarkers(map, maplibre, pointsRef.current, selectedRef.current, showPopupRef.current, onSelectRef.current, markersRef.current);
+        if (introPhase === "flat") placeMarkers(map, maplibre, pointsRef.current, selectedRef.current, showPopupRef.current, onSelectRef.current, markersRef.current);
         map.on("zoomend", () => {
           if (!map || introActive.current) return;
           placeMarkers(map, maplibre, pointsRef.current, selectedRef.current, showPopupRef.current, onSelectRef.current, markersRef.current);
         });
-        if (playIntro && stats) {
+        if (playIntro && stats && introPhase === "waiting") {
           const current = map;
-          // Интро ждёт первые плитки (idle, не дольше 4 с): на медленной сети иначе глобус и перелёт проходили бы
-          // на пустом фоне, и человек видел только плоский конец интро.
-          let started = false;
+          // Интро стартует, только когда плитки глобуса прогрузились (idle); до того виден силуэт глобуса.
           const begin = () => {
-            if (started || cancelled) return;
-            started = true;
-            window.clearTimeout(fallback);
+            if (introPhase !== "waiting" || cancelled) return;
+            introPhase = "started";
+            window.clearTimeout(introFallback);
+            container.dataset["introTiles"] = "loaded";
+            container.classList.remove("is-waiting");
             stopIntro = runIntro({
             map: current,
             container,
@@ -643,7 +676,9 @@ export function WorldMap({
             points: pointsRef.current.flatMap((point) => (point.latitude === null || point.longitude === null ? [] : [{ latitude: point.latitude, longitude: point.longitude, country: point.country }])),
             finalView: () => viewInside(focusRef.current, container),
             paper: IK.road,
-            keepGlobe,
+            onFlat: () => {
+              container.dataset["projection"] = "mercator";
+            },
             showMarkers: () => placeMarkers(current, maplibre, pointsRef.current, selectedRef.current, showPopupRef.current, onSelectRef.current, markersRef.current),
             onFinish: () => {
               introActive.current = false;
@@ -651,14 +686,15 @@ export function WorldMap({
             },
           });
           };
-          const fallback = window.setTimeout(begin, 4000);
-          current.once("idle", begin);
+          if (current.areTilesLoaded() && current.loaded()) begin();
+          else current.once("idle", begin);
         }
         setReady(true);
       });
     });
     return () => {
       cancelled = true;
+      window.clearTimeout(introFallback);
       stopIntro?.();
       observer.disconnect();
       setReady(false);
