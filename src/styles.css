@@ -2308,3 +2308,13 @@ button.rodo-teaser:focus-visible { outline: 2px solid #8E2A25; outline-offset: 3
 .map-app > .world-map:not(.is-styled) .maplibregl-canvas,
 .map-app > .world-map.is-waiting .maplibregl-canvas { opacity: 0; }
 .map-app > .world-map .maplibregl-canvas { transition: opacity 250ms ease; }
+
+/* Вкладка «Селения» на странице фамилии: родовое село крупно наверху, переселения, переписи (решение владельца 10.12.2026). */
+.surname-villages { display: flex; flex-direction: column; gap: 4px; }
+.village-block-origin .list-copy strong { font-size: 19px; line-height: 1.25; }
+.village-block-origin .app-list-row { padding-top: 14px; padding-bottom: 14px; }
+.village-chain { margin: 0 0 10px; font-family: var(--font-display, inherit); font-size: 24px; font-weight: 700; color: var(--ink, #3e3024); }
+.village-chain small { display: block; margin-top: 2px; font-family: inherit; font-size: 12px; font-weight: 400; color: var(--muted-foreground, #6b5b4a); }
+.village-subtitle { margin: 16px 0 6px; font-size: 14px; font-weight: 600; }
+.list-copy small.village-credit { font-style: italic; }
+.village-chain-mini { margin: 6px 2px 0; font-size: 13px; font-weight: 600; color: var(--ink, #3e3024); }

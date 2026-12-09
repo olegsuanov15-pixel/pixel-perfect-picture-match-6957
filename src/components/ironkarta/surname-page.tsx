@@ -2,7 +2,8 @@ import { toast } from "sonner";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
 import { useQuery, useSuspenseQuery } from "@tanstack/react-query";
-import { censusShort, censusText, villageRows } from "@/lib/family-villages";
+import { censusShort } from "@/lib/family-villages";
+import { censusLines, inCensus, villageBlocks, type Credit, type OriginItem } from "@/lib/village-blocks";
 import { ArrowLeft, BookOpen, ChevronRight, GitBranch, Landmark, Layers, MapPin, MoreHorizontal, Plus, ScrollText, Share2 } from "lucide-react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { AddPoint } from "./add-point";
@@ -10,9 +11,9 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { Button } from "@/components/ui/button";
 import { catalogQuery, familyQuery } from "@/lib/catalog-query";
 import { groupedCities, sourceKind } from "@/lib/surname-rules";
-import { collectVillages, homeLabel, villageByName } from "@/lib/villages";
+import { collectVillages, villageByName } from "@/lib/villages";
 import { homePlaces } from "@/data/village-places";
-import { abandonedFor, abandonedQuery } from "@/lib/abandoned";
+import { abandonedFor, abandonedQuery, type AbandonedVillage } from "@/lib/abandoned";
 import { LandscapeHero } from "./landscape-hero";
 import { SourceCard } from "./source-card";
 import { StorySubmission } from "./story-submission";
@@ -59,8 +60,19 @@ export function SurnamePage({
   }, [catalog.data]);
   const villages = collectVillages(catalog.data.allFamilies, catalog.data.details);
   // Родовые сёла: записи family_details (без скрытых) и сёла из таблиц с дворами по переписям 1863 и 1886.
-  const villageList = villageRows(details?.home_villages ?? [], details?.region, data.censusVillages ?? []);
-  const modest = !cards.length && !data.lineage.root && !villageList.length;
+  // Абзац ниже (abandonedData) нужен и блокам: ущелье села по «Потерянной Осетии» для фамилий с несколькими ущельями.
+  const abandonedData = useQuery(abandonedQuery());
+  const blocks = villageBlocks({
+    homeVillages: details?.home_villages ?? [],
+    region: details?.region,
+    progenitor: details?.progenitor,
+    sources: details?.home_village_sources,
+    table: data.censusVillages ?? [],
+    migrationSummaries: factsOf(data.bookFacts ?? [], "migration").map((fact) => fact.summary),
+    gorgeHint: (name) => (abandonedData.data ? abandonedFor(abandonedData.data, name, null)?.gorge : undefined),
+  });
+  const hasVillages = blocks.origins.length + blocks.moved.length + blocks.named.length + blocks.census.length > 0;
+  const modest = !cards.length && !data.lineage.root && !hasVillages;
   const choose = (value: SurnameTab) => onTab?.(value);
   const documents = cards.filter((card) => card.type === "document");
   const lead = cards[0];
@@ -74,10 +86,46 @@ export function SurnamePage({
 
   // Только точное совпадение названия фамилии по family_key; похожие написания не показываются.
   const monumentData = useQuery(monumentsQuery());
-  // Покинутые сёла («Потерянная Осетия»): родовое селение помечается словом «покинуто».
-  const abandonedData = useQuery(abandonedQuery());
-  const isAbandoned = (raw: string) =>
-    Boolean(abandonedData.data && homePlaces(raw, details?.region ?? "").some((place) => abandonedFor(abandonedData.data, place.name, place.center)));
+  // Покинутые сёла («Потерянная Осетия»): развалины — «покинуто», живое ещё село — «на грани вымирания».
+  const abandonedState = (name: string, gorge: string): string => {
+    if (!abandonedData.data) return "";
+    const hit: AbandonedVillage | null = homePlaces(name, gorge || (details?.region ?? "")).map((place) => abandonedFor(abandonedData.data!, place.name, place.center)).find(Boolean) ?? null;
+    return hit ? (hit.state === "ruins" ? "покинуто" : "на грани вымирания") : "";
+  };
+  const firstMigration = factsOf(data.bookFacts ?? [], "migration");
+  const villageRow = (name: string, gorge: string, lines: string[], credits: Credit[], key: string) => {
+    const village = villageByName(villages, name, gorge);
+    const state = abandonedState(name, gorge);
+    const copy = (
+      <>
+        <MapPin />
+        <span className="list-copy">
+          <strong>
+            {name}
+            {state && <span className="village-abandoned">{state}</span>}
+          </strong>
+          {lines.filter(Boolean).map((line) => (
+            <small key={line}>{line}</small>
+          ))}
+          {credits.length > 0 && <small className="village-credit">{credits.map((credit) => credit.text).join("; ")}</small>}
+        </span>
+        {village && <ChevronRight />}
+      </>
+    );
+    return village ? (
+      <Link key={key} className="app-list-row" to="/village/$slug" params={{ slug: village.slug }}>
+        {copy}
+      </Link>
+    ) : (
+      <div key={key} className="app-list-row">
+        {copy}
+      </div>
+    );
+  };
+  const originRows = (item: OriginItem, index: number) =>
+    item.steps.map((step, i) =>
+      villageRow(step.name, step.gorge, [step.gorge, i === item.steps.length - 1 ? item.about : "", inCensus(step.census)], step.credits, `${index}-${i}-${step.name}`),
+    );
   const monuments = monumentData.data ? monumentsOfFamily(monumentData.data, family, familiesByKey(catalog.data.allFamilies)) : [];
   const bookFacts = data.bookFacts ?? [];
   const bookMonuments = factsOf(bookFacts, "monument");
@@ -180,12 +228,16 @@ export function SurnamePage({
           </section>}
           {/* Полная схема рода — только во вкладке «Родословная»; здесь анонс со ссылкой. */}
           <RodoslovnayaTeaser storyLabel={modest ? "Рассказать историю рода" : undefined} familyId={family.id} familyName={family.name} lineage={data.lineage} places={places} related={data.relatedLinks.map((item) => item.name)} onOpen={() => choose("tree")} />
-          {(villageList.length > 0 || documents.length > 0 || cards.length > 0) && <div className="app-list overview-links">
-            {villageList.length > 0 && <Button variant="ghost" className="app-list-row" onClick={() => choose("villages")}>
+          {(hasVillages || documents.length > 0 || cards.length > 0) && <div className="app-list overview-links">
+            {hasVillages && <Button variant="ghost" className="app-list-row" onClick={() => choose("villages")}>
               <MapPin />
               <span className="list-copy">
-                <strong>Основные селения</strong>
-                <small>{villageList.map((row) => [homeLabel(row.name), isAbandoned(row.name) ? "покинуто" : "", censusShort(row.census)].filter(Boolean).join(", ")).join(" · ")}</small>
+                <strong>{blocks.origins.length ? "Родовое село" : "Основные селения"}</strong>
+                <small>
+                  {blocks.origins.length
+                    ? blocks.origins.flatMap((item) => item.steps.map((step) => [step.name, abandonedState(step.name, step.gorge)].filter(Boolean).join(", "))).join(blocks.chain || (blocks.origins.length === 1 && blocks.origins[0]!.steps.length > 1) ? " → " : " · ")
+                    : [...blocks.moved.flatMap((item) => item.steps.map((step) => step.name)), ...blocks.census.slice(0, 3).map((row) => `${row.name}, ${censusShort(row.census)}`)].join(" · ")}
+                </small>
               </span>
               <ChevronRight />
             </Button>}
@@ -269,41 +321,52 @@ export function SurnamePage({
       )}
       {tab === "tree" && <RodoslovnayaTab familyId={family.id} familySlug={family.slug} familyName={family.name} progenitor={details?.progenitor} lineage={data.lineage} places={places} related={branches} />}
       {tab === "villages" && (
-        <section className="surname-section">
-          <h2 className="section-title">Родовые сёла</h2>
-          <div className="app-list">
-            {villageList.map((row) => {
-              const { name } = row;
-              const village = villageByName(villages, name, row.region ?? "");
-              const census = censusText(row.census);
-              const note = [row.region, row.asInCensus ? "название как в переписи" : "", census].filter(Boolean).join(" · ");
-              const copy = (
+        <div className="surname-villages">
+          {blocks.origins.length > 0 && (
+            <section className="surname-section village-block village-block-origin">
+              <h2 className="section-title">Родовое село</h2>
+              {/* Крупная цепочка — только если она одна на весь род (Ксурт → Тли, Луар → Тли). */}
+              {(blocks.chain || (blocks.origins.length === 1 && blocks.origins[0]!.steps.length > 1)) && (
+                <p className="village-chain">
+                  {(blocks.chain ? blocks.origins.map((item) => item.steps[0]!.name) : blocks.origins[0]!.steps.map((step) => step.name)).join(" → ")}
+                  <small>по преданию, в порядке переселения</small>
+                </p>
+              )}
+              <div className="app-list">
+                {blocks.origins.flatMap((item, index) => [
+                  // Цепочка среди нескольких родовых сёл: подпись над её сёлами.
+                  !blocks.chain && blocks.origins.length > 1 && item.steps.length > 1 ? (
+                    <p key={`chain-${index}`} className="village-chain-mini">
+                      {item.steps.map((step) => step.name).join(" → ")} · по преданию, в порядке переселения
+                    </p>
+                  ) : null,
+                  ...originRows(item, index),
+                ])}
+              </div>
+            </section>
+          )}
+          {(blocks.moved.length > 0 || firstMigration.length > 0 || blocks.named.length > 0) && (
+            <section className="surname-section village-block">
+              <h2 className="section-title">Переселения</h2>
+              {blocks.moved.length > 0 && <div className="app-list">{blocks.moved.flatMap((item, index) => originRows(item, 100 + index))}</div>}
+              {firstMigration.length > 0 && <BookFactList facts={firstMigration} />}
+              {blocks.named.length > 0 && (
                 <>
-                  <MapPin />
-                  <span className="list-copy">
-                    <strong>
-                      {homeLabel(name)}
-                      {isAbandoned(name) && <span className="village-abandoned">покинуто</span>}
-                    </strong>
-                    {note && <small>{note}</small>}
-                  </span>
-                  <ChevronRight />
+                  <h3 className="village-subtitle">Также названы в источниках</h3>
+                  <div className="app-list">{blocks.named.map((v) => villageRow(v.name, "", [inCensus(v.census)], v.credits, `named-${v.name}`))}</div>
                 </>
-              );
-              return village ? (
-                <Link key={name} className="app-list-row" to="/village/$slug" params={{ slug: village.slug }}>
-                  {copy}
-                </Link>
-              ) : (
-                <div key={name} className="app-list-row">
-                  {copy}
-                </div>
-              );
-            })}
-          </div>
-          {villageList.some((row) => row.census.length) && <p className="surname-note">Число дворов по посемейным спискам 1886 года и именному списку 1863 года; имён людей из переписей на сайте нет.</p>}
-          {!villageList.length && empty}
-        </section>
+              )}
+            </section>
+          )}
+          {blocks.census.length > 0 && (
+            <section className="surname-section village-block">
+              <h2 className="section-title">По переписям 1863 и 1886 годов</h2>
+              <div className="app-list">{blocks.census.map((row) => villageRow(row.name, "", censusLines(row.census), row.credits ?? [], `census-${row.name}`))}</div>
+              <p className="surname-note">Число дворов по посемейным спискам 1886 года и именному списку 1863 года; имён людей из переписей на сайте нет.</p>
+            </section>
+          )}
+          {!hasVillages && <section className="surname-section">{empty}</section>}
+        </div>
       )}
       {tab === "sources" && (
         <section className="surname-section" id="surname-sources">
