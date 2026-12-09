@@ -16,7 +16,7 @@ import { Toaster } from "@/components/ui/sonner";
 
 import appCss from "../styles.css?url";
 import { SiteHeader, SiteFooter,BottomNavigation } from "@/components/ironkarta/site-shell";
-import panorama from "@/assets/caucasus-panorama.jpg";
+import panorama from "@/assets/caucasus-panorama.webp";
 import { reportLovableError } from "../lib/lovable-error-reporting";
 import { installChunkReload, isChunkLoadError, STALE_ASSET_GUARD_SCRIPT } from "@/lib/chunk-reload";
 import { ChunkReloadNotice } from "@/components/ironkarta/chunk-reload-notice";

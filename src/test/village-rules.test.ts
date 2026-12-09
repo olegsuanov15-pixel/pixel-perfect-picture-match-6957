@@ -40,3 +40,16 @@ describe("collectVillages", () => {
     expect(movedVillage(villages, "тли-мамисонское-ущелье-где-жили-суановы")?.slug).toBe("тли");
   });
 });
+
+describe("homeLabel", () => {
+  it("drops the explanation after a dash and keeps the gorge", async () => {
+    const { homeLabel } = await import("@/lib/villages");
+    expect(homeLabel("Тли (Мамисонское ущелье) — где жили Суановы")).toBe("Тли (Мамисонское ущелье)");
+    expect(homeLabel("Ксурт — село четырёх братьев-предков")).toBe("Ксурт");
+    expect(homeLabel("Верхний и Нижний Сба")).toBe("Верхний и Нижний Сба");
+  });
+  it("finds the page of a whole family record", () => {
+    const villages = collectVillages(families, [{ family_id: "1", home_villages: ["Тли (Мамисонское ущелье) — где жили Суановы"], region: "" }]);
+    expect(villageByName(villages, "Тли (Мамисонское ущелье) — где жили Суановы")?.slug).toBe("тли");
+  });
+});

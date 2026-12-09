@@ -1,4 +1,4 @@
-import panorama from '@/assets/caucasus-panorama.jpg';
+import panorama from '@/assets/caucasus-panorama.webp';
 import { Link } from "@tanstack/react-router";
 import { Heart, ArrowUpRight } from "lucide-react";
 import { AccountMenu } from "./account-menu";

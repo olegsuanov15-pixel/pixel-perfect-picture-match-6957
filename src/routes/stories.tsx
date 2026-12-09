@@ -9,7 +9,7 @@ import { LandscapeHero } from "@/components/ironkarta/landscape-hero";
 import { StorySubmission } from "@/components/ironkarta/story-submission";
 import { pageHead } from "@/data/demo";
 import { Button } from "@/components/ui/button";
-import panorama from "@/assets/caucasus-panorama.jpg";
+import panorama from "@/assets/caucasus-panorama.webp";
 
 type StoryTab = "feed" | "families" | "archive";
 

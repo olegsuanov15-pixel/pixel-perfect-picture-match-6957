@@ -10,7 +10,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { Button } from "@/components/ui/button";
 import { catalogQuery, familyQuery } from "@/lib/catalog-query";
 import { groupedCities, sourceKind } from "@/lib/surname-rules";
-import { collectVillages, villageByName } from "@/lib/villages";
+import { collectVillages, homeLabel, villageByName } from "@/lib/villages";
 import { homePlaces } from "@/data/village-places";
 import { abandonedFor, abandonedQuery } from "@/lib/abandoned";
 import { LandscapeHero } from "./landscape-hero";
@@ -180,7 +180,7 @@ export function SurnamePage({
               <MapPin />
               <span className="list-copy">
                 <strong>Основные селения</strong>
-                <small>{villageList.map((row) => [row.name, isAbandoned(row.name) ? "покинуто" : "", censusShort(row.census)].filter(Boolean).join(", ")).join(" · ")}</small>
+                <small>{villageList.map((row) => [homeLabel(row.name), isAbandoned(row.name) ? "покинуто" : "", censusShort(row.census)].filter(Boolean).join(", ")).join(" · ")}</small>
               </span>
               <ChevronRight />
             </Button>}
@@ -273,7 +273,7 @@ export function SurnamePage({
                   <MapPin />
                   <span className="list-copy">
                     <strong>
-                      {name}
+                      {homeLabel(name)}
                       {isAbandoned(name) && <span className="village-abandoned">покинуто</span>}
                     </strong>
                     {note && <small>{note}</small>}

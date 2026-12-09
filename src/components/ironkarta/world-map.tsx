@@ -28,7 +28,9 @@ const IK = {
   accent: "#8B1E24",
 };
 
-const LABEL = ["coalesce", ["get", "name:ru"], ["get", "name"]];
+// Подписи карты по-русски, иначе латиницей: местное письмо (грузинское, арабское, деванагари…) тянуло
+// десятки файлов шрифтов на телефоне (задание 9.12, п. 5). Местное название только если нет ни того, ни другого.
+const LABEL = ["coalesce", ["get", "name:ru"], ["get", "name:latin"], ["get", "name"]];
 const STYLE = "https://tiles.openfreemap.org/styles/positron";
 
 export type MapPoint = {
