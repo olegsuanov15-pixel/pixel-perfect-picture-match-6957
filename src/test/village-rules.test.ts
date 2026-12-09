@@ -53,3 +53,19 @@ describe("homeLabel", () => {
     expect(villageByName(villages, "Тли (Мамисонское ущелье) — где жили Суановы")?.slug).toBe("тли");
   });
 });
+
+describe("namesakes that are one village", () => {
+  it("joins Tsagat Lamardon of the Dargavs basin with the Gizeldon one and moves the old addresses", async () => {
+    const { movedVillage } = await import("@/lib/villages");
+    const villages = collectVillages(families, [
+      { family_id: "1", home_villages: ["Цагат Ламардон (Гизельдонское ущелье, Тагаурское общество)"], region: "Гизельдонское ущелье" },
+      { family_id: "2", home_villages: ["Цагат Ламардон"], region: "Даргавское ущелье" },
+    ]);
+    const tsagat = villages.filter((village) => village.name === "Цагат Ламардон");
+    expect(tsagat).toHaveLength(1);
+    expect(tsagat[0]!.slug).toBe("цагат-ламардон");
+    expect(tsagat[0]!.families).toHaveLength(2);
+    expect(movedVillage(villages, "цагат-ламардон-даргавское-ущелье")?.slug).toBe("цагат-ламардон");
+    expect(movedVillage(villages, "цагат-ламардон-гизельдонское-ущелье")?.slug).toBe("цагат-ламардон");
+  });
+});

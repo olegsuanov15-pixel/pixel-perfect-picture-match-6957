@@ -2282,3 +2282,6 @@ button.rodo-teaser:focus-visible { outline: 2px solid #8E2A25; outline-offset: 3
 /* Карта фамилии до загрузки: та же высота, чтобы страница не прыгала. */
 .surname-map:empty { width: 100%; max-width: 700px; height: 350px; border-radius: 14px; background: var(--paper); }
 @media (max-width: 700px) { .surname-map:empty { height: 250px; } }
+
+/* Отдельная ветвь рода на схеме (дигорские Абаевы): подпись над схемой. */
+.rodo-branch-note { margin: 8px 0 12px; font-size: 13px; line-height: 1.5; color: var(--muted-foreground); }

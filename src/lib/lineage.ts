@@ -14,6 +14,8 @@ export type LineageClaim = {
   source_document_id?: string | null;
   quote: string;
   page: string | null;
+  /** Пометка редактора. «ветвь: дигорские Абаевы» — связь отдельной ветви рода (см. buildLineage). */
+  reason?: string | null;
 };
 /** Связь «ветвь от фамилии», в том числе через предка (`via`): Суановы → Загой → Дзагоевы. */
 type ChainEdge = LineageClaim & { via?: string; tie?: LineageClaim[] };
@@ -46,6 +48,8 @@ export type LineageVersion = {
   basis?: { source: string; page: string | null };
   /** Версия по семейному преданию (самое низкое доверие): только на схеме, анонс собирается без неё. */
   tradition?: boolean;
+  /** Отдельная ветвь рода («дигорские Абаевы»): своя версия с подписью, без утверждения родства, не в анонсе. */
+  branch?: string;
 };
 /** `root` is the tree, or the first version; `versions` lists every version when there are two or more. */
 export type Lineage = { root: LineageNode | null; versions: LineageVersion[] };
@@ -761,6 +765,25 @@ export function buildLineage(
 ): Lineage {
   const cardById = new Map(cards.map((card) => [card.id, card]));
   const titleOf = (claim: LineageClaim) => cardById.get(claim.source_card_id ?? claim.source_document_id ?? "")?.source_title ?? "";
+  // Отдельная ветвь рода (решение владельца 9.12.2026: дигорские Абаевы от Баслука): связь с пометкой
+  // «ветвь: …» идёт своей версией с подписью, родство с остальной фамилией не утверждается, в анонс не попадает.
+  const branchOf = (claim: LineageClaim) => claim.reason?.match(/^ветвь:\s*(.+)$/i)?.[1]?.trim() ?? null;
+  const branchClaims = claims.filter((claim) => claim.subject_family_id === familyId && branchOf(claim));
+  if (branchClaims.length) {
+    const rest = buildLineage(familyId, claims.filter((claim) => !branchClaims.includes(claim)), ancestors, families, cards);
+    const branches = [...new Set(branchClaims.map((claim) => branchOf(claim)!))].flatMap((name) => {
+      const own = branchClaims.filter((claim) => branchOf(claim) === name);
+      const built = buildBooks(familyId, own, ancestors, families, cards);
+      const root = built.versions[0]?.root ?? built.root;
+      if (!root) return [];
+      const source = titleOf(own[0]!);
+      const page = own[0]!.page;
+      return [{ label: name, root, branch: name, basis: { source, page } } as LineageVersion];
+    });
+    const restVersions: LineageVersion[] = rest.versions.length ? rest.versions : rest.root ? [{ label: "", root: rest.root }] : [];
+    if (!branches.length) return rest;
+    return { root: rest.root, versions: [...restVersions, ...branches] };
+  }
   const tradition = claims.filter((claim) => sourceTrust(titleOf(claim)) === TRUST_TRADITION);
   if (!tradition.length) return buildBooks(familyId, claims, ancestors, families, cards);
   const books = claims.filter((claim) => !tradition.includes(claim));
