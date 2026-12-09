@@ -24,6 +24,8 @@ import { BookmarkButton } from "./bookmark-button";
 import { NotablePeople } from "./notable-people";
 import { NOTABLE_SOURCES, notableRows } from "@/lib/notable";
 import { pageSources } from "@/lib/page-sources";
+import { factsOf } from "@/lib/book-facts";
+import { BookFactList, BookFactSection } from "./book-facts";
 import { familiesByKey, MONUMENT_KIND_LABEL, monumentPointId, monumentsOfFamily, monumentsQuery, monumentStatus } from "@/lib/monuments";
 
 export type SurnameTab = "overview" | "tree" | "villages" | "sources";
@@ -77,7 +79,10 @@ export function SurnamePage({
   const isAbandoned = (raw: string) =>
     Boolean(abandonedData.data && homePlaces(raw, details?.region ?? "").some((place) => abandonedFor(abandonedData.data, place.name, place.center)));
   const monuments = monumentData.data ? monumentsOfFamily(monumentData.data, family, familiesByKey(catalog.data.allFamilies)) : [];
+  const bookFacts = data.bookFacts ?? [];
+  const bookMonuments = factsOf(bookFacts, "monument");
   const pageSourceList = pageSources({
+    facts: bookFacts,
     cards,
     lineage: data.lineage,
     related: data.relatedLinks,
@@ -201,10 +206,10 @@ export function SurnamePage({
               <ChevronRight />
             </Button>}
           </div>}
-          {monuments.length > 0 && (
+          {(monuments.length > 0 || bookMonuments.length > 0) && (
             <section className="surname-section family-monuments">
               <h2 className="section-title">Памятники рода</h2>
-              <div className="app-list">
+              {monuments.length > 0 && <><div className="app-list">
                 {monuments.map((item) => (
                   <Link key={item.id} className="app-list-row" to="/" search={{ mode: "monuments", point: monumentPointId(item) }}>
                     <Landmark />
@@ -225,9 +230,12 @@ export function SurnamePage({
                 <a href="https://lostosetia.ru/" target="_blank" rel="noreferrer">
                   «Потерянной Осетии»
                 </a>
-              </p>
+              </p></>}
+              {bookMonuments.length > 0 && <BookFactList facts={bookMonuments} />}
             </section>
           )}
+          <BookFactSection title="Переселения" facts={factsOf(bookFacts, "migration")} />
+          <BookFactSection title="События" facts={factsOf(bookFacts, "event")} />
           <NotablePeople rows={notableRows(data.notable ?? [])} />
           <section className="surname-section">
             <h2 className="section-title">{family.name} на карте</h2>
