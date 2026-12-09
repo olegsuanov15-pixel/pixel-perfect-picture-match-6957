@@ -24,7 +24,7 @@ export const BOOK_FACT_TITLE: Record<BookFactKind, string> = {
   migration: "Переселения",
   event: "События",
   monument: "Памятники рода",
-  village: "Места",
+  village: "Места рода",
 };
 
 /** Переносы набора: строчная буква, дефис, пробел или конец строки, строчная буква. */
@@ -50,8 +50,28 @@ export function factsOf(facts: BookFact[], kind: BookFactKind) {
   return facts.filter((fact) => fact.kind === kind);
 }
 
+/** Названия села у факта: как в книге и русская форма в кавычках («Гуыбатыхъæу «Губатикау»» → оба). */
+export function factVillageNames(raw: string | null) {
+  if (!raw) return [];
+  const inner = [...raw.matchAll(/«([^»]+)»|\(([^)]+)\)/g)].map((m) => (m[1] ?? m[2])!.trim());
+  const outer = raw.replace(/«[^»]*»/g, "").replace(/\s*\([^)]*\)/g, "").trim();
+  return [...new Set([outer, ...inner].filter(Boolean))];
+}
+
 /** Факт о месте или памятнике на странице села: фамилия этого села и сверенное название села. */
-export function villageFacts(facts: BookFact[], familyIds: Set<string>, villageKey: (name: string) => string, name: string) {
-  const key = villageKey(name);
-  return facts.filter((fact) => familyIds.has(fact.family_id) && fact.village && villageKey(fact.village) === key);
+export function villageFacts(facts: BookFact[], familyIds: Set<string>, villageKey: (name: string) => string, ...names: string[]) {
+  const keys = new Set(names.map(villageKey));
+  return uniqueQuotes(facts.filter((fact) => familyIds.has(fact.family_id) && factVillageNames(fact.village).some((name) => keys.has(villageKey(name)))));
+}
+
+/** Одна цитата у нескольких фамилий села показывается один раз; цитата, целиком входящая в другую, не повторяется. */
+export function uniqueQuotes(facts: BookFact[]) {
+  const flat = (text: string) => cleanQuote(text).toLocaleLowerCase("ru").replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+  const kept: { fact: BookFact; text: string }[] = [];
+  for (const fact of [...facts].sort((a, b) => b.quote.length - a.quote.length)) {
+    const text = flat(fact.quote);
+    if (!kept.some((item) => item.text.includes(text))) kept.push({ fact, text });
+  }
+  const order = new Map(facts.map((fact, index) => [fact.id, index]));
+  return kept.map((item) => item.fact).sort((a, b) => order.get(a.id)! - order.get(b.id)!);
 }

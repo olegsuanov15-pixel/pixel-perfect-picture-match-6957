@@ -121,3 +121,14 @@ export const getFamily = createServerFn({ method: "GET" })
     const relatedLinks=relatedFamilies(family.id,claims.data,related.data,[...(claimCards.data??[]),...bookSources]);
     return {family,cards:cards.data,details:visibleVillages(family.id,details.data),censusVillages:tableVillages.error?[]:withoutHeadings(tableVillages.data??[]),related:related.data,notable:notable.data,bookFacts:bookFacts.error?[]:(bookFacts.data??[]),lineage,relatedLinks,histories:sourcedHistories(historyResponse.data),marks:publicMarks(response.data).filter(m=>m.family_id===family.id)};
   });
+
+// Факты из книг для страницы села: только опубликованные, по фамилиям села (узкая функция public_book_facts).
+export const getVillageFacts = createServerFn({ method: "GET" })
+  .inputValidator((input: unknown) => z.object({ familyIds: z.array(z.string().uuid()).max(300) }).parse(input))
+  .handler(async ({ data }) => {
+    if (!data.familyIds.length) return [] as BookFact[];
+    const { publicDatabase } = await import("./catalog.server");
+    const db = publicDatabase();
+    const response = await (db.rpc as unknown as (fn: string, args: object) => PromiseLike<{ data: BookFact[] | null; error: unknown }>)("public_book_facts", { _family_ids: data.familyIds });
+    return response.error ? [] : (response.data ?? []);
+  });

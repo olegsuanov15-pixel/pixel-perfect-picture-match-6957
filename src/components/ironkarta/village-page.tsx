@@ -10,6 +10,10 @@ import { WorldMap, type MapPoint } from "./world-map";
 import { placeFocus, villageCenter } from "@/data/village-places";
 import type { VillageRecord } from "@/lib/villages";
 import { MONUMENT_KIND_LABEL, monumentsQuery, monumentUrl, villageMonumentGroups } from "@/lib/monuments";
+import { getVillageFacts } from "@/lib/catalog.functions";
+import { factsOf, villageFacts } from "@/lib/book-facts";
+import { placeKey } from "@/lib/villages";
+import { BookFactList, BookFactSection } from "./book-facts";
 
 export type VillageTab = "overview" | "history" | "families" | "photos" | "sources";
 
@@ -42,6 +46,15 @@ export function VillagePage({
   const history = ownCards.filter((card) => card.type === "legend" || card.type === "version");
   const sources = ownCards.filter((card) => card.source_title || card.type === "document");
   const place = villageCenter(village.name, village.region);
+  // Памятники и места из книг (Тменов, Цагаева, сверены со сканом): фамилии этого села, название села из цитаты.
+  const familyList = village.families.map((family) => family.id).sort();
+  const factsData = useQuery({
+    queryKey: ["village-facts", familyList.join(",")],
+    queryFn: () => getVillageFacts({ data: { familyIds: familyList.slice(0, 300) } }),
+    enabled: familyList.length > 0,
+  });
+  const ownFacts = villageFacts(factsData.data ?? [], familyIds, placeKey, village.name, village.title);
+  const factMonuments = factsOf(ownFacts, "monument");
   const monumentGroups = villageMonumentGroups(useQuery(monumentsQuery()).data ?? [], village.name, village.region);
   const point: MapPoint | null = place
     ? {
@@ -133,7 +146,7 @@ export function VillagePage({
               <ChevronRight />
             </Button>
           </div>
-          {monumentGroups.length > 0 && (
+          {(monumentGroups.length > 0 || factMonuments.length > 0) && (
             <section className="surname-section">
               <h2 className="section-title">Памятники селения</h2>
               {monumentGroups.map((group) => (
@@ -153,9 +166,11 @@ export function VillagePage({
                   </div>
                 </div>
               ))}
-              <p className="village-monuments-note">В пределах 1 км от точки селения, по данным «Потерянной Осетии»</p>
+              {monumentGroups.length > 0 && <p className="village-monuments-note">В пределах 1 км от точки селения, по данным «Потерянной Осетии»</p>}
+              {factMonuments.length > 0 && <BookFactList facts={factMonuments} />}
             </section>
           )}
+          <BookFactSection title="Места" facts={factsOf(ownFacts, "village")} />
           {point && place && (
             <section className="surname-section">
               <h2 className="section-title">{village.name} на карте</h2>
