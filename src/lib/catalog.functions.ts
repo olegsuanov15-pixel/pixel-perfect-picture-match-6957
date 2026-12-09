@@ -95,7 +95,7 @@ export const getFamily = createServerFn({ method: "GET" })
       db.from('surname_cards').select('id,family_id,type,title,summary,source_title,source_url,sort_order,status,origin').eq('family_id',family.id).eq('status','published').order('sort_order').order('created_at'),
       db.from('family_details').select('home_villages,home_village_sources,region,related_family_ids,related_family_names,progenitor').eq('family_id',family.id).maybeSingle(),
       allRows((a,b)=>db.from('families').select('id,name,slug,aliases,is_stub').order('name').order('id').range(a,b)),
-      allRows((a,b)=>db.from('lineage_claims').select('id,relation,subject_family_id,subject_ancestor_id,object_family_id,object_ancestor_id,source_card_id,source_document_id,quote,page').eq('status','approved').order('id').range(a,b)),
+      allRows((a,b)=>db.from('lineage_claims').select('id,relation,subject_family_id,subject_ancestor_id,object_family_id,object_ancestor_id,source_card_id,source_document_id,quote,page,reason').eq('status','approved').order('id').range(a,b)),
       allRows((a,b)=>db.from('ancestors').select('id,name,village').order('id').range(a,b)),
       // Сёла из таблиц: узкая функция, таблицы сёл закрыты (миграция 20261208200000). Типы базы не перегенерированы.
       (db.rpc as unknown as (fn:string,args:object)=>PromiseLike<{data:CensusVillage[]|null;error:unknown}>)('public_family_villages',{_family_id:family.id}),

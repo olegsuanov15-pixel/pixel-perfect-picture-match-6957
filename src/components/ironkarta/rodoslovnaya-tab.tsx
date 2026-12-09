@@ -909,7 +909,13 @@ function versionLabel(
   root: LineageNode,
   all: LineageNode[] = [root],
   basis?: { source: string; page: string | null },
+  branch?: string,
 ) {
+  // Отдельная ветвь рода: «Дигорские Абаевы · Гутнов, с. 10», без номера версии.
+  if (branch) {
+    const page = basis?.page ? `, с. ${basis.page}` : "";
+    return `${branch[0]!.toLocaleUpperCase("ru")}${branch.slice(1)}${basis?.source ? ` · ${shortSource(basis.source)}${page}` : ""}`;
+  }
   if (basis?.source) return `Версия ${index + 1} · ${shortSource(basis.source)}${basis.page ? `, с. ${basis.page}` : ""}`;
   const parts = (node: LineageNode) => {
     const up = (item: LineageNode) => pathToCurrent(item).reverse();
@@ -1095,7 +1101,9 @@ export function RodoslovnayaTeaser({
   onOpen: () => void;
 }) {
   const known = useKnownPlaces(places);
-  const root = lineage.versions[0]?.root ?? lineage.root;
+  // Анонс без отдельных ветвей рода (дигорские Абаевы): их родство с фамилией не утверждается.
+  const mainVersions = lineage.versions.filter((item) => !item.branch);
+  const root = lineage.versions.length ? (mainVersions[0]?.root ?? null) : lineage.root;
   const tree = useMemo(
     () => (root ? rodoTree(root, places, null, known) : null),
     [root, places, known],
@@ -1127,7 +1135,7 @@ export function RodoslovnayaTeaser({
     );
   // Несколько версий с разными предками: в анонсе каждый предок назван первым.
   // Версия по семейному преданию только на схеме: анонс собирается по книгам (решение владельца 9.12.2026).
-  const bookVersions = lineage.versions.filter((item) => !item.tradition);
+  const bookVersions = mainVersions.filter((item) => !item.tradition);
   const summary = bookVersions.length > 1
     ? versionsTeaser(bookVersions.map((item) => rodoTree(item.root, places, null, known)))
     : teaserSummary(tree);
@@ -1299,10 +1307,16 @@ export function RodoslovnayaTab({
               aria-pressed={index === version}
               onClick={() => setVersion(index)}
             >
-              {versionLabel(index, item.root, lineage.versions.map((v) => v.root), item.basis)}
+              {versionLabel(index, item.root, lineage.versions.map((v) => v.root), item.basis, item.branch)}
             </button>
           ))}
         </div>
+      )}
+      {lineage.versions[version]?.branch && (
+        <p className="rodo-branch-note">
+          {versionLabel(version, lineage.versions[version]!.root, undefined, lineage.versions[version]!.basis, lineage.versions[version]!.branch)}.
+          Это отдельная линия: родство с другими линиями фамилии источник не утверждает.
+        </p>
       )}
 
       <section className="rodo-main">
@@ -1454,7 +1468,7 @@ export function useKabinetRodo({
       : [];
   const root = roots[0] ?? null;
   // Анонс и подпись версии по книгам: версия предания только на схеме.
-  const bookRoots = lineage.versions.length ? lineage.versions.filter((item) => !item.tradition).map((item) => item.root) : roots;
+  const bookRoots = lineage.versions.length ? lineage.versions.filter((item) => !item.tradition && !item.branch).map((item) => item.root) : roots;
   const baseTree = useMemo(() => (root ? rodoTree(root, places, null, known) : null), [root, places, known]);
   const founderName =
     baseTree?.mainAncestor ??

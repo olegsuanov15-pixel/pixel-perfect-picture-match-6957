@@ -378,3 +378,27 @@ describe("versions of kinship between ancestors", () => {
     expect(buildLineage("daur", l4, a4, f4, c4).versions.some((v) => v.tradition)).toBe(true);
   });
 });
+
+describe("separate branch of a family (decision of 9 Dec 2026: Digor Abaevs from Basluk)", () => {
+  it("shows the branch as its own labelled version and keeps the main line first", () => {
+    const fams = [...families, { id: "abae", name: "Абаевы", slug: "abaevy" }];
+    const ancs = [...ancestors, { id: "a-agu", name: "Агуз", village: null }, { id: "a-bas", name: "Баслук", village: null }];
+    const main = claim("descends_from", ["f", "abae"], ["a", "a-agu"]);
+    const branch = { ...claim("descends_from", ["f", "abae"], ["a", "a-bas"]), page: "10", reason: "ветвь: дигорские Абаевы" };
+    const lineage = buildLineage("abae", [main, branch], ancs, fams, cards);
+    expect(lineage.versions).toHaveLength(2);
+    expect(lineage.versions[0]!.branch).toBeUndefined();
+    expect(lineage.versions[0]!.root.name).toBe("Агуз");
+    expect(lineage.versions[1]!.branch).toBe("дигорские Абаевы");
+    expect(lineage.versions[1]!.root.name).toBe("Баслук");
+    expect(lineage.versions[1]!.basis?.page).toBe("10");
+  });
+  it("shows only the branch when the family has no other line", () => {
+    const fams = [...families, { id: "abae", name: "Абаевы", slug: "abaevy" }];
+    const ancs = [...ancestors, { id: "a-bas", name: "Баслук", village: null }];
+    const branch = { ...claim("descends_from", ["f", "abae"], ["a", "a-bas"]), reason: "ветвь: дигорские Абаевы" };
+    const lineage = buildLineage("abae", [branch], ancs, fams, cards);
+    expect(lineage.versions).toHaveLength(1);
+    expect(lineage.versions[0]!.branch).toBe("дигорские Абаевы");
+  });
+});

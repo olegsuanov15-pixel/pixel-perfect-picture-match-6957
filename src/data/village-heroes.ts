@@ -1,3 +1,7 @@
+import dagomWide from "@/assets/villages/dagom-1920.webp";
+import dagomNarrow from "@/assets/villages/dagom-780.webp";
+import tsagatWide from "@/assets/villages/tsagat-lamardon-1920.webp";
+import tsagatNarrow from "@/assets/villages/tsagat-lamardon-780.webp";
 import arkhonWide from "@/assets/villages/arkhon-1920.webp";
 import arkhonNarrow from "@/assets/villages/arkhon-780.webp";
 import dzhimiWide from "@/assets/villages/dzhimi-1920.webp";
@@ -15,11 +19,14 @@ import type { HeroImage } from "@/components/ironkarta/landscape-hero";
 /**
  * Свои шапки сёл (решение владельца 9.12.2026, docs/zadaniya/shapki/README.md): акварель 1920x640 для 1440,
  * обрезка 780x520 по главному месту картинки для 390, webp. Подписи про фото нет ни у одного села.
- * Ключ — адрес страницы села, а не название: у тёзок (Дагом, Цагат Ламардон) шапка не ставится,
- * пока владелец не скажет, какое это село (docs/voprosy-olegu.md). Клиат и Андиатикау ждут страницы.
+ * Ключ — адрес страницы села, а не название, чтобы тёзки не получили чужую шапку. Дагом: страница
+ * «Дагом (Алагирское общество)», единственная тёзка с обществом в скобках (решение владельца 9.12, вечер).
+ * Клиат и Андиатикау пропущены (нет страниц).
  */
 const HEROES: Record<string, HeroImage> = {
   архон: { wide: arkhonWide, narrow: arkhonNarrow, alt: "Архон, башни и дома на склоне, акварель" },
+  "дагом-алагирское-общество": { wide: dagomWide, narrow: dagomNarrow, alt: "Дагом, акварель" },
+  "цагат-ламардон": { wide: tsagatWide, narrow: tsagatNarrow, alt: "Цагат Ламардон, акварель" },
   галиат: { wide: galiatWide, narrow: galiatNarrow, alt: "Галиат, башня и развалины на склоне, акварель" },
   джими: { wide: dzhimiWide, narrow: dzhimiNarrow, alt: "Джими, башня у дороги в долине, акварель" },
   калак: { wide: kalakWide, narrow: kalakNarrow, alt: "Калак в Мамисонском ущелье, развалины у ручья, акварель" },

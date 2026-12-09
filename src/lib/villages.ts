@@ -150,7 +150,12 @@ export function findVillage(villages: VillageRecord[], slug: string) {
 
 /** Страница, на которую ведёт старый адрес села (301). */
 export function movedVillage(villages: VillageRecord[], slug: string) {
-  return villages.find((village) => village.legacy.includes(slug)) ?? null;
+  const exact = villages.find((village) => village.legacy.includes(slug));
+  if (exact) return exact;
+  // Адрес тёзки с ущельем («цагат-ламардон-даргавское-ущелье»), а тёзки слились в одну страницу: ведём на неё,
+  // если такая страница одна.
+  const base = villages.filter((village) => slug.startsWith(`${village.slug}-`) && /-(ущелье|общество|район)$/.test(slug));
+  return base.length === 1 ? base[0]! : null;
 }
 
 /**
