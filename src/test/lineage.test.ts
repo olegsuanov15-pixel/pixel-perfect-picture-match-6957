@@ -311,4 +311,25 @@ describe("versions of kinship between ancestors", () => {
     expect(shapes).toContain("Мизур(Кундух(Кундуховы()),Рувасон())");
     expect(shapes).toContain("Мизур(Рувасон(Кундух(Кундуховы())))");
   });
+
+  it("does not move a brother with his own named father under the founder's father", () => {
+    // Сидамон — сын Ос-Багатара; в версии «Габа и его сын Кусагон» он не сын Габы, хотя брат Кусагона.
+    const f3 = [{ id: "koz", name: "Козаевы", slug: "kozaevy" }];
+    const a3 = [
+      { id: "gaba", name: "Габа", village: null },
+      { id: "osb", name: "Ос-Багатар", village: null },
+      { id: "kus", name: "Кусагон", village: null },
+      { id: "sid", name: "Сидамон", village: null },
+    ];
+    const l3 = [
+      claim("descends_from", ["f", "koz"], ["a", "kus"], "gut"),
+      claim("descends_from", ["a", "kus"], ["a", "gaba"], "gut"),
+      claim("descends_from", ["a", "sid"], ["a", "osb"], "gut"),
+      claim("sibling_of", ["a", "sid"], ["a", "kus"], "gut"),
+    ];
+    const lineage = buildLineage("koz", l3, a3, f3, books);
+    const shapes = (lineage.versions.length ? lineage.versions.map((v) => v.root) : [lineage.root]).map((r) => names(r as never));
+    expect(shapes.some((s) => /^Габа\(.*Сидамон/.test(s))).toBe(false);
+    expect(shapes.some((s) => /^Габа\(Кусагон\(Козаевы/.test(s))).toBe(true);
+  });
 });
