@@ -332,4 +332,49 @@ describe("versions of kinship between ancestors", () => {
     expect(shapes.some((s) => /^Габа\(.*Сидамон/.test(s))).toBe(false);
     expect(shapes.some((s) => /^Габа\(Кусагон\(Козаевы/.test(s))).toBe(true);
   });
+
+  it("shows the family tradition only as a later version and never in place of the book", () => {
+    // Гутнов: Суан, Даур, Мисик — братья. Предание Суановых: Суан, Даур, Мальсаг — сыновья Сосмага.
+    const f4 = [
+      { id: "suan", name: "Суановы", slug: "suanovy" },
+      { id: "daur", name: "Дауровы", slug: "daurovy" },
+      { id: "misik", name: "Мисиковы", slug: "misikovy" },
+    ];
+    const a4 = [
+      { id: "a-suan", name: "Суан", village: null },
+      { id: "a-daur", name: "Даур", village: null },
+      { id: "a-misik", name: "Мисик", village: null },
+      { id: "a-sosmag", name: "Сосмаг", village: null },
+      { id: "a-malsag", name: "Мальсаг", village: null },
+    ];
+    const c4 = [
+      ...cards,
+      { id: "arh", type: "legend", source_title: "Воспоминания С. С. Суанова, семейный архив · по семейному преданию Суановых", source_url: "" },
+    ];
+    const l4 = [
+      claim("descends_from", ["f", "suan"], ["a", "a-suan"]),
+      claim("descends_from", ["f", "daur"], ["a", "a-daur"]),
+      claim("descends_from", ["f", "misik"], ["a", "a-misik"]),
+      claim("sibling_of", ["a", "a-daur"], ["a", "a-suan"]),
+      claim("sibling_of", ["a", "a-misik"], ["a", "a-suan"]),
+      claim("descends_from", ["a", "a-suan"], ["a", "a-sosmag"], "arh"),
+      claim("descends_from", ["a", "a-daur"], ["a", "a-sosmag"], "arh"),
+      claim("descends_from", ["a", "a-malsag"], ["a", "a-sosmag"], "arh"),
+      claim("sibling_of", ["a", "a-malsag"], ["a", "a-suan"], "arh"),
+    ];
+    const suan = buildLineage("suan", l4, a4, f4, c4);
+    expect(suan.versions).toHaveLength(2);
+    const [book, told] = suan.versions;
+    expect(book!.tradition).toBeFalsy();
+    expect(names(book!.root as never)).not.toMatch(/Сосмаг|Мальсаг/);
+    expect(names(book!.root as never)).toMatch(/Мисик/);
+    expect(told!.tradition).toBe(true);
+    expect(told!.basis?.source).toBe("по семейному преданию Суановых");
+    expect(names(told!.root as never)).toMatch(/^Сосмаг\(/);
+    expect(names(told!.root as never)).toMatch(/Мальсаг/);
+    expect(names(told!.root as never)).not.toMatch(/Мисик/);
+    // Мисиковы в предании не названы: у них схема только по книге.
+    expect(buildLineage("misik", l4, a4, f4, c4).versions.some((v) => v.tradition)).toBe(false);
+    expect(buildLineage("daur", l4, a4, f4, c4).versions.some((v) => v.tradition)).toBe(true);
+  });
 });
