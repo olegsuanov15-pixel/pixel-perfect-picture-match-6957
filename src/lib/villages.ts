@@ -153,7 +153,19 @@ export function movedVillage(villages: VillageRecord[], slug: string) {
   return villages.find((village) => village.legacy.includes(slug)) ?? null;
 }
 
+/**
+ * Подпись записи родового села без пояснения после тире (правила, п. 7: в интерфейсе без «—»):
+ * «Тли (Мамисонское ущелье) — где жили Суановы» → «Тли (Мамисонское ущелье)».
+ */
+export function homeLabel(raw: string) {
+  return raw.split(/\s[—–]\s/)[0]!.trim();
+}
+
 export function villageByName(villages: VillageRecord[], name: string, region = "") {
+  // Запись фамилии целиком («Тли (Мамисонское ущелье) — где жили Суановы»): страница, собранная из неё.
+  const raw = name.trim();
+  const fromRaw = villages.find((village) => village.raws.includes(raw));
+  if (fromRaw && placeKey(fromRaw.name) !== placeKey(raw)) return fromRaw;
   const key = placeKey(name);
   const regionKey = placeKey(region);
   return (

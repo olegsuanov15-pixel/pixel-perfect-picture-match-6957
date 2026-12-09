@@ -3,7 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { useMemo } from "react";
 import { Lock } from "lucide-react";
-import panorama from "@/assets/caucasus-panorama.jpg";
+import panorama from "@/assets/caucasus-panorama.webp";
 import { Button } from "@/components/ui/button";
 import { useParticipant } from "@/hooks/use-participant";
 import { catalogQuery, familyQuery } from "@/lib/catalog-query";
