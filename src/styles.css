@@ -2285,3 +2285,12 @@ button.rodo-teaser:focus-visible { outline: 2px solid #8E2A25; outline-offset: 3
 
 /* Отдельная ветвь рода на схеме (дигорские Абаевы): подпись над схемой. */
 .rodo-branch-note { margin: 8px 0 12px; font-size: 13px; line-height: 1.5; color: var(--muted-foreground); }
+
+/* Факты из книг (book_facts): переселения, события, памятники рода, места. */
+.book-facts { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 14px; }
+.book-fact { padding: 14px 16px; border-radius: 14px; border: 1px solid var(--border); background: var(--card); min-width: 0; }
+.book-fact-summary { font-size: 14px; line-height: 1.7; margin: 0 0 8px; overflow-wrap: anywhere; }
+.book-fact-quote { margin: 0 0 8px; padding-left: 12px; border-left: 3px solid var(--ik-ochre); font-size: 13px; line-height: 1.7; color: var(--muted-foreground); overflow-wrap: anywhere; }
+.book-fact-source { font-size: 12px; color: var(--muted-foreground); }
+.book-facts-more { margin-top: 8px; }
+.family-monuments .book-facts { margin-top: 12px; }

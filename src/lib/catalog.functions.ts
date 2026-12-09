@@ -1,3 +1,4 @@
+import type { BookFact } from './book-facts';
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { matchesSurname, publicMarks, sourcedHistories } from "./catalog-rules";
@@ -82,7 +83,7 @@ export const getFamily = createServerFn({ method: "GET" })
     if (!familyResponse.data) return null;
     const family = familyResponse.data;
     // Все запросы фамилии сразу, а не по очереди: каждый ждёт ответа базы (страница фамилии грузилась ~2 с).
-    const [historyResponse,response,cards,details,related,claims,ancestors,tableVillages,notable]=await Promise.all([
+    const [historyResponse,response,cards,details,related,claims,ancestors,tableVillages,notable,bookFacts]=await Promise.all([
       db
         .from("family_histories")
         .select(
@@ -102,6 +103,8 @@ export const getFamily = createServerFn({ method: "GET" })
       // Известные представители: только опубликованные (RLS тоже отдаёт только published).
       // Таблица новее сгенерированных типов (types.ts не правим вручную): строки описаны в notable.ts.
       (db as unknown as { from: (t: string) => any }).from('notable_people').select('id,person,years,about,page,source_document_id').eq('family_id',family.id).eq('status','published').order('person') as PromiseLike<{ data: NotablePerson[] | null; error: { message: string } | null }>,
+      // Факты из книг (book_facts, только published): узкая функция, таблица закрыта (миграция 20261210090000).
+      (db.rpc as unknown as (fn:string,args:object)=>PromiseLike<{data:BookFact[]|null;error:unknown}>)('public_book_facts',{_family_ids:[family.id]}),
     ]);
     if (historyResponse.error) throw new Error(historyResponse.error.message);
     if(response.error)throw new Error(response.error.message);
@@ -116,5 +119,5 @@ export const getFamily = createServerFn({ method: "GET" })
     const bookSources=(books.data??[]).map(b=>({id:b.id,type:'book',source_title:b.citation,source_url:b.url}));
     const lineage=buildLineage(family.id,claims.data,ancestors.data,related.data,[...(claimCards.data??[]),...bookSources]);
     const relatedLinks=relatedFamilies(family.id,claims.data,related.data,[...(claimCards.data??[]),...bookSources]);
-    return {family,cards:cards.data,details:visibleVillages(family.id,details.data),censusVillages:tableVillages.error?[]:withoutHeadings(tableVillages.data??[]),related:related.data,notable:notable.data,lineage,relatedLinks,histories:sourcedHistories(historyResponse.data),marks:publicMarks(response.data).filter(m=>m.family_id===family.id)};
+    return {family,cards:cards.data,details:visibleVillages(family.id,details.data),censusVillages:tableVillages.error?[]:withoutHeadings(tableVillages.data??[]),related:related.data,notable:notable.data,bookFacts:bookFacts.error?[]:(bookFacts.data??[]),lineage,relatedLinks,histories:sourcedHistories(historyResponse.data),marks:publicMarks(response.data).filter(m=>m.family_id===family.id)};
   });

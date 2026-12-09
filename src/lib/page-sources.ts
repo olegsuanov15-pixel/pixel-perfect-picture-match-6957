@@ -66,6 +66,8 @@ export type PageSourceInput = {
   notable: { source_document_id: string; page: string }[];
   notableBooks: Record<string, string>;
   monuments: { id: number }[];
+  /** Факты из книг (book_facts): книга и печатная страница. */
+  facts?: { author: string | null; title: string; printed_page: string | null }[];
 };
 
 function walk(node: LineageNode | null, out: Evidence[]) {
@@ -117,6 +119,7 @@ export function pageSources(input: PageSourceInput): PageSourceGroup[] {
     const book = input.notableBooks[person.source_document_id];
     if (book) add(book, [person.page]);
   }
+  for (const fact of input.facts ?? []) add(`${fact.author ?? ""} ${fact.title}`, fact.printed_page ? [fact.printed_page] : []);
   for (const monument of input.monuments) add("Потерянная Осетия", [], `https://lostosetia.ru/object/${monument.id}/`);
 
   return [...groups.values()]
