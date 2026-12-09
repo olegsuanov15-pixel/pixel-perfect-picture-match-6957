@@ -40,7 +40,13 @@ export type LineageNode = {
 };
 /** One reading of the line when the sources give this family several «пошла от» parents. */
 /** `basis` — связь, на которой стоит версия родства (Кундух брат Тулата, Гутнов, с. 302): по ней подпись. */
-export type LineageVersion = { label: string; root: LineageNode; basis?: { source: string; page: string | null } };
+export type LineageVersion = {
+  label: string;
+  root: LineageNode;
+  basis?: { source: string; page: string | null };
+  /** Версия по семейному преданию (самое низкое доверие): только на схеме, анонс собирается без неё. */
+  tradition?: boolean;
+};
 /** `root` is the tree, or the first version; `versions` lists every version when there are two or more. */
 export type Lineage = { root: LineageNode | null; versions: LineageVersion[] };
 
@@ -60,12 +66,15 @@ const MAX_DEPTH = 8;
 const TRUST_DOCUMENT = 0;
 const TRUST_LINEAGE_BOOK = 0.5;
 const TRUST_MONOGRAPH = 1;
+/** Семейный архив, предание (решение владельца 9.12.2026): ниже любой книги и сайта, всегда следующей версией. */
+const TRUST_TRADITION = 2;
 /**
  * Документы XIX века (Марзоев «Фамилии Осетии» публикует прошения и родословные росписи) выше монографий.
  * Родословная одного рода по документам («Тагаурские князья» Марзоева) выше общей монографии
  * (решение владельца 8.12.2026: Кундух «сын Тулата» по «Тагаурским князьям» — основная версия, «брат» у Гутнова — вторая).
  */
 export function sourceTrust(sourceTitle: string) {
+  if (/семейн\S* (предани|архив)/i.test(sourceTitle)) return TRUST_TRADITION;
   if (/Фамилии Осетии/.test(sourceTitle)) return TRUST_DOCUMENT;
   if (/Тагаурские князья/.test(sourceTitle)) return TRUST_LINEAGE_BOOK;
   return TRUST_MONOGRAPH;
@@ -731,7 +740,55 @@ function withoutShortcuts(lineage: Lineage): Lineage {
   return { root: kept[0]!.root, versions: kept };
 }
 
+/** «Воспоминания С. С. Суанова, семейный архив · по семейному преданию Суановых» → «по семейному преданию Суановых». */
+export function traditionCaption(sourceTitle: string) {
+  return sourceTitle.match(/по семейному преданию [^,·;]+/i)?.[0]?.trim() ?? "по семейному преданию";
+}
+
+/**
+ * Семейное предание (решение владельца 9.12.2026) — всегда следующая версия после книг, никогда основная.
+ * Схема по книгам строится без связей предания. Версия предания добавляется только фамилии, которая сама
+ * идёт от предка, названного в предании (Суановы от Суана, Дауровы от Даура, Цаллаговы от Цаллага).
+ * В ней не учитываются связи «брат» из книг с предками, которых предание не называет (Мисик у Гутнова,
+ * в предании на его месте Мальсаг): книга и предание — два прочтения, не одно смешанное.
+ */
 export function buildLineage(
+  familyId: string,
+  claims: LineageClaim[],
+  ancestors: LineageAncestor[],
+  families: LineageFamily[],
+  cards: LineageCard[],
+): Lineage {
+  const cardById = new Map(cards.map((card) => [card.id, card]));
+  const titleOf = (claim: LineageClaim) => cardById.get(claim.source_card_id ?? claim.source_document_id ?? "")?.source_title ?? "";
+  const tradition = claims.filter((claim) => sourceTrust(titleOf(claim)) === TRUST_TRADITION);
+  if (!tradition.length) return buildBooks(familyId, claims, ancestors, families, cards);
+  const books = claims.filter((claim) => !tradition.includes(claim));
+  const base = buildBooks(familyId, books, ancestors, families, cards);
+  const told = new Set(tradition.flatMap((claim) => [claim.subject_ancestor_id, claim.object_ancestor_id]).filter((id): id is string => !!id));
+  const fromTold = claims.some(
+    (claim) => claim.relation === "descends_from" && claim.subject_family_id === familyId && told.has(claim.object_ancestor_id ?? ""),
+  );
+  const baseVersions: LineageVersion[] = base.versions.length ? base.versions : base.root ? [{ label: "", root: base.root }] : [];
+  if (!fromTold || !baseVersions.length) return base;
+  const notTold = (id: string | null) => !!id && !told.has(id);
+  const kept = books.filter(
+    (claim) =>
+      !(claim.relation === "sibling_of" && claim.subject_ancestor_id && claim.object_ancestor_id &&
+        (notTold(claim.subject_ancestor_id) !== notTold(claim.object_ancestor_id))),
+  );
+  const told_ = buildBooks(familyId, [...kept, ...tradition], ancestors, families, cards);
+  const root = told_.versions[0]?.root ?? told_.root;
+  if (!root || baseVersions.some((version) => shape(version.root) === shape(root))) return base;
+  const caption = traditionCaption(titleOf(tradition[0]!));
+  const versions: LineageVersion[] = [
+    ...baseVersions.map((version, index) => ({ ...version, label: version.label || `по книгам ${index + 1}` })),
+    { label: caption, root, basis: { source: caption, page: null }, tradition: true },
+  ];
+  return { root: versions[0]!.root, versions };
+}
+
+function buildBooks(
   familyId: string,
   claims: LineageClaim[],
   ancestors: LineageAncestor[],

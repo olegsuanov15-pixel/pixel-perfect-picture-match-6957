@@ -1126,8 +1126,10 @@ export function RodoslovnayaTeaser({
       </section>
     );
   // Несколько версий с разными предками: в анонсе каждый предок назван первым.
-  const summary = lineage.versions.length > 1
-    ? versionsTeaser(lineage.versions.map((item) => rodoTree(item.root, places, null, known)))
+  // Версия по семейному преданию только на схеме: анонс собирается по книгам (решение владельца 9.12.2026).
+  const bookVersions = lineage.versions.filter((item) => !item.tradition);
+  const summary = bookVersions.length > 1
+    ? versionsTeaser(bookVersions.map((item) => rodoTree(item.root, places, null, known)))
     : teaserSummary(tree);
   return (
     <button type="button" className="rodo rodo-teaser" onClick={onOpen}>
@@ -1451,6 +1453,8 @@ export function useKabinetRodo({
       ? [lineage.root]
       : [];
   const root = roots[0] ?? null;
+  // Анонс и подпись версии по книгам: версия предания только на схеме.
+  const bookRoots = lineage.versions.length ? lineage.versions.filter((item) => !item.tradition).map((item) => item.root) : roots;
   const baseTree = useMemo(() => (root ? rodoTree(root, places, null, known) : null), [root, places, known]);
   const founderName =
     baseTree?.mainAncestor ??
@@ -1479,10 +1483,10 @@ export function useKabinetRodo({
     anchorNote: own && own.anchor === founderName ? anchorNote : "",
     summary: !baseTree
       ? ""
-      : roots.length > 1
-        ? versionsTeaser(roots.map((item) => rodoTree(item, places, null, known)))
+      : bookRoots.length > 1
+        ? versionsTeaser(bookRoots.map((item) => rodoTree(item, places, null, known)))
         : teaserSummary(baseTree),
-    version: roots.length > 1 && root ? versionLabel(0, root, roots, lineage.versions[0]?.basis) : "",
+    version: bookRoots.length > 1 && root ? versionLabel(0, root, bookRoots, lineage.versions[0]?.basis) : "",
   };
 }
 
