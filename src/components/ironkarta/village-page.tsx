@@ -68,7 +68,7 @@ export function VillagePage({
 
   return (
     <main className="page-main surname-page app-content">
-      <LandscapeHero image={villageHero(village.name)} title={village.title} subtitle={[village.region, "Северная Осетия"].filter(Boolean).join(" · ")}>
+      <LandscapeHero image={villageHero(village.slug)} title={village.title} subtitle={[village.region, "Северная Осетия"].filter(Boolean).join(" · ")}>
         <div className="hero-tools">
           <Button asChild variant="ghost" size="icon" aria-label="Назад к карте">
             <Link to="/" search={{ mode: "settlements" }}>
