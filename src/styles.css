@@ -2266,3 +2266,16 @@ button.rodo-teaser:focus-visible { outline: 2px solid #8E2A25; outline-offset: 3
   .msg-decide { padding-bottom: calc(16px + env(safe-area-inset-bottom)); }
   .msg-decide .msg-btn { flex: 1; }
 }
+
+/* Своя шапка села (акварель): та же тень под заголовком, что и у общей панорамы. */
+.landscape-hero > .hero-picture,
+.landscape-hero > .hero-picture > img { position: absolute; inset: 0; width: 100%; height: 100%; }
+.landscape-hero > .hero-picture > img { object-fit: cover; object-position: center 40%; }
+.hero-credit { position: absolute; right: 14px; bottom: 8px; z-index: 1; font-size: 11px; color: var(--hero-text); opacity: 0.8; }
+
+/* Вкладка «Источники»: все источники страницы, одна строка на книгу. */
+.page-sources { margin: 14px 0 22px; padding: 14px 16px; border-radius: 14px; background: var(--paper); }
+.page-sources h3 { font-size: 15px; margin-bottom: 8px; }
+.page-sources ul { display: grid; gap: 6px; padding: 0; list-style: none; font-size: 13px; line-height: 1.5; }
+.page-sources a { color: var(--primary); text-decoration: underline; text-underline-offset: 2px; }
+.page-sources small { font-size: 13px; color: var(--muted-foreground); }

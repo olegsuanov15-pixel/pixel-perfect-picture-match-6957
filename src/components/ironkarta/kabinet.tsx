@@ -320,7 +320,7 @@ function RodSections({
   // Родовое село: страница села и родовые памятники фамилии в пределах 1 км от его точки.
   const villagePage = homeRaw
     ? collectVillages(catalog.allFamilies, catalog.details).find(
-        (item) => item.name === homeRaw && item.families.some((f) => f.id === family.id),
+        (item) => item.raws.includes(homeRaw) && item.families.some((f) => f.id === family.id),
       )
     : undefined;
   const rodMonuments =

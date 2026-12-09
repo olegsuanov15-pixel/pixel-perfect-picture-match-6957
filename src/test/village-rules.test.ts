@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { collectVillages, findVillage, villageByName } from "@/lib/villages";
+import { collectVillages, findVillage, movedVillage, villageByName } from "@/lib/villages";
 
 const families = [
   { id: "1", name: "Суановы", slug: "suanovy" },
@@ -9,15 +9,34 @@ const families = [
 describe("collectVillages", () => {
   it("groups families of one settlement and keeps a second place with the same name apart", () => {
     const villages = collectVillages(families, [
-      { family_id: "1", home_villages: ["Тли", "Курт"], region: "Алагирский район" },
-      { family_id: "2", home_villages: ["Тли"], region: "Алагирский район" },
-      { family_id: "2", home_villages: ["Тли"], region: "Дзауский район" },
+      { family_id: "1", home_villages: ["Хъæусар (Алагирское ущелье)", "Курт"], region: "Алагирский район" },
+      { family_id: "2", home_villages: ["Хъæусар (Алагирское ущелье)"], region: "Алагирский район" },
+      { family_id: "2", home_villages: ["Хъæусар (Кударское ущелье)"], region: "Дзауский район" },
     ]);
-    const alagir = villages.find((village) => village.name === "Тли" && village.region === "Алагирский район");
-    const dzau = villages.find((village) => village.region === "Дзауский район");
+    const alagir = villages.find((village) => village.name === "Хъæусар" && village.region === "Алагирское ущелье");
+    const dzau = villages.find((village) => village.region === "Кударское ущелье");
     expect(alagir?.families.map((family) => family.name)).toEqual(["Суановы", "Кадзаевы"]);
     expect(alagir?.slug).not.toBe(dzau?.slug);
-    expect(findVillage(villages, alagir?.slug ?? "")?.name).toBe("Тли");
+    expect(findVillage(villages, alagir?.slug ?? "")?.name).toBe("Хъæусар");
+    // Тёзки: в заголовке ущелье или район в скобках, в адресе тоже.
+    expect(alagir?.title).toBe("Хъæусар (Алагирское ущелье)");
+    expect(dzau?.title).toBe("Хъæусар (Кударское ущелье)");
     expect(villageByName(villages, "Курт", "Алагирский район")?.families).toHaveLength(1);
+  });
+
+  it("builds the address and title from the village name only and keeps the old address for a 301", () => {
+    const villages = collectVillages(families, [
+      { family_id: "1", home_villages: ["Тли (Мамисонское ущелье) — где жили Суановы"], region: "Мамисонское ущелье · Ксурт" },
+      { family_id: "2", home_villages: ["Луар (Алагирское ущелье) → Тли"], region: "" },
+    ]);
+    const tli = villages.find((village) => village.name === "Тли");
+    expect(tli?.title).toBe("Тли");
+    expect(tli?.slug).toBe("тли");
+    expect(tli?.region).toBe("Мамисонское ущелье");
+    expect(tli?.families.map((family) => family.name)).toEqual(["Суановы", "Кадзаевы"]);
+    expect(tli?.legacy).toContain("тли-мамисонское-ущелье-где-жили-суановы");
+    expect(villages.find((village) => village.name === "Луар")?.legacy).toContain("луар-алагирское-ущелье-тли");
+    expect(villages.every((village) => !village.title.includes("—"))).toBe(true);
+    expect(movedVillage(villages, "тли-мамисонское-ущелье-где-жили-суановы")?.slug).toBe("тли");
   });
 });

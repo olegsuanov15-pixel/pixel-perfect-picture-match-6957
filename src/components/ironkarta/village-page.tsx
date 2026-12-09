@@ -1,3 +1,4 @@
+import { villageHero } from "@/data/village-heroes";
 import { Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { ArrowLeft, BookOpen, Camera, ChevronRight, ExternalLink, Landmark, Layers, MapPin, Users } from "lucide-react";
@@ -67,7 +68,7 @@ export function VillagePage({
 
   return (
     <main className="page-main surname-page app-content">
-      <LandscapeHero title={village.name} subtitle={[village.region, "Северная Осетия"].filter(Boolean).join(" · ")}>
+      <LandscapeHero image={villageHero(village.name)} title={village.title} subtitle={[village.region, "Северная Осетия"].filter(Boolean).join(" · ")}>
         <div className="hero-tools">
           <Button asChild variant="ghost" size="icon" aria-label="Назад к карте">
             <Link to="/" search={{ mode: "settlements" }}>
@@ -75,7 +76,7 @@ export function VillagePage({
             </Link>
           </Button>
         </div>
-        <BookmarkButton kind="village" slug={village.slug} title={village.name} />
+        <BookmarkButton kind="village" slug={village.slug} title={village.title} />
       </LandscapeHero>
       <div className="pill-tabs surname-tabs" role="tablist" aria-label="Разделы селения">
         {tabs.map((item) => (
