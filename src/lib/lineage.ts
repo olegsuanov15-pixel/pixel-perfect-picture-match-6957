@@ -412,6 +412,12 @@ function buildOne(
     const fathers = fathersOf(founder);
     const father = fathers.length === 1 ? (fathers[0] as string) : null;
     if (father) {
+      /*
+       * Брат по цитате, у которого в источнике назван другой отец, к отцу основателя не переносится
+       * (Гайто — сын Найфона, Гутнов, с. 297; Сидамон — сын Ос-Багатара, не Габы).
+       */
+      for (const id of [...brothers])
+        if (id !== founder && fathersOf(id).length && !fathersOf(id).includes(father)) brothers.delete(id);
       for (const claim of fatherClaims)
         if (claim.object_ancestor_id === father) brothers.add(claim.subject_ancestor_id as string);
       brothers.delete(father);
