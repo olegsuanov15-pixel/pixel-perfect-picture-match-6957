@@ -126,6 +126,7 @@ export function runIntro({
   points,
   finalView,
   paper,
+  keepGlobe = false,
   showMarkers,
   onFinish,
 }: {
@@ -135,6 +136,8 @@ export function runIntro({
   points: IntroPoint[];
   finalView: () => View;
   paper: string;
+  /** Главная остаётся глобусом: без перехода в плоскую карту в конце отъезда и при пропуске. */
+  keepGlobe?: boolean;
   /** Ставит обычные маркеры и кластеры. */
   showMarkers: () => void;
   onFinish: () => void;
@@ -308,7 +311,7 @@ export function runIntro({
     const dot = origin;
     let flat = false;
     const flatten = () => {
-      if (flat) return;
+      if (flat || keepGlobe) return;
       flat = true;
       try {
         map.setProjection({ type: "mercator" });
@@ -371,7 +374,7 @@ export function runIntro({
       origin?.remove();
       arcs?.remove();
       removeWave();
-      map.setProjection({ type: "mercator" });
+      if (!keepGlobe) map.setProjection({ type: "mercator" });
       const end = finalView();
       map.jumpTo({ center: end.center, zoom: end.zoom, padding: end.padding });
       container.classList.remove("is-intro", "is-revealing");
@@ -412,7 +415,7 @@ export function runIntro({
     const end = finalView();
     // Глобус начинает выпрямляться с доли FLATTEN_FROM отъезда (по зуму, с учётом easing).
     const startZoom = map.getZoom();
-    flattenTowards(map, end.zoom, (startZoom - end.zoom) * (1 - easeInOutSine(FLATTEN_FROM)));
+    if (!keepGlobe) flattenTowards(map, end.zoom, (startZoom - end.zoom) * (1 - easeInOutSine(FLATTEN_FROM)));
     const landed = moved();
     map.easeTo({ center: end.center, zoom: end.zoom, padding: end.padding, duration: FLY_OUT_MS, easing: easeInOutSine, essential: true });
     timers.push(

@@ -2294,3 +2294,11 @@ button.rodo-teaser:focus-visible { outline: 2px solid #8E2A25; outline-offset: 3
 .book-fact-source { font-size: 12px; color: var(--muted-foreground); }
 .book-facts-more { margin-top: 8px; }
 .family-monuments .book-facts { margin-top: 12px; }
+
+/* Главная, пока MapLibre и стиль грузятся: вместо пустого серого фона силуэт глобуса в цветах карты
+   (море #B9C6CC, суша на малом зуме #CDBF9B), примерно того же размера, что глобус на зуме 1,2. */
+.map-app > .world-map:not(.is-styled) {
+  background: radial-gradient(circle 188px at 50% 47%, #cdbf9b 0 99%, #b9c6cc 100%);
+}
+.map-app > .world-map:not(.is-styled) .maplibregl-canvas { opacity: 0; }
+.map-app > .world-map.is-styled .maplibregl-canvas { opacity: 1; transition: opacity 200ms ease; }
