@@ -15,27 +15,16 @@ beforeEach(() => {
 afterEach(() => vi.restoreAllMocks());
 
 describe("map intro", () => {
-  it("plays on the first visit only", () => {
+  it("plays on every visit, including after the first one", () => {
     motion(false);
     expect(introAllowed(false)).toBe(true);
     window.localStorage.setItem(INTRO_SEEN_KEY, "1");
-    expect(introAllowed(false)).toBe(false);
+    expect(introAllowed(false)).toBe(true);
   });
 
-  it("replays with ?intro=1 but never with reduced motion", () => {
-    motion(false);
-    window.localStorage.setItem(INTRO_SEEN_KEY, "1");
-    expect(introAllowed(true)).toBe(true);
-    vi.restoreAllMocks();
+  it("never plays with reduced motion", () => {
     motion(true);
     expect(introAllowed(true)).toBe(false);
-  });
-
-  it("stays off when localStorage throws", () => {
-    motion(false);
-    vi.spyOn(storage, "getItem").mockImplementation(() => {
-      throw new Error("blocked");
-    });
     expect(introAllowed(false)).toBe(false);
   });
 

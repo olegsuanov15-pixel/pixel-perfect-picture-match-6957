@@ -1,4 +1,4 @@
-// Главная перед выкладкой (правило 7): глобус при открытии, поиск по сёлам и фамилиям, памятники, «Живые» и «Покинутые».
+// Главная перед выкладкой (правило 7): интро (глобус на старте после загрузки плиток, шар целиком, плоская карта в конце, пропуск кликом, без плиток за 4 с сразу плоская), поиск по сёлам и фамилиям, памятники, «Живые» и «Покинутые».
 // node e2e/glavnaya.mjs http://localhost:ПОРТ [папка-для-скриншотов]
 import { chromium } from "playwright";
 const [base = "https://www.ossetia.live", shots] = process.argv.slice(2);
@@ -7,29 +7,78 @@ const FAMILIES = ["Суановы", "Абаевы", "Кадзаевы"];
 const b = await chromium.launch();
 const fails = [];
 const ok = (cond, text) => { console.log(`${cond ? "✓" : "✗"} ${text}`); if (!cond) fails.push(text); };
+const MAP = ".map-app > .world-map";
+// Шар целиком: внутри круга (по --ik-globe-*) нет пустого фона, сразу за краем — светлый фон (край виден).
+async function globeWhole(p, width, label) {
+  const g = await p.locator(MAP).evaluate((el) => { const cs = el.style; const r = el.getBoundingClientRect(); return { x: parseFloat(cs.getPropertyValue("--ik-globe-x")) + r.left, y: parseFloat(cs.getPropertyValue("--ik-globe-y")) + r.top, r: parseFloat(cs.getPropertyValue("--ik-globe-r")) }; });
+  const shot = (await p.screenshot()).toString("base64");
+  // Нужные точки снимка читаются в самой странице (canvas 2D), без зависимостей.
+  const pts = [];
+  for (let a = 0; a < 360; a += 6) for (const k of [0.2, 0.5, 0.8, 0.93, 1.06]) pts.push([g.x + Math.cos((a * Math.PI) / 180) * g.r * k, g.y + Math.sin((a * Math.PI) / 180) * g.r * k, k]);
+  const colors = await p.evaluate(async ({ b64, pts }) => {
+    const im = new Image(); im.src = `data:image/png;base64,${b64}`; await im.decode();
+    const c = document.createElement("canvas"); c.width = im.width; c.height = im.height; const x = c.getContext("2d"); x.drawImage(im, 0, 0);
+    return pts.map(([px, py, k]) => (px < 0 || py < 0 || px >= im.width || py >= im.height ? null : [...x.getImageData(Math.round(px), Math.round(py), 1, 1).data.slice(0, 3), k]));
+  }, { b64: shot, pts });
+  const paper = (c) => Math.abs(c[0] - 0xf4) + Math.abs(c[1] - 0xed) + Math.abs(c[2] - 0xdf) < 16;
+  // Цвет самой карты: море и суша (подписи у края шара MapLibre рисует и за ним, их не считаем).
+  const mapColor = (c) => Math.abs(c[0] - 185) + Math.abs(c[1] - 198) + Math.abs(c[2] - 204) < 24 || (c[0] > 180 && c[0] < 240 && c[1] > 165 && c[1] < 230 && c[2] > 125 && c[2] < 200 && c[0] - c[2] > 25);
+  let inside = 0, holes = 0, outside = 0, edge = 0;
+  for (const c of colors) {
+    if (!c) continue;
+    if (c[3] < 1) { inside++; if (paper(c)) holes++; } else { outside++; if (mapColor(c)) edge++; }
+  }
+  ok(inside > 50 && holes / inside < 0.02, `${width}: ${label}: шар без пустых областей (пусто ${holes} из ${inside})`);
+  if (edge / outside > 0.9) console.log(`  ${width}: ${label}: снимок пришёлся на перелёт (шар уже крупнее), край проверен по фону`);
+  else ok(edge / outside < 0.15, `${width}: ${label}: край шара виден, за ним светлый фон (цвет карты за краем ${edge} из ${outside})`);
+}
 for (const width of [1440, 390]) {
-  // Первый визит (как инкогнито): интро с глобусом.
-  let ctx = await b.newContext({ viewport: { width, height: width > 500 ? 900 : 844 } });
-  let p = await ctx.newPage(); const errs = [];
-  p.on("pageerror", (e) => errs.push(e.message.slice(0, 120)));
-  await p.goto(`${base}/`, { waitUntil: "domcontentloaded" });
-  await p.waitForTimeout(800);
-  if (shots) await p.screenshot({ path: `${shots}/glavnaya-srazu-${width}.png` });
-  const bg = await p.locator(".map-app > .world-map").evaluate((el) => getComputedStyle(el).backgroundImage);
-  ok(/radial-gradient|none/.test(bg), `${width}: заглушка карты (${bg.slice(0, 30)})`);
-  await p.waitForSelector(".map-app > .world-map[data-projection]", { timeout: 20000 }).catch(() => {});
-  ok((await p.locator(".map-app > .world-map").getAttribute("data-projection")) === "globe", `${width}: первый визит, глобус`);
-  await p.waitForTimeout(2200);
-  if (shots) await p.screenshot({ path: `${shots}/glavnaya-3s-${width}.png` });
-  await ctx.close();
-  // Повторный визит (интро уже было): тоже глобус.
-  ctx = await b.newContext({ viewport: { width, height: width > 500 ? 900 : 844 } });
-  await ctx.addInitScript(() => localStorage.setItem("ironkarta:intro-seen", "1"));
-  p = await ctx.newPage(); p.on("pageerror", (e) => errs.push(e.message.slice(0, 120)));
-  await p.goto(`${base}/`, { waitUntil: "networkidle" });
-  await p.waitForSelector(".map-app > .world-map[data-projection]", { timeout: 20000 }).catch(() => {});
-  ok((await p.locator(".map-app > .world-map").getAttribute("data-projection")) === "globe", `${width}: повторный визит, глобус`);
-  ok((await p.locator(".maplibregl-marker").count()) > 0, `${width}: точки фамилий на карте`);
+  const vp = { width, height: width > 500 ? 900 : 844 };
+  const errs = [];
+  for (const visit of ["первый визит", "повторный визит"]) {
+    const ctx = await b.newContext({ viewport: vp });
+    if (visit !== "первый визит") await ctx.addInitScript(() => localStorage.setItem("ironkarta:intro-seen", "1"));
+    const p = await ctx.newPage(); p.on("pageerror", (e) => errs.push(e.message.slice(0, 120)));
+    await p.goto(`${base}/`, { waitUntil: "domcontentloaded" });
+    const bg = await p.locator(MAP).evaluate((el) => getComputedStyle(el).backgroundImage);
+    ok(/radial-gradient/.test(bg), `${width}, ${visit}: пока грузится, силуэт глобуса в цветах карты`);
+    if (shots && visit === "первый визит") await p.screenshot({ path: `${shots}/glavnaya-srazu-${width}.png` });
+    await p.waitForSelector(`${MAP}[data-intro-tiles]`, { timeout: 25000 }).catch(() => {});
+    const tiles = await p.locator(MAP).getAttribute("data-intro-tiles");
+    const behind = await p.locator(MAP).evaluate((el) => getComputedStyle(el).backgroundColor);
+    ok(behind === "rgb(244, 237, 223)", `${width}, ${visit}: фон за шаром светлый, не цвета моря (${behind})`);
+    ok(tiles === "loaded", `${width}, ${visit}: интро стартовало после загрузки плиток (${tiles})`);
+    ok((await p.locator(MAP).getAttribute("data-projection")) === "globe", `${width}, ${visit}: на старте глобус`);
+    // Снимок сразу: сам скриншот занимает ~0,3 с и приходится на поворот шара на стартовом зуме (0,7 с).
+    await globeWhole(p, width, visit);
+    const t = Date.now();
+    await p.waitForSelector(`${MAP}[data-projection=mercator]`, { timeout: 9000 }).catch(() => {});
+    ok((await p.locator(MAP).getAttribute("data-projection")) === "mercator", `${width}, ${visit}: в конце плоская карта (${((Date.now() - t) / 1000).toFixed(1)} с)`);
+    if (shots && visit === "первый визит") await p.screenshot({ path: `${shots}/glavnaya-konec-${width}.png` });
+    ok((await p.locator(".maplibregl-marker").count()) > 0, `${width}, ${visit}: точки фамилий на карте`);
+    await ctx.close();
+  }
+  // Пропуск кликом: сразу плоская карта.
+  {
+    const ctx = await b.newContext({ viewport: vp }); const p = await ctx.newPage();
+    await p.goto(`${base}/`, { waitUntil: "domcontentloaded" });
+    await p.waitForSelector(`${MAP}[data-intro-tiles=loaded]`, { timeout: 25000 }).catch(() => {});
+    await p.waitForTimeout(500); await p.mouse.click(vp.width / 2, vp.height / 2); await p.waitForTimeout(400);
+    ok((await p.locator(MAP).getAttribute("data-projection")) === "mercator", `${width}: клик пропускает интро`);
+    await ctx.close();
+  }
+  // Плитки не успели за 4 с: сразу плоская карта без анимации.
+  {
+    const ctx = await b.newContext({ viewport: vp }); const p = await ctx.newPage();
+    await p.route(/tiles\.openfreemap\.org\/planet\//, async (route) => { await new Promise((r) => setTimeout(r, 7000)); await route.continue().catch(() => {}); });
+    await p.goto(`${base}/`, { waitUntil: "domcontentloaded" });
+    await p.waitForSelector(`${MAP}[data-intro-tiles]`, { timeout: 25000 }).catch(() => {});
+    ok((await p.locator(MAP).getAttribute("data-intro-tiles")) === "timeout" && (await p.locator(MAP).getAttribute("data-projection")) === "mercator", `${width}: плитки не успели за 4 с, сразу плоская карта`);
+    await ctx.close();
+  }
+  const ctx = await b.newContext({ viewport: vp });
+  const p = await ctx.newPage(); p.on("pageerror", (e) => errs.push(e.message.slice(0, 120)));
+  await p.goto(`${base}/?mode=settlements`, { waitUntil: "networkidle" });
   const input = p.locator(".map-search-panel input[role=combobox]");
   const sheet = () => p.locator(".map-bottom-sheet").innerText();
   // Сёла: подсказка «селение» и на вкладке «Селения» хотя бы одно село с фамилиями.

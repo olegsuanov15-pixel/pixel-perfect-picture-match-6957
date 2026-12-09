@@ -2295,10 +2295,16 @@ button.rodo-teaser:focus-visible { outline: 2px solid #8E2A25; outline-offset: 3
 .book-facts-more { margin-top: 8px; }
 .family-monuments .book-facts { margin-top: 12px; }
 
-/* Главная, пока MapLibre и стиль грузятся: вместо пустого серого фона силуэт глобуса в цветах карты
-   (море #B9C6CC, суша на малом зуме #CDBF9B), примерно того же размера, что глобус на зуме 1,2. */
-.map-app > .world-map:not(.is-styled) {
-  background: radial-gradient(circle 188px at 50% 47%, #cdbf9b 0 99%, #b9c6cc 100%);
+/* Главная, пока MapLibre, стиль и плитки глобуса грузятся: силуэт глобуса (море #B9C6CC) на светлом фоне сайта,
+   того же размера и на том же месте, что глобус в начале интро (--ik-globe-* ставит world-map.tsx; до JS — по центру).
+   Во время интро фон за шаром светлый, чтобы край глобуса был виден, а не сливался с цветом моря. */
+.map-app > .world-map:not(.is-styled),
+.map-app > .world-map.is-waiting {
+  background:
+    radial-gradient(circle var(--ik-globe-r, 187px) at var(--ik-globe-x, 50%) var(--ik-globe-y, 50%), #b9c6cc 0 calc(100% - 1px), rgba(123, 104, 80, 0.35) calc(100% - 1px) 100%, transparent 100%),
+    #f4eddf;
 }
-.map-app > .world-map:not(.is-styled) .maplibregl-canvas { opacity: 0; }
-.map-app > .world-map.is-styled .maplibregl-canvas { opacity: 1; transition: opacity 200ms ease; }
+.map-app > .world-map.is-intro:not(.is-waiting) { background: #f4eddf; }
+.map-app > .world-map:not(.is-styled) .maplibregl-canvas,
+.map-app > .world-map.is-waiting .maplibregl-canvas { opacity: 0; }
+.map-app > .world-map .maplibregl-canvas { transition: opacity 250ms ease; }

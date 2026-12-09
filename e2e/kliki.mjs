@@ -28,7 +28,9 @@ for (const signed of [false, true]) {
       await p.waitForURL((u) => u.pathname !== "/auth", { timeout: 20000 });
     }
     await p.goto(`${BASE}/`, { waitUntil: "networkidle" });
-    await p.waitForTimeout(3000);
+    // Интро главной идёт при каждом открытии (~5 с): точки ставятся в его конце.
+    await p.waitForSelector(".ik-pin, .ik-cluster, .maplibregl-marker", { timeout: 15000 }).catch(() => {});
+    await p.waitForTimeout(1000);
     const pins = await p.locator(".ik-pin, .ik-cluster, .maplibregl-marker").count();
     ok(pins > 0, `${tag}: карта с точками (${pins})`);
     await p.screenshot({ path: `${OUT}/${signed ? "in" : "guest"}-map-${w}.png` });
