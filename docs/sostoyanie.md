@@ -105,3 +105,6 @@
 
 ## 10.12, вкладка «Селения» (sela-1012)
 Три блока: «Родовое село», «Переселения», «По переписям 1863 и 1886 годов». Логика в src/lib/village-blocks.ts (тесты src/test/village-blocks.test.ts), сравнение 20 фамилий e2e/sela-familii.mjs. Влито e442e87. У Суановых в базе исправлен регион и добавлены источники сёл (бэкап ~/ironkarta-backups/family_details_suanovy_before_sela_2026-12-10.json). Отчёт: docs/otchet-2026-12-10-sela.md.
+
+## 10.12, «Селения», вторая правка (sela2-1012)
+Родовое село только по цитате источника, блок «Где ещё жил род», сёла без источника скрыты. Роли сёл в home_village_sources (249 фамилий, 386 записей), бэкап ~/ironkarta-backups/family_details_before_sela2_2026-12-10.json. Влито e9ef009. Отчёт: docs/otchet-2026-12-10-sela.md (вторая часть), список: docs/sela-rodovye-2026-12-10.md.
