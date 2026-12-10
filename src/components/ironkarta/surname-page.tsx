@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
 import { useQuery, useSuspenseQuery } from "@tanstack/react-query";
 import { censusShort } from "@/lib/family-villages";
-import { censusLines, inCensus, villageBlocks, type Credit, type OriginItem } from "@/lib/village-blocks";
+import { censusLines, inCensus, villageBlocks, type Credit, type VillageStep } from "@/lib/village-blocks";
 import { ArrowLeft, BookOpen, ChevronRight, GitBranch, Landmark, Layers, MapPin, MoreHorizontal, Plus, ScrollText, Share2 } from "lucide-react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { AddPoint } from "./add-point";
@@ -93,7 +93,7 @@ export function SurnamePage({
     return hit ? (hit.state === "ruins" ? "покинуто" : "на грани вымирания") : "";
   };
   const firstMigration = factsOf(data.bookFacts ?? [], "migration");
-  const villageRow = (name: string, gorge: string, lines: string[], credits: Credit[], key: string) => {
+  const villageRow = (name: string, gorge: string, lines: string[], credits: Credit[], key: string, quote?: string) => {
     const village = villageByName(villages, name, gorge);
     const state = abandonedState(name, gorge);
     const copy = (
@@ -107,6 +107,7 @@ export function SurnamePage({
           {lines.filter(Boolean).map((line) => (
             <small key={line}>{line}</small>
           ))}
+          {quote && <span className="village-quote">«{quote}»</span>}
           {credits.length > 0 && <small className="village-credit">{credits.map((credit) => credit.text).join("; ")}</small>}
         </span>
         {village && <ChevronRight />}
@@ -122,10 +123,8 @@ export function SurnamePage({
       </div>
     );
   };
-  const originRows = (item: OriginItem, index: number) =>
-    item.steps.map((step, i) =>
-      villageRow(step.name, step.gorge, [step.gorge, i === item.steps.length - 1 ? item.about : "", inCensus(step.census)], step.credits, `${index}-${i}-${step.name}`),
-    );
+  const stepRow = (step: VillageStep, prefix: string, withQuote = false) =>
+    villageRow(step.name, step.gorge, [step.gorge, inCensus(step.census)], step.credits, `${prefix}-${step.name}`, withQuote ? step.quote : undefined);
   const monuments = monumentData.data ? monumentsOfFamily(monumentData.data, family, familiesByKey(catalog.data.allFamilies)) : [];
   const bookFacts = data.bookFacts ?? [];
   const bookMonuments = factsOf(bookFacts, "monument");
@@ -232,11 +231,11 @@ export function SurnamePage({
             {hasVillages && <Button variant="ghost" className="app-list-row" onClick={() => choose("villages")}>
               <MapPin />
               <span className="list-copy">
-                <strong>{blocks.origins.length ? "Родовое село" : "Основные селения"}</strong>
+                <strong>{blocks.origins.length ? "Родовое село" : "Селения рода"}</strong>
                 <small>
                   {blocks.origins.length
-                    ? blocks.origins.flatMap((item) => item.steps.map((step) => [step.name, abandonedState(step.name, step.gorge)].filter(Boolean).join(", "))).join(blocks.chain || (blocks.origins.length === 1 && blocks.origins[0]!.steps.length > 1) ? " → " : " · ")
-                    : [...blocks.moved.flatMap((item) => item.steps.map((step) => step.name)), ...blocks.census.slice(0, 3).map((row) => `${row.name}, ${censusShort(row.census)}`)].join(" · ")}
+                    ? blocks.origins.map((step) => [step.name, abandonedState(step.name, step.gorge)].filter(Boolean).join(", ")).join(blocks.chain ? " → " : " · ")
+                    : [...blocks.moved, ...blocks.named].slice(0, 4).map((step) => step.name).concat(blocks.census.slice(0, 3).map((row) => `${row.name}, ${censusShort(row.census)}`)).join(" · ")}
                 </small>
               </span>
               <ChevronRight />
@@ -324,38 +323,27 @@ export function SurnamePage({
         <div className="surname-villages">
           {blocks.origins.length > 0 && (
             <section className="surname-section village-block village-block-origin">
-              <h2 className="section-title">Родовое село</h2>
-              {/* Крупная цепочка — только если она одна на весь род (Ксурт → Тли, Луар → Тли). */}
-              {(blocks.chain || (blocks.origins.length === 1 && blocks.origins[0]!.steps.length > 1)) && (
+              <h2 className="section-title">{blocks.origins.length > 1 && !blocks.chain ? "Родовое село: версии источников" : "Родовое село"}</h2>
+              {blocks.chain && (
                 <p className="village-chain">
-                  {(blocks.chain ? blocks.origins.map((item) => item.steps[0]!.name) : blocks.origins[0]!.steps.map((step) => step.name)).join(" → ")}
+                  {blocks.origins.map((step) => step.name).join(" → ")}
                   <small>по преданию, в порядке переселения</small>
                 </p>
               )}
-              <div className="app-list">
-                {blocks.origins.flatMap((item, index) => [
-                  // Цепочка среди нескольких родовых сёл: подпись над её сёлами.
-                  !blocks.chain && blocks.origins.length > 1 && item.steps.length > 1 ? (
-                    <p key={`chain-${index}`} className="village-chain-mini">
-                      {item.steps.map((step) => step.name).join(" → ")} · по преданию, в порядке переселения
-                    </p>
-                  ) : null,
-                  ...originRows(item, index),
-                ])}
-              </div>
+              <div className="app-list">{blocks.origins.map((step) => stepRow(step, "origin", true))}</div>
             </section>
           )}
-          {(blocks.moved.length > 0 || firstMigration.length > 0 || blocks.named.length > 0) && (
+          {(blocks.moved.length > 0 || firstMigration.length > 0) && (
             <section className="surname-section village-block">
               <h2 className="section-title">Переселения</h2>
-              {blocks.moved.length > 0 && <div className="app-list">{blocks.moved.flatMap((item, index) => originRows(item, 100 + index))}</div>}
+              {blocks.moved.length > 0 && <div className="app-list">{blocks.moved.map((step) => stepRow(step, "moved"))}</div>}
               {firstMigration.length > 0 && <BookFactList facts={firstMigration} />}
-              {blocks.named.length > 0 && (
-                <>
-                  <h3 className="village-subtitle">Также названы в источниках</h3>
-                  <div className="app-list">{blocks.named.map((v) => villageRow(v.name, "", [inCensus(v.census)], v.credits, `named-${v.name}`))}</div>
-                </>
-              )}
+            </section>
+          )}
+          {blocks.named.length > 0 && (
+            <section className="surname-section village-block">
+              <h2 className="section-title">Где ещё жил род</h2>
+              <div className="app-list">{blocks.named.map((step) => stepRow(step, "named"))}</div>
             </section>
           )}
           {blocks.census.length > 0 && (

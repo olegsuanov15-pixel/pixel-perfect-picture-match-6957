@@ -3,44 +3,60 @@ import { placeKey } from "./villages";
 import { censusWhere, type CensusCount, type CensusVillage } from "./family-villages";
 
 /**
- * Вкладка «Селения» на странице фамилии (решение владельца 10.12.2026): три блока сверху вниз.
- * 1. «Родовое село»: записи родовых сёл фамилии (family_details.home_villages), кроме тех, куда, по опубликованному
- *    факту «Переселения», род переселился позже. Цепочка «А → Б» идёт как есть; село, из которого по полю
- *    «Родоначальник» пришёл предок («Четыре брата из Ксурта»), стоит первым, и из двух сёл выходит цепочка Ксурт → Тли.
- * 2. «Переселения»: сёла из записей, названные местом переселения, факты «Переселения» с цитатой и сёла, которые
- *    источник называет у фамилии без слов о происхождении («Также названы в источниках»).
- * 3. «По переписям 1863 и 1886 годов»: все сёла из переписей с дворами, томом и страницей, по убыванию дворов.
- * Ничего из прежнего списка не пропадает: каждое село попадает хотя бы в один блок.
+ * Вкладка «Селения» на странице фамилии (решения владельца 10.12.2026). Сверху вниз, пустые блоки не показываются:
+ * 1. «Родовое село»: только село, о котором источник прямо говорит, что род оттуда вышел или его основал
+ *    (home_village_sources с role «родовое», цитатой и страницей; scripts/sela/klassifikaciya.py). Два таких села, где
+ *    одно — «откуда» (order 0), другое — «куда» (order 1), идут цепочкой по преданию: Ксурт → Тли.
+ * 2. «Переселения»: сёла, куда род переселился (role «переселение» или факт «Переселения»), и цитаты фактов.
+ * 3. «Где ещё жил род»: остальные сёла старого списка с источником (role «жил», прежняя подпись источника, таблица
+ *    сёл фамилии) и сёла, которые источник называет у фамилии.
+ * 4. «По переписям 1863 и 1886 годов»: все сёла из переписей с дворами, томом и страницей, по убыванию дворов.
+ * Сёла старого списка без всякого источника не показываются (в базе остаются): hidden.
  */
 
-export type HomeVillageSource = { url?: string; kind?: string; page?: string; credit?: string; source?: string; village?: string; note?: string; context?: string };
+export type HomeVillageSource = {
+  url?: string;
+  kind?: string;
+  page?: string;
+  credit?: string;
+  source?: string;
+  village?: string;
+  note?: string;
+  context?: string;
+  role?: "родовое" | "переселение" | "жил";
+  order?: number;
+  quote?: string;
+};
 export type Credit = { text: string; url?: string };
 
-export type OriginStep = {
-  /** Название, как в записи, без пояснения: «Ксурт», «Чесельти, Сыгъдта». */
+export type VillageStep = {
   name: string;
-  /** Подпись села: своё уточнение из записи («Алагирское ущелье») или одно ущелье фамилии. */
+  /** Подпись села: своё уточнение из записи или источника («Алагирское ущелье») или одно ущелье фамилии. */
   gorge: string;
   census: CensusCount[];
   credits: Credit[];
+  /** Цитата источника о происхождении (только у родового села). */
+  quote?: string;
+  order?: number;
 };
-export type OriginItem = { raw: string; steps: OriginStep[]; about: string };
+/** Совместимость с прежним названием типа. */
+export type OriginStep = VillageStep;
 
-export type NamedVillage = { name: string; credits: Credit[]; census: CensusCount[] };
+export type NamedVillage = VillageStep;
 export type CensusRow = { name: string; total: number; census: CensusCount[]; credits?: Credit[] };
 
 /** Перепись как источник записи: «Именной список… 1863 года», «Посемейные списки… 1886». */
 const isCensusBook = (text: string) => /Именной список|Посемейные списки|перепис/i.test(text);
 
 export type VillageBlocks = {
-  origins: OriginItem[];
-  /** Два родовых села одной цепочкой по преданию (предок пришёл из первого во второе). */
+  origins: VillageStep[];
+  /** Два родовых села цепочкой по преданию (предок пришёл из первого во второе). */
   chain: boolean;
-  /** Записи родовых сёл, которые по фактам «Переселения» — места переселения. */
-  moved: OriginItem[];
-  /** Сёла, названные у фамилии в источнике, без слов о происхождении. */
+  moved: VillageStep[];
   named: NamedVillage[];
   census: CensusRow[];
+  /** Сёла старого списка без источника: не показываются. */
+  hidden: string[];
 };
 
 const key = (value: string) => placeKey(value.replace(/\([^)]*\)/g, " ").split(/\s[—–-]\s/)[0]!).replace(/\s+/g, " ").trim();
@@ -93,11 +109,6 @@ function ownNote(part: string) {
   return [...part.matchAll(/\(([^)]*)\)/g)].map((m) => (m[1] ?? "").trim()).filter(Boolean).join(", ");
 }
 
-/** Пояснение записи после тире: «Ксурт — село четырёх братьев-предков» → «село четырёх братьев-предков». */
-function aboutOf(raw: string) {
-  return raw.match(/\s[—–]\s(.*)$/)?.[1]?.trim() ?? "";
-}
-
 /**
  * Сёла, куда род переселился, по кратким пересказам фактов «Переселения»: после глагола переселения
  * («переселились», «выселились», «перебрался», «ушли») все «в X» до конца предложения, кроме «в X ущелье/общество».
@@ -136,51 +147,76 @@ export function villageBlocks(input: {
   const sources = (Array.isArray(input.sources) ? input.sources : []) as HomeVillageSource[];
   const tableByKey = new Map(input.table.map((v) => [key(v.name), v] as const));
   const usedTable = new Set<string>();
-  const creditsOf = (name: string): Credit[] => {
-    const k = key(name);
-    return sources
-      .filter((s) => s.kind !== "памятник" && s.village && key(s.village) === k && (s.credit || s.source))
-      .map((s) => ({ text: (s.credit || s.source)!, ...(s.url ? { url: s.url } : {}) }));
+  const of = (name: string) => sources.filter((s) => s.kind !== "памятник" && s.village && key(s.village) === key(name));
+  const creditOf = (s: HomeVillageSource): Credit[] => (s.credit || s.source ? [{ text: (s.credit || s.source)!, ...(s.url ? { url: s.url } : {}) }] : []);
+  // Одна книга в двух форматах подписи («Марзоев И. Т., «Фамилии Осетии. Вып. 4», 2024, с. 491» и «Марзоев (сост.)
+  // «Фамилии Осетии», вып. 4 (2024), с. 489»): остаётся первая. Ключ: автор, год, выпуск.
+  const bookKey = (text: string) => {
+    const head = text.replace(/,?\s*с\.\s.*$/, "");
+    return [head.match(/^[А-ЯЁ«][а-яё]+/)?.[0] ?? head, head.match(/(?:19|20)\d\d/)?.[0] ?? "", head.match(/[Вв]ып\.\s*(\d+)/)?.[1] ?? ""].join("|");
   };
-  const step = (part: string, single: boolean): OriginStep => {
-    const name = part.replace(/\([^)]*\)/g, " ").split(/\s[—–]\s/)[0]!.replace(/\s+/g, " ").trim();
-    const names = splitHomeVillages(part).names;
-    const hits = names.flatMap((n) => (tableByKey.has(key(n)) ? [tableByKey.get(key(n))!] : []));
-    hits.forEach((t) => usedTable.add(t.village_id));
-    const own = ownNote(part);
-    // Ущелье по источнику села (home_village_sources.context), если в самой записи его нет.
-    const context = sources.find((s) => s.kind !== "памятник" && s.village && key(s.village) === key(name) && s.context)?.context ?? "";
-    const gorge = own || context || (single ? familyGorge(input.region, input.gorgeHint?.(names[0] ?? name)) : "");
-    return { name, gorge, census: hits.length === 1 && names.length === 1 ? censusOf(hits[0]!) : [], credits: names.flatMap(creditsOf) };
-  };
+  const uniqueCredits = (list: Credit[]) => [...new Map(list.map((c) => [bookKey(c.text), c])).values()];
   const moved = movedTo(input.migrationSummaries);
-  const from = progenitorFrom(input.progenitor);
-  const origins: OriginItem[] = [];
-  const movedItems: OriginItem[] = [];
+
+  const origins: VillageStep[] = [];
+  const movedSteps: VillageStep[] = [];
+  const named: NamedVillage[] = [];
   const censusEntries: CensusRow[] = [];
+  const hidden: string[] = [];
+  const seen = new Set<string>();
+
   for (const raw of input.homeVillages) {
     if (!raw.trim()) continue;
     const parts = raw.split(/\s*→\s*/);
-    const item: OriginItem = { raw, about: aboutOf(raw), steps: parts.map((part) => step(part, parts.length === 1)) };
-    const names = parts.length === 1 ? splitHomeVillages(raw).names : [];
-    // Переселение: одно село записи названо в факте местом переселения и не оно родина предка.
-    const isMoved = names.length > 0 && names.every((n) => moved.has(stem(n)) && stem(n) !== from);
-    // Источник записи только перепись: это село переписи, а не родовое (Зильги у Кулаевых по «Именному списку… 1863 года»).
-    const credits = item.steps.flatMap((s) => s.credits);
-    const fromCensus = parts.length === 1 && credits.length > 0 && credits.every((c) => isCensusBook(c.text));
-    if (fromCensus) censusEntries.push({ name: item.steps[0]!.name, total: 0, census: item.steps[0]!.census, credits });
-    else (isMoved ? movedItems : origins).push(item);
+    for (const part of parts) {
+      const own = ownNote(part);
+      for (const name of splitHomeVillages(part).names) {
+        if (seen.has(key(name))) continue;
+        seen.add(key(name));
+        const entries = of(name);
+        const table = tableByKey.get(key(name));
+        if (table) usedTable.add(table.village_id);
+        const census = table ? censusOf(table) : [];
+        const context = entries.find((s) => s.context)?.context ?? "";
+        const gorge = own || context || (parts.length === 1 ? familyGorge(input.region, input.gorgeHint?.(name)) : "");
+        const base = { name, gorge, census };
+        const origin = entries.find((s) => s.role === "родовое" && s.quote);
+        if (origin) {
+          origins.push({ ...base, credits: creditOf(origin), quote: origin.quote!, order: origin.order ?? 1 });
+          continue;
+        }
+        const move = entries.find((s) => s.role === "переселение");
+        if (move || moved.has(stem(name))) {
+          movedSteps.push({ ...base, credits: uniqueCredits(entries.filter((s) => s.role !== "жил").flatMap(creditOf)) });
+          continue;
+        }
+        // Источник: подпись в home_village_sources (кроме переписи) или книга/сайт в таблице сёл фамилии.
+        const bookCredits = uniqueCredits([
+          ...(table?.sources ?? []).map((t) => ({ text: t.page ? `${t.source}, с. ${t.page}` : t.source })),
+          ...entries.flatMap(creditOf).filter((c) => !isCensusBook(c.text)),
+        ]);
+        if (bookCredits.length) {
+          named.push({ ...base, credits: bookCredits });
+          continue;
+        }
+        const censusCredits = entries.flatMap(creditOf).filter((c) => isCensusBook(c.text));
+        if (census.length || censusCredits.length) {
+          if (!table) censusEntries.push({ name, total: 0, census: [], credits: censusCredits });
+          continue;
+        }
+        hidden.push(name);
+      }
+    }
   }
-  // Село, из которого пришёл предок, — первым.
-  const first = from ? origins.findIndex((item) => item.steps.length === 1 && stem(item.steps[0]!.name).startsWith(from)) : -1;
-  if (first > 0) origins.unshift(...origins.splice(first, 1));
-  const chain = first >= 0 && origins.length === 2 && origins.every((item) => item.steps.length === 1);
+  // Цепочка по преданию: сначала село «откуда».
+  origins.sort((a, b) => (a.order ?? 1) - (b.order ?? 1));
+  const chain = origins.length === 2 && origins[0]!.order === 0 && origins[1]!.order !== 0;
 
-  const named: NamedVillage[] = [];
   for (const t of input.table) {
     if (usedTable.has(t.village_id) || !t.sources.length) continue;
     named.push({
       name: t.qualifier ? `${t.name} (${t.qualifier})` : t.name,
+      gorge: "",
       census: censusOf(t),
       credits: t.sources.map((s) => ({ text: s.page ? `${s.source}, с. ${s.page}` : s.source })),
     });
@@ -190,10 +226,9 @@ export function villageBlocks(input: {
     .filter((row) => row.census.length)
     .map((row) => ({ ...row, total: Math.max(...row.census.map((c) => c.dvory)) }))
     .sort((a, b) => b.total - a.total || a.name.localeCompare(b.name, "ru"));
-  // Записи с переписью-источником, которых нет в таблице под тем же названием: в конец блока переписей.
   const listed = new Set(census.map((row) => key(row.name)));
   for (const entry of censusEntries) if (!listed.has(key(entry.name))) census.push(entry);
-  return { origins, chain, moved: movedItems, named, census };
+  return { origins, chain, moved: movedSteps, named, census, hidden };
 }
 
 function dvorWord(n: number) {
@@ -213,12 +248,7 @@ export function censusLines(census: CensusCount[]) {
   return census.map((c) => `${c.year} год: ${c.dvory} ${dvorWord(c.dvory)}${censusWhere(c) ? `, ${censusWhere(c)}` : ""}`);
 }
 
-/** Все сёла вкладки в одном списке (для сравнения «до и после» и для «Основных селений» на «Обзоре»). */
+/** Все показанные сёла вкладки (для сравнения «до и после»). */
 export function allVillageNames(blocks: VillageBlocks) {
-  return [
-    ...blocks.origins.flatMap((item) => item.steps.map((s) => s.name)),
-    ...blocks.moved.flatMap((item) => item.steps.map((s) => s.name)),
-    ...blocks.named.map((v) => v.name),
-    ...blocks.census.map((v) => v.name),
-  ];
+  return [...blocks.origins, ...blocks.moved, ...blocks.named].map((v) => v.name).concat(blocks.census.map((v) => v.name));
 }

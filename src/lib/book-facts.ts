@@ -44,7 +44,16 @@ export function factSource(fact: Pick<BookFact, "author" | "title" | "year" | "p
 }
 
 /** Пересказ показывается, только если проверка не нашла в нём ничего сверх цитаты. */
-export const showSummary = (fact: BookFact) => !fact.quote_only && fact.summary.trim().length > 0;
+export const showSummary = (fact: BookFact) => !fact.quote_only && fact.summary.trim().length > 0 && !repeatsQuote(fact.summary, fact.quote);
+
+/** Пересказ почти дословно повторяет цитату (решение владельца 10.12.2026): тогда показывается только цитата. */
+export function repeatsQuote(summary: string, quote: string) {
+  const words = (text: string) => (text.toLowerCase().replace(/ё/g, "е").match(/[а-яa-zæ]{4,}/g) ?? []).map((w) => w.slice(0, 5));
+  const own = words(summary);
+  if (!own.length) return true;
+  const inQuote = new Set(words(cleanQuote(quote)));
+  return own.filter((w) => inQuote.has(w)).length / own.length >= 0.75;
+}
 
 export function factsOf(facts: BookFact[], kind: BookFactKind) {
   return facts.filter((fact) => fact.kind === kind);

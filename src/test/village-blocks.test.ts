@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { allVillageNames, familyGorge, inCensus, movedTo, progenitorFrom, villageBlocks } from "@/lib/village-blocks";
+import { allVillageNames, familyGorge, inCensus, movedTo, villageBlocks } from "@/lib/village-blocks";
 import type { CensusVillage } from "@/lib/family-villages";
 
 const census = (name: string, year: number, dvory: number, pages: string[], tom: string | null = null): CensusVillage => ({
@@ -12,25 +12,45 @@ const census = (name: string, year: number, dvory: number, pages: string[], tom:
   census_dvory: dvory,
   census: [{ год: year, том: tom, страницы: pages, дворы: dvory, "село в переписи": name }],
 });
+const G = "Гутнов Ф. Х., «Осетинские фамилии», 2012";
 
-describe("вкладка «Селения»: три блока", () => {
-  it("Суановы: родовые Ксурт → Тли цепочкой, Ардон и Кадисар только в переписях", () => {
+describe("вкладка «Селения»: родовое только по цитате", () => {
+  it("Суановы: Ксурт → Тли цепочкой с цитатами, Ардон и Кадисар только в переписях", () => {
     const blocks = villageBlocks({
       homeVillages: ["Тли (Мамисонское ущелье) — где жили Суановы", "Ксурт — село четырёх братьев-предков"],
       region: "Мамисонское ущелье",
-      sources: [{ kind: "селение", village: "Ксурт", context: "Алагирское ущелье", credit: "Гутнов Ф. Х., «Осетинские фамилии», 2012, с. 365" }],
-      progenitor: "Четыре брата из Ксурта",
+      sources: [
+        { kind: "селение", village: "Тли", role: "родовое", order: 1, quote: "Суановы жили в с. Тли Туальского ущелья.", credit: `${G}, с. 365` },
+        { kind: "селение", village: "Ксурт", role: "родовое", order: 0, quote: "Туда из с. Ксурт … перебрался предок фамилии Суан.", credit: `${G}, с. 365`, context: "Алагирское ущелье" },
+      ],
       table: [census("Ардон", 1863, 1, ["151"]), census("Кадисар", 1863, 1, ["176"])],
       migrationSummaries: [],
     });
-    expect(blocks.origins.map((o) => o.steps[0]!.name)).toEqual(["Ксурт", "Тли"]);
+    expect(blocks.origins.map((o) => o.name)).toEqual(["Ксурт", "Тли"]);
     expect(blocks.chain).toBe(true);
-    expect(blocks.origins[0]!.steps[0]!.gorge).toBe("Алагирское ущелье");
-    expect(blocks.origins[1]!.steps[0]!.gorge).toBe("Мамисонское ущелье");
-    expect(blocks.origins[0]!.about).toBe("село четырёх братьев-предков");
-    expect(blocks.origins[0]!.steps[0]!.credits).toEqual([{ text: "Гутнов Ф. Х., «Осетинские фамилии», 2012, с. 365" }]);
+    expect(blocks.origins[0]!.gorge).toBe("Алагирское ущелье");
+    expect(blocks.origins[1]!.gorge).toBe("Мамисонское ущелье");
+    expect(blocks.origins[0]!.credits).toEqual([{ text: `${G}, с. 365` }]);
     expect(blocks.census.map((c) => c.name)).toEqual(["Ардон", "Кадисар"]);
-    expect(blocks.moved).toEqual([]);
+    expect(blocks.hidden).toEqual([]);
+  });
+
+  it("Елоевы: Цмити и Архон — две версии (не цепочка), Кадгарон — «Где ещё жил род», Гизель без источника скрыт", () => {
+    const blocks = villageBlocks({
+      homeVillages: ["Цмити", "Архон", "Кадгарон", "Гизель"],
+      region: "Куртатинское ущелье",
+      sources: [
+        { kind: "селение", village: "Цмити", role: "родовое", order: 1, quote: "…назвав его Цмити.", credit: `${G}, с. 223` },
+        { kind: "селение", village: "Архон", role: "родовое", order: 1, quote: "По другой версии, предок фамилии Ело жил в с. Архон Алагирского ущелья.", credit: `${G}, с. 224` },
+        { kind: "селение", village: "Кадгарон", role: "жил", credit: "Марзоев И. Т., «Фамилии Осетии. Вып. 4», 2024, с. 491" },
+      ],
+      table: [],
+      migrationSummaries: [],
+    });
+    expect(blocks.origins.map((o) => o.name)).toEqual(["Цмити", "Архон"]);
+    expect(blocks.chain).toBe(false);
+    expect(blocks.named.map((n) => n.name)).toEqual(["Кадгарон"]);
+    expect(blocks.hidden).toEqual(["Гизель"]);
   });
 
   it("склеенный регион «ущелье · село» не попадает в подпись, два ущелья «А; Б» не ставятся оба", () => {
@@ -40,49 +60,47 @@ describe("вкладка «Селения»: три блока", () => {
     expect(familyGorge("Алагирское ущелье; Трусовское ущелье", "Трусовское ущелье")).toBe("Трусовское ущелье");
   });
 
-  it("Кулаевы: Ардон и Салугардан по факту «Переселения» уходят во второй блок, Дагом остаётся родовым", () => {
-    const summaries = [
-      "После отмежевания земли аллагирцам часть Кулаевых переселилась в Ардон, а часть в Салугардан.",
-      "Потомки Кула жили в ауле Дагом, затем из-за нехватки земли переселились в аул Чиса.",
-      "Кулаевы, Караевы, Габуевы и Себетовы жили в Дагоме, затем из-за нехватки земли ушли в Дигорское ущелье в Лезгор, а позже Габуевы переселились в Камунту, Кулаевы в Дунту.",
-    ];
-    const moved = movedTo(summaries);
-    expect(moved.has("ардо")).toBe(true);
-    expect(moved.has("дигор")).toBe(false);
+  it("Кулаевы: переселения по фактам и по источнику, без цитаты происхождения село не родовое", () => {
+    const summaries = ["После отмежевания земли аллагирцам часть Кулаевых переселилась в Ардон, а часть в Салугардан."];
+    expect(movedTo(summaries).has("ардо")).toBe(true);
     const blocks = villageBlocks({
-      homeVillages: ["Дагом (Алагирское общество)", "Лезгор → Дунта", "Ардон", "Салугардан", "Зильги"],
+      homeVillages: ["Дагом (Алагирское общество)", "Лезгор → Дунта", "Ардон", "Салугардан", "Джимара"],
       region: "",
+      sources: [
+        { kind: "селение", village: "Дагом", role: "родовое", order: 1, quote: "Братья жили в с. Дагом.", credit: `${G}, с. 300` },
+        { kind: "селение", village: "Лезгор", role: "переселение", credit: `${G}, с. 300` },
+        { kind: "селение", village: "Дунта", role: "переселение", credit: `${G}, с. 300` },
+        { kind: "селение", village: "Джимара", role: "жил", credit: "«Потерянная Осетия», объект 529", url: "https://lostosetia.ru/object/529/" },
+      ],
       table: [],
       migrationSummaries: summaries,
     });
-    expect(blocks.origins.map((o) => o.raw)).toEqual(["Дагом (Алагирское общество)", "Лезгор → Дунта", "Зильги"]);
-    expect(blocks.moved.map((o) => o.raw)).toEqual(["Ардон", "Салугардан"]);
-    expect(blocks.chain).toBe(false);
+    expect(blocks.origins.map((o) => o.name)).toEqual(["Дагом"]);
+    expect(blocks.moved.map((o) => o.name)).toEqual(["Лезгор", "Дунта", "Ардон", "Салугардан"]);
+    expect(blocks.named.map((o) => o.name)).toEqual(["Джимара"]);
   });
 
-  it("перепись по убыванию дворов, ни одно село не пропадает", () => {
+  it("перепись по убыванию дворов; запись с переписью-источником — в переписи", () => {
     const table = [census("Б", 1886, 3, ["5"], "2"), census("А", 1886, 12, ["7", "8", "9"], "3"), { ...census("Кадгарон", 1886, 0, []), census: [], sources: [{ source: "Марзоев", page: "128" }] }];
-    const blocks = villageBlocks({ homeVillages: ["Тиб"], region: "Куртатинское ущелье", table, migrationSummaries: [] });
-    expect(blocks.census.map((c) => c.name)).toEqual(["А", "Б"]);
-    expect(blocks.named.map((n) => n.name)).toEqual(["Кадгарон"]);
-    expect(new Set(allVillageNames(blocks))).toEqual(new Set(["Тиб", "А", "Б", "Кадгарон"]));
-    expect(inCensus(blocks.census[0]!.census)).toBe("есть в переписи 1886 года (т. 3, с. 7–9)");
-  });
-
-  it("запись с переписью-источником уходит в блок переписей", () => {
     const blocks = villageBlocks({
-      homeVillages: ["Дагом", "Зильги"],
-      region: "",
+      homeVillages: ["Тиб", "Зильги"],
+      region: "Куртатинское ущелье",
       sources: [{ kind: "селение", village: "Зильги", credit: "Марзоев И. Т., Габолаев З. П., «Именной список… 1863 года», 2021, с. 285" }],
-      table: [],
+      table,
       migrationSummaries: [],
     });
-    expect(blocks.origins.map((o) => o.raw)).toEqual(["Дагом"]);
-    expect(blocks.census.map((c) => [c.name, c.credits?.[0]?.text])).toEqual([["Зильги", "Марзоев И. Т., Габолаев З. П., «Именной список… 1863 года», 2021, с. 285"]]);
+    expect(blocks.census.map((c) => c.name)).toEqual(["А", "Б", "Зильги"]);
+    expect(blocks.named.map((n) => n.name)).toEqual(["Кадгарон"]);
+    expect(blocks.hidden).toEqual(["Тиб"]);
+    expect(new Set(allVillageNames(blocks))).toEqual(new Set(["А", "Б", "Кадгарон", "Зильги"]));
+    expect(inCensus(blocks.census[0]!.census)).toBe("есть в переписи 1886 года (т. 3, с. 7–9)");
   });
+});
 
-  it("родина предка из поля «Родоначальник»", () => {
-    expect(progenitorFrom("Четыре брата из Ксурта")).toBe("ксур");
-    expect(progenitorFrom("Цаллаг")).toBe("");
+import { repeatsQuote } from "@/lib/book-facts";
+describe("пересказ без повтора цитаты", () => {
+  it("почти дословный пересказ скрывается, пересказ с новым смыслом остаётся", () => {
+    expect(repeatsQuote("Тедтоевы из-за кровной мести переселились из Кадгарона в Суадаг, где их приютили Бритаевы.", "Тедтоевы на почве кровной мести переселились из Кадгарона \nв Суадаг, где их приютили Бритаевы.")).toBe(true);
+    expect(repeatsQuote("Кулаевы ушли в Дигорское ущелье, в Лезгор, а позже в Дунту.", "Братья жили в с. Дагом.")).toBe(false);
   });
 });
