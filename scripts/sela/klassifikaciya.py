@@ -145,6 +145,9 @@ ORIGIN_VERB = r"(?:обоснова(?:л|ли|лся|лись|лась|вшис�
 FROM_MOVE = r"(?:прибыл\w*|перебраться|пересел\w*|перебрал\w*|переш[её]л\w*|перешли|пришл\w*|приш[её]л|выселил\w*|ушл\w*|уш[её]л|спустил\w*|вышл\w*|выш[её]л|бежал\w*|переехал\w*)"
 ANCESTOR = r"(?<![а-я])(?:предок|предки|предков|предка|родоначальник\w*|основател\w*|прародител\w*|сыновья|братья|брат)(?![а-я])"
 GROUP = ANCESTOR[:-11] + r"|фамили\w*|они|потомки|последние)(?![а-я])"
+# Версия происхождения (решение владельца 12.12.2026): село с такой цитатой показывается с пометкой «версия» в любом блоке.
+VERSION = r"(?:по другой версии|по одной из версий|по преданию|произошл\w*\s+от|произош[её]л\s+от|выделил\w*\s+из|разделил\w*\s+на)"
+def is_version(q): return bool(q and re.search(VERSION, q.lower().replace("ё", "е")))
 
 def kind_of(sent, v, own=""):
     """Вид связи села v с родом: лучший по всем вхождениям села во фразе."""
@@ -154,7 +157,7 @@ def kind_of(sent, v, own=""):
         if k and (best is None or RANKK[k] < RANKK[best]): best = k
     return best
 
-RANKK = {"rodovoe": 0, "pereselenie": 1, "zhil": 2}
+RANKK = {"rodovoe": 0, "prishli": 0, "pereselenie": 1, "zhil": 2}
 def kind_one(sent, v, own, at):
     """Вид связи для одного вхождения села (позиция at)."""
     s = sent.replace("ё", "е")
@@ -188,6 +191,10 @@ def kind_one(sent, v, own, at):
     others = [w for w in re.findall(r"(?<![а-яё])([А-ЯЁ][а-яё]+(?:вы|ны|ты))(?![а-яё])", s) if not w.lower().startswith(own[:4])]
     if others and not re.search(r"(?<![а-яё])" + re.escape(own[:4]), low) and not re.search(GROUP, low):
         return "zhil"
+    # «По другой версии, предок … жил в с. Архон», «Дзиовы из Мизура … разделились на … Елоевых»: версия происхождения.
+    if re.search(VERSION, low) and not partial and (re.search(ANCESTOR, low) or re.search(r"(?<![а-яё])" + re.escape(own[:4]), low)) \
+            and re.search(r"(?<![а-я])(?:в|во|из)\s+(?:с\.|сел\w*|аул\w*|селени\w*)?\s*$", before):
+        return "rodovoe"
     late = re.search(r"(?<!\d)1[89]\d\d(?!\d)", s) and not re.search(r"основал\w*|основав\w*|заложи\w*|назвав", low)
     if late and re.search(r"(?<![а-я])из\s+(?:\S+\s+){0,2}$", before):
         return "zhil"
@@ -198,7 +205,7 @@ def kind_one(sent, v, own, at):
     # «пришли / ушли / вышли / перешли / бежали из X» о роде целиком — то же, что «вышли из».
     if from_v and re.search(r"(?<![а-я])(?:пришл\w*|приш[её]л|ушл\w*|уш[её]л|вышл\w*|выш[её]л|перешл\w*|переш[её]л|бежал\w*)", low) \
             and (re.search(r"(?<![а-яё])" + re.escape(own[:4]), low) or re.search(GROUP, low)) and not partial:
-        return "rodovoe"
+        return "prishli"
     # «назвав его X», «основали X»
     if re.search(r"(назвав\w*|назвал\w*|основал\w*|основав\w*|заложи\w*)\s+(?:\S+\s+){0,3}$", before):
         return "rodovoe"
@@ -226,12 +233,12 @@ def find(family, villages):
                 k = kind_of(sent, rx, name)
                 if not k: continue
                 # «Туда из с. Ксурт перебрался предок»: «туда» — село из прошлого предложения.
-                res[v].append((k, sent, GUTNOV, page_at(GUTNOV, s)))
+                res[v].append((k, sent, GUTNOV, page_at(GUTNOV, s), s))
             if re.match(r"(Туда|Сюда|Там|Здесь)\b", sent) and re.search(ANCESTOR, sent.lower()) and re.search(FROM_MOVE + "|" + ORIGIN_VERB, sent.lower()) and i:
                 prev = clean(gtext[sents[i - 1][0]:sents[i - 1][1]])
                 for v, rx in vres.items():
                     if rx.search(prev.replace("ё", "е")) and not rx.search(sent.replace("ё", "е")):
-                        res[v].append(("rodovoe", prev + " " + sent, GUTNOV, page_at(GUTNOV, sents[i - 1][0])))
+                        res[v].append(("rodovoe", prev + " " + sent, GUTNOV, page_at(GUTNOV, sents[i - 1][0]), sents[i - 1][0]))
     # 2) остальные книги: фамилия в том же предложении
     for did, (text, _) in texts.items():
         if did == GUTNOV: continue
@@ -242,7 +249,7 @@ def find(family, villages):
             for v, rx in vres.items():
                 if rx.search(sent.replace("ё", "е")):
                     k = kind_of(sent, rx, name)
-                    if k: res[v].append((k, sent, did, page_at(did, a)))
+                    if k: res[v].append((k, sent, did, page_at(did, a), a))
     return res
 
 from importlib.machinery import SourceFileLoader
@@ -251,14 +258,14 @@ def split_names(raw):
     raw = re.sub(r"\([^)]*\)", " ", raw)
     return [x.strip() for x in re.split(r"\s*(?:→|,|;|\bили\b)\s*", raw) if x.strip() and not re.search(r"ущель|обществ|район", x)]
 
-RANK = {"rodovoe": 0, "pereselenie": 1, "zhil": 2}
+RANK = {"rodovoe": 0, "prishli": 0, "pereselenie": 1, "zhil": 2}
 LIVE_Q = r"(?<![а-я])(?:жил\w*|прожива\w*|живут|живет|поселил\w*|обоснова\w*|осел[аи]?|пересел\w*|перебрал\w*|переехал\w*|пришл\w*|ушл\w*|выход\w*|вышл\w*|населя\w*|коренн\w*|появил\w*)"
 
 def quote_ok(sent):
     """Фразу можно показать: не длинная, без отчеств, годов рождения, поимённых списков и живых рассказчиков."""
     if not sent or len(sent) > 320: return False
     if re.search(r"[А-ЯЁ][а-яё]+(?:ович|евич|овн|евн|ичн)(?:а|у|ем|е|ой|ы)?(?![а-яё])", sent): return False
-    if re.search(r"г\.\s*р\.|\(\s*1[89]\d\d\s*[-–—]?\s*\)|-летн|ныне прожива|подпись|/подпись/", sent): return False
+    if re.search(r"информатор|\d{4}\s*г\.\s*рожд|г\.\s*р\.|\(\s*1[89]\d\d\s*[-–—]?\s*\)|-летн|ныне прожива|подпись|/подпись/", sent): return False
     if len(re.findall(r"[А-ЯЁ][а-яё]+\s+[А-ЯЁ][а-яё]+(?:ов|ев|ин)[аы]?(?![а-яё])", sent)) >= 2: return False
     if re.search(r"^\d|\d{3,}\s+[А-Я]", sent): return False
     if re.search(r"посемейн|список жител|привилегированного сослови|прошение|удостоверени|сельское правление", sent, re.I): return False
@@ -288,9 +295,9 @@ for d in details:
             def about_family(q):
                 low = q.lower().replace("ё", "е")
                 return bool(re.search(r"(?<![а-яё])" + own4, low) or re.search(GROUP, low)) and bool(re.search(LIVE_Q, low))
-            if best and best[0] != "rodovoe" and not (quote_ok(best[1]) and about_family(best[1])):
+            if best and best[0] not in ("rodovoe", "prishli") and not (quote_ok(best[1]) and about_family(best[1])):
                 ok = [h for h in uniq if h[0] == best[0] and quote_ok(h[1]) and about_family(h[1])]
-                best = ok[0] if ok else (best[0], None, best[2], best[3])
+                best = ok[0] if ok else (best[0], None, best[2], best[3], best[4])
             rows.append({
                 "raw": raw, "village": n,
                 "kind": best[0] if best else None,
@@ -299,9 +306,19 @@ for d in details:
                 "page": best[3] if best else None,
                 "credit": credit(best[2], best[3]) if best else None,
                 "url": (best[3] if str(best[3]).startswith("http") else docs[best[2]].get("url")) if best else None,
-                "order": (0 if best and best[0] == "rodovoe" and re.search(r"(?<![а-я])из\s+(?:\S+\s+){0,2}$", best[1].replace("ё", "е")[:vre(n).search(best[1].replace("ё", "е")).start()].lower()[-40:]) else 1) if best else None,
+                "order": (0 if best and best[0] in ("rodovoe", "prishli") and re.search(r"(?<![а-я])из\s+(?:\S+\s+){0,2}$", best[1].replace("ё", "е")[:vre(n).search(best[1].replace("ё", "е")).start()].lower()[-40:]) else 1) if best else None,
                 "others": [{"kind": h[0], "credit": credit(h[2], h[3])} for h in uniq[1:4]],
+                "version": is_version(best[1]) if best else False,
+                "pos": best[4] if best else None,
             })
+    # Правило 4 (решение владельца 12.12.2026): «пришли / ушли / перешли из X» о роде — родовое; но если тот же источник
+    # называет для рода более раннее село (другое родовое), X идёт в «Переселения».
+    for r in rows:
+        if r["kind"] != "prishli": continue
+        earlier = [o for o in rows if o is not r and o["kind"] == "rodovoe" and o["doc"] == r["doc"] and o["village"] != r["village"]
+                   and not o.get("version") and o["quote"] != r["quote"] and o["pos"] is not None and r["pos"] is not None and o["pos"] < r["pos"]]
+        r["kind"] = "pereselenie" if earlier else "rodovoe"
+        if r["kind"] == "rodovoe" and r["order"] is None: r["order"] = 1
     out[fam["name"]] = {"family_id": d["family_id"], "rows": rows, "sources": d.get("home_village_sources") or []}
 # Пропущенные сёла (решение владельца 12.12.2026): книга прямо говорит, что фамилия жила в селе, а связи нет.
 import os
@@ -319,7 +336,9 @@ if os.path.exists(f"{D}/villages.json"):
         return re.compile(r"(?<![А-ЯЁа-яё])" + pat + END)
     rx_all = [(n, i, vre_cs(n)) for n, i in names]
     linked = collections.defaultdict(set)
-    for x in fvl: linked[x["family_id"]].add(x["village_id"])
+    # Связь только по переписи не мешает: книга, которая прямо говорит о роде в селе, добавляет цитату (Гулар у Елоевых).
+    for x in fvl:
+        if x.get("source") != "перепись": linked[x["family_id"]].add(x["village_id"])
     LIVE = r"(?<![а-я])(?:жил\w*|прожива\w*|живут|живет|поселил\w*|обоснова\w*|осел[аи]?|пересел\w*|перебрал\w*|выход\w*|вышл\w*|основал\w*|назвав)"
     PREP = r"(?<![а-я])(?:в|во|из)\s+(?:с\.|сел\w*|аул\w*|селени\w*|урочищ\w*)?\s*$"
     for d in details:
@@ -353,11 +372,17 @@ if os.path.exists(f"{D}/villages.json"):
                 if not has_live and not fam_from.search(t[max(0, m.start() - 40):m.start()]): continue
                 if re.search(r"(?:сын|сына|брат|брата|внук|отец|(?<![а-я])у)\s*$", before): continue
                 main = by_id[vid]["id"]
-                if main in linked[d["family_id"]] or vstem(by_id[vid]["name"]) in home or vstem(vname) in home: continue
+                if vstem(by_id[vid]["name"]) in home or vstem(vname) in home: continue
+                # Род во множественном числе («Елоевых»), не один человек («Амзор Гутнов», «Калоев полагал»).
+                if not in_article and not re.search(r"(?<![а-яё])" + re.escape(name[:-1].lower().replace("ё", "е")) + r"(?:ы|ых|ым|ыми)(?![а-яё])", low) \
+                        and not re.search(ANCESTOR, low): continue
                 if not quote_ok(sent): continue
                 key_ = (main,)
                 if key_ in found and (found[key_]["doc"] == GUTNOV or did != GUTNOV): continue
-                found[key_] = {"village": by_id[vid]["name"], "village_id": main, "as_in_book": vname, "quote": sent, "doc": did, "page": page,
+                kk = kind_of(sent, rx, name)
+                plural = re.search(r"(?<![а-яё])" + re.escape(name[:-1].lower().replace("ё", "е")) + r"(?:ы|ых|ым|ыми)(?![а-яё])", low)
+                # Пропущенное село — «жил»; родовое только версия происхождения о роде во множественном числе (Мизур у Елоевых).
+                found[key_] = {"linked": main in linked[d["family_id"]], "kind": "rodovoe" if kk == "rodovoe" and is_version(sent) and plural else "zhil", "version": is_version(sent), "village": by_id[vid]["name"], "village_id": main, "as_in_book": vname, "quote": sent, "doc": did, "page": page,
                                "credit": credit(did, page), "url": page if str(page).startswith("http") else docs[did].get("url")}
         if found:
             out.setdefault(name, {"family_id": d["family_id"], "rows": [], "sources": d.get("home_village_sources") or []})["missed"] = list(found.values())

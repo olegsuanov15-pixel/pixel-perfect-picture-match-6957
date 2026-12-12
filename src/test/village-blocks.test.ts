@@ -122,3 +122,56 @@ describe("написания одного села", () => {
     expect(blocks.named.map((n) => [n.name, n.quote?.slice(0, 5), n.credits.length])).toEqual([["Мизур", "Дзиов", 1]]);
   });
 });
+
+describe("версии происхождения (решение владельца 12.12.2026)", () => {
+  const M = "Марзоев И. Т., «Фамилии Осетии. Вып. 5», 2025";
+  const elo = () =>
+    villageBlocks({
+      homeVillages: ["Цмити", "Архон"],
+      region: "",
+      sources: [
+        { kind: "селение", village: "Цмити", role: "родовое", order: 1, quote: "…назвав его Цмити.", credit: `${G}, с. 223` },
+        { kind: "селение", village: "Архон", role: "родовое", order: 1, version: true, quote: "По другой версии, предок фамилии Ело жил в с. Архон Алагирского ущелья.", credit: `${G}, с. 224` },
+        { kind: "селение", village: "Мизур", role: "родовое", order: 1, version: true, quote: "Дзиовы из Мизура … позже разделились на шесть фамилий: … Елоевых …", credit: `${M}, с. 29` },
+        { kind: "селение", village: "Мизур", role: "жил", credit: `${M}, с. 220–222 (прошение 1900 года)` },
+        { kind: "селение", village: "Гулар", role: "жил", quote: "Со временем многие из Елоевых из Гулара перебрались в Чиколу.", credit: `${G}, с. 224` },
+        { kind: "селение", village: "Чикола", role: "жил", quote: "Со временем многие из Елоевых из Гулара перебрались в Чиколу.", credit: `${G}, с. 224` },
+      ],
+      table: [
+        census("Цмити", 1886, 4, ["10"], "5"),
+        { ...census("Мизур", 1886, 0, []), census: [], sources: [{ source: M, page: "29" }] },
+        { ...census("Гулар", 1863, 3, ["120"]), sources: [{ source: G, page: "224" }] },
+        { ...census("Чикола", 1886, 0, []), census: [], sources: [{ source: G, page: "224" }] },
+      ],
+      migrationSummaries: [],
+    });
+  it("Елоевы: Цмити родовое, Архон и Мизур — версии после него, не цепочка", () => {
+    const b = elo();
+    expect(b.origins.map((o) => [o.name, !!o.version])).toEqual([["Цмити", false], ["Архон", true], ["Мизур", true]]);
+    expect(b.chain).toBe(false);
+  });
+  it("Елоевы: Мизур ещё и «жили» по прошению 1900 года, без цитаты с именами; Гулар и Чикола — «жили» с цитатой", () => {
+    const b = elo();
+    const named = Object.fromEntries(b.named.map((n) => [n.name, n]));
+    expect(Object.keys(named).sort()).toEqual(["Гулар", "Мизур", "Чикола"]);
+    expect(named["Мизур"]!.quote).toBeUndefined();
+    expect(named["Мизур"]!.credits.map((c) => c.text)).toEqual([`${M}, с. 220–222 (прошение 1900 года)`]);
+    expect(named["Гулар"]!.quote).toMatch(/из Гулара/);
+    expect(named["Гулар"]!.version).toBeUndefined();
+  });
+  it("версия в «Где ещё жил род» тоже с пометкой; цепочка Ксурт → Тли не ломается версией", () => {
+    const b = villageBlocks({
+      homeVillages: ["Ксурт", "Тли", "Лисри"],
+      region: "",
+      sources: [
+        { kind: "селение", village: "Ксурт", role: "родовое", order: 0, quote: "Из Ксурта пришёл предок…", credit: `${G}, с. 1` },
+        { kind: "селение", village: "Тли", role: "родовое", order: 1, quote: "…обосновался в Тли.", credit: `${G}, с. 1` },
+        { kind: "селение", village: "Лисри", role: "родовое", order: 1, version: true, quote: "По преданию, предок жил в Лисри.", credit: `${G}, с. 2` },
+      ],
+      table: [],
+      migrationSummaries: [],
+    });
+    expect(b.chain).toBe(true);
+    expect(b.origins.map((o) => o.name)).toEqual(["Ксурт", "Тли", "Лисри"]);
+  });
+});

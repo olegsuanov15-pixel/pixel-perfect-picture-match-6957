@@ -13,6 +13,9 @@ import SPELLINGS from "@/data/sela-napisaniya.json";
  *    сёл фамилии) и сёла, которые источник называет у фамилии.
  * 4. «По переписям 1863 и 1886 годов»: все сёла из переписей с дворами, томом и страницей, по убыванию дворов.
  * Сёла старого списка без всякого источника не показываются (в базе остаются): hidden.
+ * Версия (решение владельца 12.12.2026): запись с version (цитата «по другой версии», «по преданию», «произошли от»,
+ * «выделились из», «разделились на») показывается с пометкой «версия» в любом блоке; в цепочку не входит и идёт после
+ * основного родового села. Село с версией происхождения и отдельной записью «жил» стоит в обоих блоках (Мизур у Елоевых).
  */
 
 export type HomeVillageSource = {
@@ -27,6 +30,7 @@ export type HomeVillageSource = {
   role?: "родовое" | "переселение" | "жил";
   order?: number;
   quote?: string;
+  version?: boolean;
 };
 export type Credit = { text: string; url?: string };
 
@@ -39,6 +43,8 @@ export type VillageStep = {
   /** Цитата источника о происхождении (только у родового села). */
   quote?: string;
   order?: number;
+  /** Версия источника, не основная: пометка «версия». */
+  version?: boolean;
 };
 /** Совместимость с прежним названием типа. */
 export type OriginStep = VillageStep;
@@ -159,6 +165,10 @@ export function villageBlocks(input: {
   const tableByKey = new Map(input.table.map((v) => [key(v.name), v] as const));
   const usedTable = new Set<string>();
   const of = (name: string) => sources.filter((s) => s.kind !== "памятник" && s.village && key(s.village) === key(name));
+  const ver = (s: HomeVillageSource | undefined) => (s?.version ? { version: true } : {});
+  // Родовое: сначала основная запись, версия — если другой нет.
+  const originOf = (entries: HomeVillageSource[]) =>
+    entries.find((s) => s.role === "родовое" && s.quote && !s.version) ?? entries.find((s) => s.role === "родовое" && s.quote);
   const creditOf = (s: HomeVillageSource): Credit[] => (s.credit || s.source ? [{ text: (s.credit || s.source)!, ...(s.url ? { url: s.url } : {}) }] : []);
   // Одна книга в двух форматах подписи («Марзоев И. Т., «Фамилии Осетии. Вып. 4», 2024, с. 491» и «Марзоев (сост.)
   // «Фамилии Осетии», вып. 4 (2024), с. 489»): остаётся первая. Ключ: автор, год, выпуск.
@@ -191,15 +201,17 @@ export function villageBlocks(input: {
         const context = entries.find((s) => s.context)?.context ?? "";
         const gorge = own || context || (parts.length === 1 ? familyGorge(input.region, input.gorgeHint?.(name)) : "");
         const base = { name, gorge, census };
-        const origin = entries.find((s) => s.role === "родовое" && s.quote);
+        const origin = originOf(entries);
         if (origin) {
-          origins.push({ ...base, credits: creditOf(origin), quote: origin.quote!, order: origin.order ?? 1 });
+          origins.push({ ...base, credits: creditOf(origin), quote: origin.quote!, order: origin.order ?? 1, ...ver(origin) });
+          const lived = entries.find((s) => s.role === "жил");
+          if (lived) named.push({ ...base, credits: creditOf(lived), ...(lived.quote ? { quote: lived.quote } : {}), ...ver(lived) });
           continue;
         }
         const move = entries.find((s) => s.role === "переселение");
         if (move || moved.has(stem(name))) {
           const quoted = entries.find((s) => s.role === "переселение" && s.quote);
-          movedSteps.push({ ...base, credits: uniqueCredits(entries.filter((s) => s.role !== "жил").flatMap(creditOf)), ...(quoted ? { quote: quoted.quote! } : {}) });
+          movedSteps.push({ ...base, credits: uniqueCredits(entries.filter((s) => s.role !== "жил").flatMap(creditOf)), ...(quoted ? { quote: quoted.quote! } : {}), ...ver(quoted) });
           continue;
         }
         // Источник: подпись в home_village_sources (кроме переписи) или книга/сайт в таблице сёл фамилии.
@@ -211,7 +223,7 @@ export function villageBlocks(input: {
           const quoted = entries.find((s) => s.role === "жил" && s.quote);
           // Цитата идёт со своим источником первым.
           const credits = quoted ? uniqueCredits([...creditOf(quoted), ...bookCredits]) : bookCredits;
-          named.push({ ...base, credits, ...(quoted ? { quote: quoted.quote! } : {}) });
+          named.push({ ...base, credits, ...(quoted ? { quote: quoted.quote! } : {}), ...ver(quoted) });
           continue;
         }
         const censusCredits = entries.flatMap(creditOf).filter((c) => isCensusBook(c.text));
@@ -223,22 +235,29 @@ export function villageBlocks(input: {
       }
     }
   }
-  // Цепочка по преданию: сначала село «откуда».
-  origins.sort((a, b) => (a.order ?? 1) - (b.order ?? 1));
-  const chain = origins.length === 2 && origins[0]!.order === 0 && origins[1]!.order !== 0;
-
   for (const t of input.table) {
     if (usedTable.has(t.village_id) || !t.sources.length) continue;
-    const quoted = of(t.name).find((s) => s.role === "жил" && s.quote);
+    const name = t.qualifier ? `${t.name} (${t.qualifier})` : t.name;
     const tableCredits = t.sources.map((s) => ({ text: s.page ? `${s.source}, с. ${s.page}` : s.source }));
+    // Село, найденное в книге вне старого списка: версия происхождения идёт в «Родовое село» (Мизур у Елоевых).
+    const origin = originOf(of(t.name));
+    if (origin) origins.push({ name, gorge: "", census: censusOf(t), credits: creditOf(origin), quote: origin.quote!, order: origin.order ?? 1, ...ver(origin) });
+    const quoted = of(t.name).find((s) => s.role === "жил" && s.quote) ?? (origin ? of(t.name).find((s) => s.role === "жил") : undefined);
+    if (origin && !quoted) continue;
     named.push({
-      name: t.qualifier ? `${t.name} (${t.qualifier})` : t.name,
+      name,
       gorge: "",
       census: censusOf(t),
-      credits: quoted ? uniqueCredits([...creditOf(quoted), ...tableCredits]) : tableCredits,
-      ...(quoted ? { quote: quoted.quote! } : {}),
+      // При версии происхождения источник таблицы — это сама версия; в «жил» идёт только своя запись.
+      credits: quoted ? (origin ? creditOf(quoted) : uniqueCredits([...creditOf(quoted), ...tableCredits])) : tableCredits,
+      ...(quoted?.quote ? { quote: quoted.quote } : {}),
+      ...ver(quoted),
     });
   }
+  // Основные родовые сёла раньше версий; цепочка по преданию (сначала село «откуда») только из основных.
+  origins.sort((a, b) => Number(!!a.version) - Number(!!b.version) || (a.order ?? 1) - (b.order ?? 1));
+  const main = origins.filter((o) => !o.version);
+  const chain = main.length === 2 && main[0]!.order === 0 && main[1]!.order !== 0;
   const census: CensusRow[] = input.table
     .map((t) => ({ name: t.qualifier ? `${t.name} (${t.qualifier})` : t.name, census: censusOf(t) }))
     .filter((row) => row.census.length)

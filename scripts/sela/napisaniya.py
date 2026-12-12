@@ -9,7 +9,8 @@ def get(path):
 names = {v["id"]: v["name"] for v in get("villages?select=id,name")}
 aliases = {}; skipped = []
 # Синоним с другим словом-приметой («Старая/Новая», «Нижняя/Верхняя») или другим вторым словом — разные сёла
-# (правило 6), на странице не склеиваются. Стыр Мизур = Верхний Мизур — решение владельца («Потерянная Осетия», объект 116).
+# (правило 6), на странице не склеиваются. Написание с пометкой «решение владельца» в source берётся всегда.
+# Стыр Мизур = Верхний Мизур — решение владельца («Потерянная Осетия», объект 116).
 APPROVED = {("Стыр Мизур", "Верхний Мизур")}
 def lev(a, b):
     row = list(range(len(b) + 1))
@@ -29,12 +30,13 @@ def same_place(a, b):
         if lev(nx, ny) <= (1 if min(len(nx), len(ny)) <= 5 else 2): continue
         return False
     return True
-for a in get("village_aliases?select=alias,village_id&order=alias"):
+for a in get("village_aliases?select=alias,village_id,source&order=alias"):
     alias = a["alias"].strip()
     if not re.fullmatch(r"[А-ЯЁ][А-ЯЁа-яё-]*(?: [А-ЯЁа-яё-]+){0,2}", alias): continue
     main = names.get(a["village_id"])
     if not main or alias.lower() == main.lower(): continue
-    if not same_place(alias, re.sub(r"\s*\(.*?\)", "", main)) and (alias, main) not in APPROVED:
+    if not same_place(alias, re.sub(r"\s*\(.*?\)", "", main)) and (alias, main) not in APPROVED \
+            and "решение владельца" not in (a.get("source") or ""):
         skipped.append(f"{alias} → {main}"); continue
     aliases[alias] = main
 out = {"_": "Создано scripts/sela/napisaniya.py из village_aliases, вручную не править.", "aliases": dict(sorted(aliases.items()))}

@@ -99,7 +99,7 @@ export function SurnamePage({
     const q = flat(fact.quote);
     return !originQuotes.some((o) => o.includes(q) || q.includes(o));
   });
-  const villageRow = (name: string, gorge: string, lines: string[], credits: Credit[], key: string, quote?: string) => {
+  const villageRow = (name: string, gorge: string, lines: string[], credits: Credit[], key: string, quote?: string, version?: boolean) => {
     const village = villageByName(villages, name, gorge);
     const state = abandonedState(name, gorge);
     const copy = (
@@ -109,6 +109,7 @@ export function SurnamePage({
           <strong>
             {name}
             {state && <span className="village-abandoned">{state}</span>}
+            {version && <span className="village-version">версия</span>}
           </strong>
           {lines.filter(Boolean).map((line) => (
             <small key={line}>{line}</small>
@@ -130,7 +131,7 @@ export function SurnamePage({
     );
   };
   const stepRow = (step: VillageStep, prefix: string, withQuote = false) =>
-    villageRow(step.name, step.gorge, [step.gorge, inCensus(step.census)], step.credits, `${prefix}-${step.name}`, withQuote ? step.quote : undefined);
+    villageRow(step.name, step.gorge, [step.gorge, inCensus(step.census)], step.credits, `${prefix}-${step.name}`, withQuote ? step.quote : undefined, step.version);
   const monuments = monumentData.data ? monumentsOfFamily(monumentData.data, family, familiesByKey(catalog.data.allFamilies)) : [];
   const bookFacts = data.bookFacts ?? [];
   const bookMonuments = factsOf(bookFacts, "monument");
@@ -240,7 +241,7 @@ export function SurnamePage({
                 <strong>{blocks.origins.length ? "Родовое село" : "Селения рода"}</strong>
                 <small>
                   {blocks.origins.length
-                    ? blocks.origins.map((step) => [step.name, abandonedState(step.name, step.gorge)].filter(Boolean).join(", ")).join(blocks.chain ? " → " : " · ")
+                    ? blocks.origins.map((step) => [step.name, abandonedState(step.name, step.gorge), step.version ? "версия" : ""].filter(Boolean).join(", ")).join(blocks.chain && !blocks.origins.some((o) => o.version) ? " → " : " · ")
                     : [...blocks.moved, ...blocks.named].slice(0, 4).map((step) => step.name).concat(blocks.census.slice(0, 3).map((row) => `${row.name}, ${censusShort(row.census)}`)).join(" · ")}
                 </small>
               </span>
@@ -332,7 +333,7 @@ export function SurnamePage({
               <h2 className="section-title">{blocks.origins.length > 1 && !blocks.chain ? "Родовое село: версии источников" : "Родовое село"}</h2>
               {blocks.chain && (
                 <p className="village-chain">
-                  {blocks.origins.map((step) => step.name).join(" → ")}
+                  {blocks.origins.filter((step) => !step.version).map((step) => step.name).join(" → ")}
                   <small>по преданию, в порядке переселения</small>
                 </p>
               )}
