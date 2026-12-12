@@ -104,3 +104,21 @@ describe("пересказ без повтора цитаты", () => {
     expect(repeatsQuote("Кулаевы ушли в Дигорское ущелье, в Лезгор, а позже в Дунту.", "Братья жили в с. Дагом.")).toBe(false);
   });
 });
+
+describe("написания одного села", () => {
+  it("Цимити в старом списке и Цмити в таблице — одно село, без повтора; цитата «жил» показывается", () => {
+    const blocks = villageBlocks({
+      homeVillages: ["Цмити", "Цимити"],
+      region: "",
+      sources: [
+        { kind: "селение", village: "Цмити", role: "родовое", order: 1, quote: "…назвав его Цмити.", credit: "Гутнов Ф. Х., «Осетинские фамилии», 2012, с. 223" },
+        { kind: "селение", village: "Мизур", role: "жил", quote: "Дзиовы из Мизура … разделились на шесть фамилий: … Елоевых …", credit: "Марзоев И. Т., «Фамилии Осетии. Вып. 5», 2025, с. 29" },
+      ],
+      table: [census("Цмити", 1886, 4, ["10"], "5"), { ...census("Мизур", 1886, 0, []), census: [], sources: [{ source: "Марзоев И. Т., «Фамилии Осетии. Вып. 5», 2025", page: "29" }] }],
+      migrationSummaries: [],
+    });
+    expect(blocks.origins.map((o) => o.name)).toEqual(["Цмити"]);
+    expect(blocks.hidden).toEqual([]);
+    expect(blocks.named.map((n) => [n.name, n.quote?.slice(0, 5), n.credits.length])).toEqual([["Мизур", "Дзиов", 1]]);
+  });
+});
