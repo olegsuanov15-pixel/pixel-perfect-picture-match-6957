@@ -23,6 +23,7 @@ import {
   rodGenitive,
   rootPhrase,
 } from "@/lib/messaging-view";
+import { userMessage } from "@/lib/session";
 
 export const Route = createFileRoute("/_authenticated/messages")({
   head: () => pageHead("Сообщения", "Личные диалоги и запросы на переписку участников Иронкарты."),
@@ -300,7 +301,7 @@ function Chat({ row, phone, onBack }: { row: Conversation; phone: boolean; onBac
       <div className="msg-scroll" aria-label="Сообщения диалога">
         {error && (
           <p role="alert" className="msg-error">
-            {error.message}
+            {userMessage(error)}
           </p>
         )}
         {!data && !error && <p className="msg-day">Загружаем…</p>}
@@ -392,7 +393,7 @@ function Chat({ row, phone, onBack }: { row: Conversation; phone: boolean; onBac
       )}
       {(sending.error || decision.error || blocking.error) && (
         <p role="alert" className="msg-error">
-          {(sending.error || decision.error || blocking.error)?.message}
+          {userMessage(sending.error || decision.error || blocking.error)}
         </p>
       )}
     </section>

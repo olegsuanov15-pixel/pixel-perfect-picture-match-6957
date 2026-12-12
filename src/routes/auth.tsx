@@ -9,13 +9,14 @@ import { useSocialLogin } from '@/hooks/use-social-login';
 import { useParticipant } from '@/hooks/use-participant';
 import { destinationAfterLogin, safeReturnPath } from '@/lib/auth-flow';
 import { pageHead } from '@/data/demo';
+import { SESSION_EXPIRED } from '@/lib/session';
 export const Route = createFileRoute('/auth')({
-  validateSearch: (search: Record<string, unknown>): { returnTo?: string | undefined } => ({ returnTo: safeReturnPath(search['returnTo']) }),
+  validateSearch: (search: Record<string, unknown>): { returnTo?: string | undefined; expired?: boolean } => ({ returnTo: safeReturnPath(search['returnTo']), ...(search['expired'] === true || search['expired'] === 'true' ? { expired: true } : {}) }),
   head: () => pageHead('Вход', 'Вход в Иронкарту через Google или email.'), component: Auth,
 });
 function Auth() {
   const { user } = useParticipant();
-  const { returnTo } = Route.useSearch();
+  const { returnTo, expired } = Route.useSearch();
   const social = useSocialLogin(returnTo ?? '/');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -36,6 +37,7 @@ function Auth() {
     finally { setBusy(false); }
   }
   return <main className="page-main"><section className="prose-page max-w-md"><h1>Вход в Иронкарту</h1>
+    {expired && !user && <p role="status" className="session-expired">{SESSION_EXPIRED}. После входа вернём вас на ту же страницу.</p>}
     {user ? <><p>{social.busy ? 'Открываем профиль…' : 'Вы вошли в аккаунт.'}</p><Button asChild><Link to="/profile">Мой профиль</Link></Button><Button asChild variant="outline" className="ml-2"><Link to="/">К карте</Link></Button></> : <>
       <GoogleButton busy={busy || social.busy} onClick={() => void social.signIn()} />
       <AuthDivider />

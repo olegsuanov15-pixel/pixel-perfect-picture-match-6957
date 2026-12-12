@@ -5,6 +5,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { editLineage, getLineageQueue } from "@/lib/lineage.functions";
+import { userMessage } from "@/lib/session";
 
 export const lineageQueueQuery = () => queryOptions({ queryKey: ["lineage-queue"], queryFn: () => getLineageQueue() });
 
@@ -58,11 +59,11 @@ export function LineageQueue() {
     mutationFn: fn,
     onSuccess: async (result) => {
       await Promise.all([qc.invalidateQueries({ queryKey: ["lineage-queue"] }), qc.invalidateQueries({ queryKey: ["family"] })]);
-      if (result.failed.length) toast.error(`Сохранено ${result.done}, не прошло ${result.failed.length}: ${result.failed[0]?.message}`);
+      if (result.failed.length) toast.error(`Сохранено ${result.done}, не прошло ${result.failed.length}: ${userMessage(result.failed[0])}`);
       else toast.success(`Сохранено: ${result.done}`);
       setSelected(new Set());
     },
-    onError: (error) => toast.error(error.message),
+    onError: (error) => toast.error(userMessage(error)),
   });
 
   const [status, setStatus] = useState("draft");

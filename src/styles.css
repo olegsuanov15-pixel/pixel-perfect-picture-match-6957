@@ -2319,3 +2319,6 @@ button.rodo-teaser:focus-visible { outline: 2px solid #8E2A25; outline-offset: 3
 .list-copy small.village-credit { font-style: italic; }
 .village-chain-mini { margin: 6px 2px 0; font-size: 13px; font-weight: 600; color: var(--ink, #3e3024); }
 .list-copy .village-quote { display: block; margin: 6px 0 2px; font-size: 14px; line-height: 1.45; color: var(--ink, #3e3024); }
+
+/* «Сессия истекла, войдите снова» на странице входа */
+.session-expired { margin: 0 0 1.25rem; padding: 0.75rem 1rem; border-radius: 0.75rem; background: var(--secondary); color: var(--foreground); }

@@ -23,6 +23,8 @@ import { Kabinet, type KabinetSettings } from '@/components/ironkarta/kabinet';
 import { hasFeminineForm, surnameOf, type SurnameForm } from '@/lib/kabinet';
 import { ArrowLeft } from 'lucide-react';
 import { useEffect } from 'react';
+import { userMessage } from "@/lib/session";
+import { withSession } from '@/lib/session';
 
 export const Route = createFileRoute('/_authenticated/profile')({
   head: () => pageHead('Мой род', 'Личный кабинет: ваш род, линия, родовое село и отметка на карте.'),
@@ -70,7 +72,7 @@ function Profile() {
         if (file.size > 2 * 1024 * 1024 || !['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) throw new Error('Фото: JPG, PNG или WebP, до 2 МБ');
         const ext = file.type === 'image/jpeg' ? 'jpg' : file.type === 'image/png' ? 'png' : 'webp';
         const path = `${data.userId}/${crypto.randomUUID()}.${ext}`;
-        const upload = await supabase.storage.from('participant-avatars').upload(path, file);
+        const upload = await withSession(() => supabase.storage.from('participant-avatars').upload(path, file));
         if (upload.error) throw new Error('Не удалось загрузить фото');
         avatarPath = path;
       }
@@ -133,7 +135,7 @@ function Profile() {
             <label className="consent"><input type="checkbox" required defaultChecked={data.consented || Boolean(profile?.processing_consent_at)} /><span>Согласен на обработку данных по <Link to="/privacy" className="underline">политике конфиденциальности</Link></span></label>
             <div className="flex flex-wrap gap-3"><Button disabled={mutation.isPending} type="submit">{mutation.isPending ? 'Сохраняем…' : 'Сохранить'}</Button><Button type="button" variant="outline" onClick={cancel}>Отмена</Button></div>
           </fieldset>
-          {mutation.error && <p role="alert" className="mt-3 text-destructive">{mutation.error.message}</p>}
+          {mutation.error && <p role="alert" className="mt-3 text-destructive">{userMessage(mutation.error)}</p>}
         </form>
       </>
       <MyLineSummary />
@@ -160,7 +162,7 @@ function Profile() {
         <div id="settings-delete-line"><DeleteMyLine /></div>
         <p className="mb-4 mt-2">Удаление аккаунта также удалит профиль, фотографии, все ваши точки, сообщения и диалоги.</p>
         {confirm ? <div><p className="mb-4">Удалить аккаунт без возможности восстановления?</p><div className="flex flex-wrap gap-3"><Button variant="destructive" disabled={deletion.isPending || mutation.isPending} onClick={() => deletion.mutate(undefined)}>Да, удалить аккаунт</Button><Button variant="outline" disabled={deletion.isPending} onClick={() => setConfirm(false)}>Отмена</Button></div></div> : <Button variant="destructive" disabled={mutation.isPending} onClick={() => setConfirm(true)}>Удалить аккаунт</Button>}
-        {deletion.error && <p role="alert" className="mt-3 text-destructive">{deletion.error.message}</p>}
+        {deletion.error && <p role="alert" className="mt-3 text-destructive">{userMessage(deletion.error)}</p>}
       </section>}
     </section>
   </main>;

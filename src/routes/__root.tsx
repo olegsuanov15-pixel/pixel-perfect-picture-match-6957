@@ -13,6 +13,9 @@ import type { User } from "@supabase/supabase-js";
 import { supabase } from "@/integrations/supabase/client";
 import { ParticipantContext } from "@/hooks/use-participant";
 import { Toaster } from "@/components/ui/sonner";
+import { toast } from "sonner";
+import { onSessionExpired, SESSION_EXPIRED } from "@/lib/session";
+import { loginRedirect } from "@/lib/auth-flow";
 
 import appCss from "../styles.css?url";
 import { SiteHeader, SiteFooter,BottomNavigation } from "@/components/ironkarta/site-shell";
@@ -162,6 +165,19 @@ function RootComponent() {
     });
     return () => data.subscription.unsubscribe();
   }, [queryClient, router]);
+  // Токен не обновился: на закрытой странице сразу вход с возвратом сюда, на открытой уведомление с кнопкой входа.
+  useEffect(() => {
+    const stop = onSessionExpired(() => {
+    const here = `${window.location.pathname}${window.location.search}`;
+    const target = loginRedirect(here);
+    if (/^\/(profile|messages|my-line|admin|moderation)(\/|$)/.test(window.location.pathname)) {
+      void router.navigate({ ...target, search: { ...target.search, expired: true }, replace: true });
+    } else {
+      toast(SESSION_EXPIRED, { id: "session-expired", action: { label: "Войти", onClick: () => void router.navigate(target) } });
+    }
+    });
+    return () => { stop(); };
+  }, [router]);
 
   return (
     <QueryClientProvider client={queryClient}>
