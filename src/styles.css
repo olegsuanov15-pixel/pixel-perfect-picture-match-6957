@@ -445,6 +445,21 @@ h1 {
   stroke: var(--paper);
   stroke-width: 1.6;
 }
+.pin-count {
+  position: absolute;
+  top: -6px;
+  right: -8px;
+  min-width: 16px;
+  height: 16px;
+  padding: 0 4px;
+  border-radius: 999px;
+  background: var(--primary);
+  color: var(--hero-text);
+  font-size: 10px;
+  line-height: 16px;
+  font-weight: 700;
+  text-align: center;
+}
 .map-pin:hover,
 .map-pin.is-selected {
   background: transparent;

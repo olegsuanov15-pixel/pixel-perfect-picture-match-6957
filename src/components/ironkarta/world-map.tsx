@@ -12,6 +12,8 @@ export type MapPoint = {
   city: string | null;
   latitude: number | null;
   longitude: number | null;
+  count?: number;
+  pointId?: string | null;
 };
 
 export function WorldMap({
@@ -56,11 +58,12 @@ export function WorldMap({
                 left: `${(((p.longitude ?? 0) + 180) / 360) * 100}%`,
                 top: `${((85 - (p.latitude ?? 0)) / 145) * 100}%`,
               }}
-              aria-label={`${p.family}, ${p.city}`}
+              aria-label={p.count && p.count > 1 ? `${p.family}, ${p.city || p.country}, ${p.count}` : `${p.family}, ${p.city}`}
               onClick={() => onSelect?.(p)}
-              title={`${p.family} · ${p.city}`}
+              title={`${p.family} · ${p.city || p.country}${p.count && p.count > 1 ? ` · ${p.count}` : ''}`}
             >
               <svg viewBox="0 0 24 30" aria-hidden="true"><path d="M12 1C5.9 1 1 5.9 1 12c0 7.3 11 17 11 17s11-9.7 11-17C23 5.9 18.1 1 12 1Z"/><circle cx="12" cy="11" r="4" className="pin-center"/></svg>
+              {p.count && p.count > 1 ? <span className="pin-count">{p.count > 99 ? '99+' : p.count}</span> : null}
               {selected === p.id && (
                 <span className="pin-tooltip">
                   {p.city || p.family}
@@ -69,7 +72,7 @@ export function WorldMap({
             </Button>
           ))}
       </div>
-      {showPopup&&points.filter(p=>p.id===selected).map(p=><div key={p.id} className="absolute bottom-14 left-4 z-20 rounded-md border border-border bg-background p-3"><Link to="/surname/$slug" params={{slug:p.family.toLocaleLowerCase('ru')}} className="block font-bold text-sm">{p.family}</Link><WriteButton pointId={selected}/></div>)}
+      {showPopup&&points.filter(p=>p.id===selected).map(p=><div key={p.id} className="absolute bottom-14 left-4 z-20 rounded-md border border-border bg-background p-3"><Link to="/surname/$slug" params={{slug:p.slug||p.family.toLocaleLowerCase('ru')}} className="block font-bold text-sm">{p.family}</Link>{p.count&&p.count>1?<p className="text-sm text-muted-foreground">{p.count} в этом городе</p>:null}{p.pointId?<WriteButton pointId={p.pointId}/>:null}</div>)}
       <div className="map-controls">
         <Button
           variant="ghost"
