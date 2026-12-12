@@ -19,6 +19,7 @@ import { boundsFocus, marksFocus } from "@/lib/map-geo";
 import { familyPath } from "@/lib/family-path";
 import { familyKey as familyKeyOf } from "@/lib/family-normalization";
 import { ABANDONED_STATE_LABEL, abandonedName, abandonedPointId, abandonedQuery, abandonedUrl, matchAbandoned, VILLAGE_FILTERS, type AbandonedVillage, type VillageFilter } from "@/lib/abandoned";
+import { UNPLACED, unplacedPointId, type UnplacedVillage } from "@/lib/unplaced";
 import { familiesByKey, MONUMENT_FILTERS, MONUMENT_KIND_LABEL, monumentFamilies, monumentPointId, monumentsQuery, monumentStatus, monumentUrl, type Monument, type MonumentFilter } from "@/lib/monuments";
 
 type MapMode = "settlements" | "families" | "history" | "monuments";
@@ -61,6 +62,11 @@ function matchesVillage(village: MapVillage, query: string) {
 
 function matchesAbandoned(village: AbandonedVillage, query: string) {
   const haystack = [village.name, village.gorge ?? "", village.society ?? "", ...(village.families ?? []).map((item) => item.n)].join(" ").toLowerCase();
+  return haystack.includes(query.toLowerCase());
+}
+
+function matchesUnplaced(village: UnplacedVillage, query: string) {
+  const haystack = [village.name, village.gorge, village.society, ...village.families.map((item) => item.n)].join(" ").toLowerCase();
   return haystack.includes(query.toLowerCase());
 }
 
@@ -112,7 +118,10 @@ function MapHome() {
       ? []
       : abandonedOwn.map((item) => ({ id: abandonedPointId(item), family: abandonedName(item), slug: "", country: "Осетия", city: abandonedName(item), latitude: item.lat, longitude: item.lng, abandoned: item.state }))),
   ];
-  const abandonedCount = abandonedAt.size + abandonedOwn.length;
+  // Сёла без точки (src/data/sela-bez-tochki.json): только в списке и в карточке, на карте их нет.
+  const unplaced = mode === "settlements" && villageFilter !== "alive" ? UNPLACED.filter((item) => matchesUnplaced(item, q)) : [];
+  const selectedUnplaced = mode === "settlements" && point ? UNPLACED.find((item) => unplacedPointId(item) === point) : undefined;
+  const abandonedCount = abandonedAt.size + abandonedOwn.length + unplaced.length;
   const selectedAbandoned: AbandonedVillage | undefined = mode === "settlements" && point ? (abandonedAt.get(point) ?? abandonedOwn.find((item) => abandonedPointId(item) === point)) : undefined;
   const marks = data.marks
     .flatMap((mark) => {
@@ -150,7 +159,8 @@ function MapHome() {
     const alive = all.map((village) => ({ id: village.id, name: village.name, hint: village.note ? "селение, по источнику не ясно" : "селение на карте" }));
     const seen = new Set(alive.map((item) => item.name.toLocaleLowerCase("ru")));
     const gone = (abandonedData.data ?? []).filter((item) => !seen.has(abandonedName(item).toLocaleLowerCase("ru"))).map((item) => ({ id: abandonedPointId(item), name: abandonedName(item), hint: "покинутое село" }));
-    return [...alive, ...gone];
+    const noPoint = UNPLACED.map((item) => ({ id: unplacedPointId(item), name: `${item.name} (${item.gorge})`, hint: "покинутое село, координаты уточняются" }));
+    return [...alive, ...gone, ...noPoint];
   }, [data.allFamilies, data.details, abandonedData.data]);
   const countries = [...new Set(data.marks.map((mark) => mark.country))].sort();
   const selectedCenter = selectedAbandoned && !selectedVillage ? { latitude: selectedAbandoned.lat, longitude: selectedAbandoned.lng } : selectedMonument ? { latitude: selectedMonument.lat, longitude: selectedMonument.lng } : selectedVillage ? { latitude: selectedVillage.latitude, longitude: selectedVillage.longitude } : selectedMark?.latitude != null && selectedMark.longitude != null ? { latitude: selectedMark.latitude, longitude: selectedMark.longitude } : null;
@@ -328,6 +338,47 @@ function MapHome() {
               </a>
             </span>
             <Button variant="ghost" size="icon" aria-label="Закрыть карточку памятника" onClick={() => void navigate({ search: (prev) => ({ ...prev, point: undefined }) })}>
+              <X />
+            </Button>
+          </div>
+        ) : selectedUnplaced ? (
+          <div className="selected-point-row monument-card abandoned-card">
+            <span className="min-w-0">
+              <strong>{selectedUnplaced.name}</strong>
+              <small className="monument-meta">
+                <span className={`abandoned-glyph is-${selectedUnplaced.state}`} aria-hidden />
+                Покинутое село · {ABANDONED_STATE_LABEL[selectedUnplaced.state]}
+              </small>
+              <small className="monument-meta">
+                <MapPin />
+                {selectedUnplaced.gorge} · {selectedUnplaced.society}
+              </small>
+              <small className="monument-meta unplaced-note">Координаты уточняются: точного места нет ни в одном источнике, поэтому на карте точки нет.</small>
+              {!!selectedUnplaced.families.length && (
+                <span className="monument-families">
+                  <span className="monument-families-label">Здесь жили:</span>{" "}
+                  {selectedUnplaced.families.map((item, index) => {
+                    const family = item.f ? familyByKey.get(familyKeyOf(item.f)) : undefined;
+                    return (
+                      <span key={item.n}>
+                        {index ? ", " : ""}
+                        {family ? (
+                          <Link to="/surname/$slug" params={{ slug: family.slug }}>
+                            {item.n}
+                          </Link>
+                        ) : (
+                          item.n
+                        )}
+                      </span>
+                    );
+                  })}
+                </span>
+              )}
+              <span className="monument-families">
+                <span className="monument-families-label">Источники:</span> {selectedUnplaced.sources.join("; ")}
+              </span>
+            </span>
+            <Button variant="ghost" size="icon" aria-label="Закрыть карточку села" onClick={() => void navigate({ search: (prev) => ({ ...prev, point: undefined }) })}>
               <X />
             </Button>
           </div>
@@ -555,6 +606,7 @@ function MapHome() {
                   <a className="monument-source" href="https://lostosetia.ru/" target="_blank" rel="noreferrer">
                     по «Потерянной Осетии»
                   </a>
+                  {unplaced.length > 0 && <span>и книгам</span>}
                 </>
               ) : mode === "settlements" ? (
                 <>
@@ -562,7 +614,7 @@ function MapHome() {
                     <MapPin />
                     {villageFilter === "alive"
                       ? `${villagePins.length - abandonedAt.size} ${plural(villagePins.length - abandonedAt.size, "селение", "селения", "селений")}`
-                      : `${villagePins.length + abandonedOwn.length} ${plural(villagePins.length + abandonedOwn.length, "селение", "селения", "селений")}`}
+                      : `${villagePins.length + abandonedOwn.length + unplaced.length} ${plural(villagePins.length + abandonedOwn.length + unplaced.length, "селение", "селения", "селений")}`}
                   </span>
                   <span>·</span>
                   <span>
@@ -646,6 +698,18 @@ function MapHome() {
                     <strong>{village.name}</strong>
                     {village.note && <small>{village.note}</small>}
                     <small>{familiesLabel(village.families.length)}: {village.families.map((family) => family.name).join(", ")}</small>
+                  </span>
+                  <ChevronRight />
+                </button>
+              ))}
+            {mode === "settlements" &&
+              unplaced.map((item) => (
+                <button key={unplacedPointId(item)} type="button" className="app-list-row" data-point={unplacedPointId(item)} onClick={() => void navigate({ search: (prev) => ({ ...prev, point: unplacedPointId(item) }) })}>
+                  <span className="list-copy">
+                    <strong>{item.name}</strong>
+                    <small>
+                      {ABANDONED_STATE_LABEL[item.state]} · {item.gorge} · координаты уточняются
+                    </small>
                   </span>
                   <ChevronRight />
                 </button>
