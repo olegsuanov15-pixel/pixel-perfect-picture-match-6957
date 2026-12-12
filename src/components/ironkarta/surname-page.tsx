@@ -25,7 +25,7 @@ import { BookmarkButton } from "./bookmark-button";
 import { NotablePeople } from "./notable-people";
 import { NOTABLE_SOURCES, notableRows } from "@/lib/notable";
 import { pageSources } from "@/lib/page-sources";
-import { factsOf } from "@/lib/book-facts";
+import { cleanQuote, factsOf } from "@/lib/book-facts";
 import { BookFactList, BookFactSection } from "./book-facts";
 import { familiesByKey, MONUMENT_KIND_LABEL, monumentPointId, monumentsOfFamily, monumentsQuery, monumentStatus } from "@/lib/monuments";
 
@@ -92,7 +92,13 @@ export function SurnamePage({
     const hit: AbandonedVillage | null = homePlaces(name, gorge || (details?.region ?? "")).map((place) => abandonedFor(abandonedData.data!, place.name, place.center)).find(Boolean) ?? null;
     return hit ? (hit.state === "ruins" ? "покинуто" : "на грани вымирания") : "";
   };
-  const firstMigration = factsOf(data.bookFacts ?? [], "migration");
+  // Факт «Переселения» с той же цитатой, что у родового села, второй раз не показывается.
+  const flat = (text: string) => cleanQuote(text).toLowerCase().replace(/[^а-яёa-z]/g, "");
+  const originQuotes = blocks.origins.concat(blocks.moved, blocks.named).map((step) => (step.quote ? flat(step.quote) : "")).filter(Boolean);
+  const firstMigration = factsOf(data.bookFacts ?? [], "migration").filter((fact) => {
+    const q = flat(fact.quote);
+    return !originQuotes.some((o) => o.includes(q) || q.includes(o));
+  });
   const villageRow = (name: string, gorge: string, lines: string[], credits: Credit[], key: string, quote?: string) => {
     const village = villageByName(villages, name, gorge);
     const state = abandonedState(name, gorge);
@@ -336,14 +342,14 @@ export function SurnamePage({
           {(blocks.moved.length > 0 || firstMigration.length > 0) && (
             <section className="surname-section village-block">
               <h2 className="section-title">Переселения</h2>
-              {blocks.moved.length > 0 && <div className="app-list">{blocks.moved.map((step) => stepRow(step, "moved"))}</div>}
+              {blocks.moved.length > 0 && <div className="app-list">{blocks.moved.map((step) => stepRow(step, "moved", true))}</div>}
               {firstMigration.length > 0 && <BookFactList facts={firstMigration} />}
             </section>
           )}
           {blocks.named.length > 0 && (
             <section className="surname-section village-block">
               <h2 className="section-title">Где ещё жил род</h2>
-              <div className="app-list">{blocks.named.map((step) => stepRow(step, "named"))}</div>
+              <div className="app-list">{blocks.named.map((step) => stepRow(step, "named", true))}</div>
             </section>
           )}
           {blocks.census.length > 0 && (

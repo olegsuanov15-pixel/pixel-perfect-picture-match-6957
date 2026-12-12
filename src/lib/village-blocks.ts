@@ -1,6 +1,7 @@
 import { splitHomeVillages } from "@/data/village-places";
 import { placeKey } from "./villages";
 import { censusWhere, type CensusCount, type CensusVillage } from "./family-villages";
+import SPELLINGS from "@/data/sela-napisaniya.json";
 
 /**
  * Вкладка «Селения» на странице фамилии (решения владельца 10.12.2026). Сверху вниз, пустые блоки не показываются:
@@ -59,7 +60,17 @@ export type VillageBlocks = {
   hidden: string[];
 };
 
-const key = (value: string) => placeKey(value.replace(/\([^)]*\)/g, " ").split(/\s[—–-]\s/)[0]!).replace(/\s+/g, " ").trim();
+/** Написания одного села (village_aliases, решения владельца 9.12 и 12.12.2026): ключ синонима → ключ основного названия. */
+const ALIAS: Record<string, string> = Object.fromEntries(
+  Object.entries((SPELLINGS as { aliases: Record<string, string> }).aliases).map(([alias, main]) => [baseKey(alias), baseKey(main)]),
+);
+function baseKey(value: string) {
+  return placeKey(value.replace(/\([^)]*\)/g, " ").split(/\s[—–-]\s/)[0]!).replace(/\s+/g, " ").trim();
+}
+const key = (value: string) => {
+  const k = baseKey(value);
+  return ALIAS[k] ?? k;
+};
 
 /** Основа слова для склонений: «Камунта» и «в Камунту», «Ардон» и «в Ардоне». */
 const stem = (value: string) => {
@@ -187,7 +198,8 @@ export function villageBlocks(input: {
         }
         const move = entries.find((s) => s.role === "переселение");
         if (move || moved.has(stem(name))) {
-          movedSteps.push({ ...base, credits: uniqueCredits(entries.filter((s) => s.role !== "жил").flatMap(creditOf)) });
+          const quoted = entries.find((s) => s.role === "переселение" && s.quote);
+          movedSteps.push({ ...base, credits: uniqueCredits(entries.filter((s) => s.role !== "жил").flatMap(creditOf)), ...(quoted ? { quote: quoted.quote! } : {}) });
           continue;
         }
         // Источник: подпись в home_village_sources (кроме переписи) или книга/сайт в таблице сёл фамилии.
@@ -196,7 +208,10 @@ export function villageBlocks(input: {
           ...entries.flatMap(creditOf).filter((c) => !isCensusBook(c.text)),
         ]);
         if (bookCredits.length) {
-          named.push({ ...base, credits: bookCredits });
+          const quoted = entries.find((s) => s.role === "жил" && s.quote);
+          // Цитата идёт со своим источником первым.
+          const credits = quoted ? uniqueCredits([...creditOf(quoted), ...bookCredits]) : bookCredits;
+          named.push({ ...base, credits, ...(quoted ? { quote: quoted.quote! } : {}) });
           continue;
         }
         const censusCredits = entries.flatMap(creditOf).filter((c) => isCensusBook(c.text));
@@ -214,11 +229,14 @@ export function villageBlocks(input: {
 
   for (const t of input.table) {
     if (usedTable.has(t.village_id) || !t.sources.length) continue;
+    const quoted = of(t.name).find((s) => s.role === "жил" && s.quote);
+    const tableCredits = t.sources.map((s) => ({ text: s.page ? `${s.source}, с. ${s.page}` : s.source }));
     named.push({
       name: t.qualifier ? `${t.name} (${t.qualifier})` : t.name,
       gorge: "",
       census: censusOf(t),
-      credits: t.sources.map((s) => ({ text: s.page ? `${s.source}, с. ${s.page}` : s.source })),
+      credits: quoted ? uniqueCredits([...creditOf(quoted), ...tableCredits]) : tableCredits,
+      ...(quoted ? { quote: quoted.quote! } : {}),
     });
   }
   const census: CensusRow[] = input.table
