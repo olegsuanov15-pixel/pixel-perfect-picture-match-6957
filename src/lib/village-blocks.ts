@@ -173,10 +173,15 @@ export function villageBlocks(input: {
   // Одна книга в двух форматах подписи («Марзоев И. Т., «Фамилии Осетии. Вып. 4», 2024, с. 491» и «Марзоев (сост.)
   // «Фамилии Осетии», вып. 4 (2024), с. 489»): остаётся первая. Ключ: автор, год, выпуск.
   const bookKey = (text: string) => {
-    const head = text.replace(/,?\s*с\.\s.*$/, "");
+    // «Потерянная Осетия», объект 88 и Потерянная Осетия — один источник: кавычки и номер объекта не различают.
+    const head = text.replace(/[«»]/g, "").replace(/,?\s*(?:с\.|объект)\s.*$/, "");
     return [head.match(/^[А-ЯЁ«][а-яё]+/)?.[0] ?? head, head.match(/(?:19|20)\d\d/)?.[0] ?? "", head.match(/[Вв]ып\.\s*(\d+)/)?.[1] ?? ""].join("|");
   };
-  const uniqueCredits = (list: Credit[]) => [...new Map(list.map((c) => [bookKey(c.text), c])).values()];
+  const uniqueCredits = (list: Credit[]) => {
+    const out = new Map<string, Credit>();
+    for (const c of list) if (!out.has(bookKey(c.text))) out.set(bookKey(c.text), c);
+    return [...out.values()];
+  };
   const moved = movedTo(input.migrationSummaries);
 
   const origins: VillageStep[] = [];

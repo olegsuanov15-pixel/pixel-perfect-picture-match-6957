@@ -175,3 +175,16 @@ describe("версии происхождения (решение владель
     expect(b.origins.map((o) => o.name)).toEqual(["Ксурт", "Тли", "Лисри"]);
   });
 });
+
+describe("подпись источника без повтора", () => {
+  it("«Потерянная Осетия», объект 88 и Потерянная Осетия из таблицы — одна подпись", () => {
+    const b = villageBlocks({
+      homeVillages: [],
+      region: "",
+      sources: [{ kind: "селение", village: "Калак", role: "жил", quote: "В село Калак переселились так же фамилия Елоевых…", credit: "«Потерянная Осетия», объект 88" }],
+      table: [{ ...census("Калак", 1863, 1, ["177"]), sources: [{ source: "Потерянная Осетия", page: null }] }],
+      migrationSummaries: [],
+    });
+    expect(b.named[0]!.credits.map((c) => c.text)).toEqual(["«Потерянная Осетия», объект 88"]);
+  });
+});
