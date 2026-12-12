@@ -29,6 +29,7 @@ import {
 } from "@/lib/kabinet";
 import { KabinetCircle, KabinetLine, useKabinetRodo } from "./rodoslovnaya-tab";
 import { WorldMap } from "./world-map";
+import { userMessage } from "@/lib/session";
 
 type Participant = {
   userId: string;
@@ -257,7 +258,7 @@ function Inbox({ userId, family }: { userId: string; family: string }) {
       </ul>
       {decision.error && (
         <p role="alert" className="text-destructive">
-          {decision.error.message}
+          {userMessage(decision.error)}
         </p>
       )}
     </section>

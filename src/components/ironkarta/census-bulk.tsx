@@ -4,6 +4,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { Button } from "@/components/ui/button";
 import { approveCensusPoint, getCensusStatus } from "@/lib/marks.functions";
 import { NOMINATIM_INTERVAL_MS } from "@/lib/nominatim";
+import { userMessage } from "@/lib/session";
 
 const censusQuery = () => queryOptions({ queryKey: ["moderation", "census"], queryFn: () => getCensusStatus() });
 
@@ -30,7 +31,7 @@ export function CensusBulk() {
         // Nominatim разрешает не больше запроса в секунду; точки из кэша идут без паузы.
         if ("network" in outcome && outcome.network) await new Promise((resolve) => setTimeout(resolve, NOMINATIM_INTERVAL_MS));
       } catch (error) {
-        setRun({ ...state, running: false, error: error instanceof Error ? error.message : "Ошибка" });
+        setRun({ ...state, running: false, error: userMessage(error) });
         await qc.invalidateQueries({ queryKey: ["moderation"] });
         return;
       }

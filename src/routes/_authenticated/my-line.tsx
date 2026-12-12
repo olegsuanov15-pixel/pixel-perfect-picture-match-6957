@@ -19,6 +19,8 @@ import {
   SAVED_WITHOUT_FAMILY,
   type LineDraft,
 } from "@/lib/my-line";
+import { userMessage } from "@/lib/session";
+import { withSession } from "@/lib/session";
 
 export const Route = createFileRoute("/_authenticated/my-line")({
   head: () => pageHead("Моя линия", "Личная линия по отцу: от вас к предкам. Видите её только вы."),
@@ -73,16 +75,18 @@ function MyLinePage() {
         const error = lineError(row);
         if (error) throw new Error(error);
       }
-      const upsert = await supabase.from("user_lineage_people").upsert(
-        filled.map((row) => ({ ...row, given_name: row.given_name.trim(), owner_id: user.id })),
-        { onConflict: "owner_id,generation" },
+      const upsert = await withSession(() =>
+        supabase.from("user_lineage_people").upsert(
+          filled.map((row) => ({ ...row, given_name: row.given_name.trim(), owner_id: user.id })),
+          { onConflict: "owner_id,generation" },
+        ),
       );
       if (upsert.error) throw new Error("Не удалось сохранить линию");
-      const removed = await supabase
+      const removed = await withSession(() => supabase
         .from("user_lineage_people")
         .delete()
         .eq("owner_id", user.id)
-        .gte("generation", filled.length);
+        .gte("generation", filled.length));
       if (removed.error) throw new Error("Не удалось убрать удалённых предков");
       await qc.invalidateQueries({ queryKey: ["my-line", user.id] }, { throwOnError: true });
       return qc.getQueryData(myLineQuery(user.id).queryKey)?.familySlug ?? null;
@@ -312,7 +316,7 @@ function MyLinePage() {
             )}
             {save.error && (
               <p role="alert" className="mt-3 text-destructive">
-                {save.error.message}
+                {userMessage(save.error)}
               </p>
             )}
           </form>

@@ -2,6 +2,7 @@ import { queryOptions } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import type { Database } from "@/integrations/supabase/types";
 import type { PersonalLine } from "./rodoslovnaya";
+import { withSession } from "@/lib/session";
 
 /** Строка личной линии: 0 — сам пользователь, 1 — отец, 2 — дед, … Видит только владелец (RLS). */
 export type LinePerson = Omit<
@@ -111,12 +112,14 @@ export const myLineQuery = (userId: string) =>
     queryKey: ["my-line", userId],
     queryFn: async () => {
       const [people, profile] = await Promise.all([
-        supabase.from("user_lineage_people").select("*").eq("owner_id", userId).order("generation"),
-        supabase
-          .from("profiles")
-          .select("family_id, family_name, families(slug, name)")
-          .eq("id", userId)
-          .maybeSingle(),
+        withSession(() => supabase.from("user_lineage_people").select("*").eq("owner_id", userId).order("generation")),
+        withSession(() =>
+          supabase
+            .from("profiles")
+            .select("family_id, family_name, families(slug, name)")
+            .eq("id", userId)
+            .maybeSingle(),
+        ),
       ]);
       if (people.error) throw new Error("Не удалось загрузить линию");
       return {

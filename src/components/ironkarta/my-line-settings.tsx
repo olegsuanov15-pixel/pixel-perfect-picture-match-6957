@@ -7,6 +7,8 @@ import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { useParticipant } from "@/hooks/use-participant";
 import { myLineQuery } from "@/lib/my-line";
+import { userMessage } from "@/lib/session";
+import { withSession } from "@/lib/session";
 
 /** Строка в профиле: сколько поколений записано и ссылка на редактор «Моя линия». */
 export function MyLineSummary() {
@@ -46,7 +48,7 @@ export function DeleteMyLine() {
   const deletion = useMutation({
     mutationFn: async () => {
       if (!user) throw new Error("Войдите повторно");
-      const { error } = await supabase.from("user_lineage_people").delete().eq("owner_id", user.id);
+      const { error } = await withSession(() => supabase.from("user_lineage_people").delete().eq("owner_id", user.id));
       if (error) throw new Error("Не удалось удалить линию");
       await qc.invalidateQueries({ queryKey: ["my-line", user.id] });
     },
@@ -89,7 +91,7 @@ export function DeleteMyLine() {
       )}
       {deletion.error && (
         <p role="alert" className="mt-3 text-destructive">
-          {deletion.error.message}
+          {userMessage(deletion.error)}
         </p>
       )}
     </div>

@@ -1,7 +1,7 @@
 import { createStart, createCsrfMiddleware, createMiddleware } from "@tanstack/react-start";
 
 import { renderErrorPage } from "./lib/error-page";
-import { attachSupabaseAuth } from "@/integrations/supabase/auth-attacher";
+import { authFetch } from "@/lib/session";
 
 const errorMiddleware = createMiddleware().server(async ({ next }) => {
   try {
@@ -31,7 +31,11 @@ const csrfMiddleware = createCsrfMiddleware({
 // requireSupabaseAuth server functions need. Add it by hand only if Lovable Cloud or a
 // user-managed Supabase project is connected, no middleware here sets Authorization, and the
 // project did not intentionally replace it.
+// Токен к серверным функциям прикладывает authFetch (src/lib/session.ts), вместо attachSupabaseAuth:
+// свежая сессия перед запросом, при отказе сервера обновление токена и один повтор, иначе «Сессия истекла».
+const sessionMiddleware = createMiddleware({ type: "function" }).client(async ({ next }) => next({ fetch: authFetch }));
+
 export const startInstance = createStart(() => ({
-  functionMiddleware: [attachSupabaseAuth],
+  functionMiddleware: [sessionMiddleware],
   requestMiddleware: [errorMiddleware, csrfMiddleware],
 }));
