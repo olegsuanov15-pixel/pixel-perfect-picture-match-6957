@@ -122,7 +122,7 @@ function Profile() {
       </>}
       <div className="mt-8 flex flex-wrap items-center justify-between gap-3">
         <h2 className="!mt-0">Мои точки</h2>
-        <div className="flex flex-wrap gap-3"><Button asChild variant="outline"><Link to="/"><Plus className="size-4" />Добавить отметку</Link></Button>{data.moderator && <Button asChild variant="outline"><Link to="/admin">Админка</Link></Button>}</div>
+        <div className="flex flex-wrap gap-3"><Button asChild variant="outline"><Link to="/"><Plus className="size-4" />Добавить отметку</Link></Button>{data.moderator && <Button asChild variant="outline"><Link to="/admin" search={{status:'pending',page:0}}>Админка</Link></Button>}</div>
       </div>
       {!data.marks.length && <p className="mt-4">Вы пока не отправили отметок.</p>}
       <div className="mt-4 divide-y divide-border">{data.marks.map(mark => {

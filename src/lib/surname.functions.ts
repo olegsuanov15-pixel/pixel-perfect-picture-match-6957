@@ -13,6 +13,7 @@ export const submitStory = createServerFn({method:'POST'}).inputValidator((v:unk
     const result = await db.auth.getUser(bearer.replace(/^Bearer /,''));
     if(result.error || !result.data.user) throw new Error('Войдите повторно');
     userId = result.data.user.id;
+    if(!result.data.user.email_confirmed_at) throw new Error('Подтвердите почту, затем отправьте историю.');
     const banned = await db.from('site_bans').select('user_id').eq('user_id',userId).maybeSingle();
     if(banned.error || banned.data) throw new Error('Отправка историй недоступна');
   }

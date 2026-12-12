@@ -2,15 +2,15 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useSuspenseQuery } from "@tanstack/react-query";
 import { ArrowRight } from "lucide-react";
 import { catalogQuery } from "@/lib/catalog-query";
+import { matchesSurname } from "@/lib/catalog-rules";
 import { DataError, DataNotFound } from "@/components/ironkarta/data-boundaries";
 import { SurnameSearch } from "@/components/ironkarta/surname-search";
 import { pageHead } from "@/data/demo";
 export const Route = createFileRoute("/search")({
   validateSearch: (search: Record<string, unknown>): { q?: string } =>
     typeof search["q"] === "string" ? { q: search["q"] } : {},
-  loaderDeps: ({ search }) => ({ q: (search.q ?? "").slice(0, 150) }),
-  loader: async ({ context, deps }) => {
-    await context.queryClient.ensureQueryData(catalogQuery(deps.q));
+  loader: async ({ context }) => {
+    await context.queryClient.ensureQueryData(catalogQuery());
   },
   head: () =>
     pageHead(
@@ -24,7 +24,8 @@ export const Route = createFileRoute("/search")({
 function SearchPage() {
   const { q = "" } = Route.useSearch();
   const safeQ = q.slice(0, 150);
-  const { data } = useSuspenseQuery(catalogQuery(safeQ));
+  const { data } = useSuspenseQuery(catalogQuery());
+  const families = data.families.filter((family) => matchesSurname(family, safeQ));
   return (
     <main className="page-main">
       <section className="intro">
@@ -32,7 +33,7 @@ function SearchPage() {
         <h1>Результаты поиска</h1>
         <p>
           {safeQ
-            ? `По запросу «${safeQ}» найдено: ${data.families.length}`
+            ? `По запросу «${safeQ}» найдено: ${families.length}`
             : "Все фамилии в каталоге"}
         </p>
       </section>
@@ -40,7 +41,7 @@ function SearchPage() {
         <SurnameSearch key={safeQ} initial={safeQ} />
       </div>
       <section className="family-results">
-        {data.families.map((f) => (
+        {families.map((f) => (
           <Link key={f.id} to="/surname/$slug" params={{ slug: f.name.toLocaleLowerCase("ru") }} className="family-entry">
             <h2>{f.name}</h2>
             <p>История по источникам и отметки участников</p>
@@ -50,7 +51,7 @@ function SearchPage() {
           </Link>
         ))}
       </section>
-      {!data.families.length && (
+      {!families.length && (
         <div className="family-description">
           <h2 className="section-title">Ничего не найдено</h2>
           <p>Попробуйте другую фамилию или её часть.</p>
