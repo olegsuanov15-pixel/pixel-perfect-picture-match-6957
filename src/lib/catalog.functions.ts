@@ -1,6 +1,8 @@
 import type { BookFact } from './book-facts';
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
+import { spellings, type Spelling } from "./spellings";
+import { familyKey } from "./family-normalization";
 import { matchesSurname, publicMarks, sourcedHistories } from "./catalog-rules";
 import { buildLineage, relatedFamilies } from "./lineage";
 import { allRows } from "./all-rows";
@@ -39,7 +41,9 @@ export const getCatalog = createServerFn({ method: "GET" })
     }
     const [aliases,response,details,cards,participants,counts]=await rest;
     if(aliases.error)throw new Error('Не удалось загрузить варианты фамилий');
-    for(const family of families) family.aliases=[...new Set([...family.aliases,...aliases.data.filter(a=>a.family_id===family.id).map(a=>a.alias)])];
+    const byFamily=new Map<string,string[]>();
+    for(const a of aliases.data){const list=byFamily.get(a.family_id);if(list)list.push(a.alias);else byFamily.set(a.family_id,[a.alias]);}
+    for(const family of families) family.aliases=[...new Set([...family.aliases,...(byFamily.get(family.id)??[])])];
     if(response.error)throw new Error(response.error.message);
     const marks=publicMarks(response.data);
     if(details.error)throw new Error(details.error.message);
@@ -72,7 +76,9 @@ export const getFamily = createServerFn({ method: "GET" })
     if (!familyResponse.data) familyResponse = await db.from('families').select('id,name,slug,aliases,is_stub').ilike('name',data.slug).maybeSingle();
     if (familyResponse.error) throw new Error(familyResponse.error.message);
     if (!familyResponse.data) {
-      const alias=await db.from('family_aliases').select('family_id').eq('alias',data.slug).maybeSingle();
+      // Написание или старое название склеенной фамилии: по ключу, как public.family_key (регистр и -ов/-овы не важны).
+      let alias=await db.from('family_aliases').select('family_id').eq('alias',data.slug).limit(1).maybeSingle();
+      if(!alias.data) alias=await db.from('family_aliases').select('family_id').eq('alias_key',familyKey(data.slug)).limit(1).maybeSingle();
       if(alias.data) familyResponse=await db.from('families').select('id,name,slug,aliases,is_stub').eq('id',alias.data.family_id).maybeSingle();
     }
     // Старый адрес family-<uuid> (до 8.12.2026; uuid в адресе не равен id фамилии): новый адрес по таблице,
@@ -83,7 +89,7 @@ export const getFamily = createServerFn({ method: "GET" })
     if (!familyResponse.data) return null;
     const family = familyResponse.data;
     // Все запросы фамилии сразу, а не по очереди: каждый ждёт ответа базы (страница фамилии грузилась ~2 с).
-    const [historyResponse,response,cards,details,related,claims,ancestors,tableVillages,notable,bookFacts]=await Promise.all([
+    const [historyResponse,response,cards,details,related,claims,ancestors,tableVillages,notable,bookFacts,spellingRows]=await Promise.all([
       db
         .from("family_histories")
         .select(
@@ -105,6 +111,8 @@ export const getFamily = createServerFn({ method: "GET" })
       (db as unknown as { from: (t: string) => any }).from('notable_people').select('id,person,years,about,page,source_document_id').eq('family_id',family.id).eq('status','published').order('person') as PromiseLike<{ data: NotablePerson[] | null; error: { message: string } | null }>,
       // Факты из книг (book_facts, только published): узкая функция, таблица закрыта (миграция 20261210090000).
       (db.rpc as unknown as (fn:string,args:object)=>PromiseLike<{data:BookFact[]|null;error:unknown}>)('public_book_facts',{_family_ids:[family.id]}),
+      // Написания с источником (family_aliases.source): осетинская, грузинская и другие формы.
+      (db as unknown as { from: (t: string) => any }).from('family_aliases').select('alias,source').eq('family_id',family.id).not('source','is',null) as PromiseLike<{ data: Spelling[] | null; error: unknown }>,
     ]);
     if (historyResponse.error) throw new Error(historyResponse.error.message);
     if(response.error)throw new Error(response.error.message);
@@ -119,7 +127,7 @@ export const getFamily = createServerFn({ method: "GET" })
     const bookSources=(books.data??[]).map(b=>({id:b.id,type:'book',source_title:b.citation,source_url:b.url}));
     const lineage=buildLineage(family.id,claims.data,ancestors.data,related.data,[...(claimCards.data??[]),...bookSources]);
     const relatedLinks=relatedFamilies(family.id,claims.data,related.data,[...(claimCards.data??[]),...bookSources]);
-    return {family,cards:cards.data,details:visibleVillages(family.id,details.data),censusVillages:tableVillages.error?[]:withoutHeadings(tableVillages.data??[]),related:related.data,notable:notable.data,bookFacts:bookFacts.error?[]:(bookFacts.data??[]),lineage,relatedLinks,histories:sourcedHistories(historyResponse.data),marks:publicMarks(response.data).filter(m=>m.family_id===family.id)};
+    return {family,spellings:spellingRows.error?[]:spellings(family.name,spellingRows.data??[]),cards:cards.data,details:visibleVillages(family.id,details.data),censusVillages:tableVillages.error?[]:withoutHeadings(tableVillages.data??[]),related:related.data,notable:notable.data,bookFacts:bookFacts.error?[]:(bookFacts.data??[]),lineage,relatedLinks,histories:sourcedHistories(historyResponse.data),marks:publicMarks(response.data).filter(m=>m.family_id===family.id)};
   });
 
 // Факты из книг для страницы села: только опубликованные, по фамилиям села (узкая функция public_book_facts).

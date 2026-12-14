@@ -2323,3 +2323,11 @@ button.rodo-teaser:focus-visible { outline: 2px solid #8E2A25; outline-offset: 3
 
 /* «Сессия истекла, войдите снова» на странице входа */
 .session-expired { margin: 0 0 1.25rem; padding: 0.75rem 1rem; border-radius: 0.75rem; background: var(--secondary); color: var(--foreground); }
+
+/* Написания и упоминания фамилии (сквозной прогон 14.12.2026) */
+.spelling-list, .mention-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.55rem; }
+.spelling-list li { line-height: 1.45; }
+.spelling-kind { color: var(--muted-foreground); }
+.spelling-source { display: block; color: var(--muted-foreground); font-size: 0.8rem; }
+.mention-list li { font-size: 0.9rem; line-height: 1.4; padding-left: 0.9rem; position: relative; }
+.mention-list li::before { content: ""; position: absolute; left: 0; top: 0.6em; width: 0.3rem; height: 0.3rem; border-radius: 50%; background: oklch(0.55 0.09 30); }

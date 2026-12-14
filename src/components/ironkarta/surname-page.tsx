@@ -27,6 +27,7 @@ import { NOTABLE_SOURCES, notableRows } from "@/lib/notable";
 import { pageSources } from "@/lib/page-sources";
 import { cleanQuote, factsOf } from "@/lib/book-facts";
 import { BookFactList, BookFactSection } from "./book-facts";
+import { FamilyMentions, FamilySpellings } from "./family-spellings";
 import { familiesByKey, MONUMENT_KIND_LABEL, monumentPointId, monumentsOfFamily, monumentsQuery, monumentStatus } from "@/lib/monuments";
 
 export type SurnameTab = "overview" | "tree" | "villages" | "sources";
@@ -99,9 +100,15 @@ export function SurnamePage({
     const q = flat(fact.quote);
     return !originQuotes.some((o) => o.includes(q) || q.includes(o));
   });
+  // Сёла из таблицы villages без координат («Урсдон (Дигорское ущелье)», «Фазикау (Зругское ущелье)»).
+  const withoutPoint = new Set((data.censusVillages ?? []).filter((v) => v.lat == null).flatMap((v) => [v.qualifier ? `${v.name} (${v.qualifier})` : v.name]));
   const villageRow = (name: string, gorge: string, lines: string[], credits: Credit[], key: string, quote?: string, version?: boolean) => {
     const village = villageByName(villages, name, gorge);
-    const state = abandonedState(name, gorge);
+    // Тёзка с ущельем в скобках без своей точки («Кора (Дигорское ущелье)»): покинутое село с тем же названием
+    // относится к другому месту, а точки нет (правила, п. 6: «координаты уточняются»).
+    const noPoint = !village && withoutPoint.has(name);
+    const state = noPoint ? "" : abandonedState(name, gorge);
+    if (noPoint) lines = ["координаты уточняются", ...lines];
     const copy = (
       <>
         <MapPin />
@@ -211,6 +218,7 @@ export function SurnamePage({
       </div>
       {tab === "overview" && (
         <>
+          <FamilySpellings groups={data.spellings ?? []} />
           {!modest && <section className="surname-section">
             <h2 className="section-title">О фамилии</h2>
             {lead ? (
@@ -264,6 +272,7 @@ export function SurnamePage({
               <ChevronRight />
             </Button>}
           </div>}
+          <FamilyMentions familyId={family.id} described={!modest} />
           {(monuments.length > 0 || bookMonuments.length > 0) && (
             <section className="surname-section family-monuments">
               <h2 className="section-title">Памятники рода</h2>
