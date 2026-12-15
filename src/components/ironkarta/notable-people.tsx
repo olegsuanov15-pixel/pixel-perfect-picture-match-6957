@@ -5,7 +5,7 @@ import type { NotableRow } from "@/lib/notable";
 const SHOWN = 5;
 
 /**
- * «Известные представители»: исторические и публичные лица по книгам (Челехсаты, Гутнов), только то,
+ * «Известные люди»: исторические и публичные лица по книгам (Челехсаты, Гутнов), только то,
  * за что человек известен. Пустой блок не показывается: на странице без людей ничего не добавляется.
  */
 export function NotablePeople({ rows }: { rows: NotableRow[] }) {
@@ -15,7 +15,7 @@ export function NotablePeople({ rows }: { rows: NotableRow[] }) {
   return (
     <section className="surname-section notable-people" aria-labelledby="notable-title">
       <h2 className="section-title" id="notable-title">
-        Известные представители
+        Известные люди
       </h2>
       <ul className="notable-list">
         {shown.map((row) => (

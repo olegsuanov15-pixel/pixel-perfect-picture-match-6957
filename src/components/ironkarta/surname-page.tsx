@@ -25,8 +25,8 @@ import { BookmarkButton } from "./bookmark-button";
 import { NotablePeople } from "./notable-people";
 import { NOTABLE_SOURCES, notableRows } from "@/lib/notable";
 import { pageSources } from "@/lib/page-sources";
-import { cleanQuote, factsOf } from "@/lib/book-facts";
-import { BookFactList, BookFactSection } from "./book-facts";
+import { cleanQuote, factSource, factsOf, kinLinks, originVersions } from "@/lib/book-facts";
+import { BookFactList, BookFactSection, KinshipSection, OriginSection } from "./book-facts";
 import { FamilyMentions, FamilySpellings } from "./family-spellings";
 import { familiesByKey, MONUMENT_KIND_LABEL, monumentPointId, monumentsOfFamily, monumentsQuery, monumentStatus } from "@/lib/monuments";
 
@@ -69,7 +69,7 @@ export function SurnamePage({
     progenitor: details?.progenitor,
     sources: details?.home_village_sources,
     table: data.censusVillages ?? [],
-    migrationSummaries: factsOf(data.bookFacts ?? [], "migration").map((fact) => fact.summary),
+    migrationSummaries: factsOf(data.bookFacts ?? [], "migration", family.id).map((fact) => fact.summary),
     gorgeHint: (name) => (abandonedData.data ? abandonedFor(abandonedData.data, name, null)?.gorge : undefined),
   });
   const hasVillages = blocks.origins.length + blocks.moved.length + blocks.named.length + blocks.census.length > 0;
@@ -96,7 +96,7 @@ export function SurnamePage({
   // Факт «Переселения» с той же цитатой, что у родового села, второй раз не показывается.
   const flat = (text: string) => cleanQuote(text).toLowerCase().replace(/[^а-яёa-z]/g, "");
   const originQuotes = blocks.origins.concat(blocks.moved, blocks.named).map((step) => (step.quote ? flat(step.quote) : "")).filter(Boolean);
-  const firstMigration = factsOf(data.bookFacts ?? [], "migration").filter((fact) => {
+  const firstMigration = factsOf(data.bookFacts ?? [], "migration", family.id).filter((fact) => {
     const q = flat(fact.quote);
     return !originQuotes.some((o) => o.includes(q) || q.includes(o));
   });
@@ -141,7 +141,16 @@ export function SurnamePage({
     villageRow(step.name, step.gorge, [step.gorge, inCensus(step.census)], step.credits, `${prefix}-${step.name}`, withQuote ? step.quote : undefined, step.version);
   const monuments = monumentData.data ? monumentsOfFamily(monumentData.data, family, familiesByKey(catalog.data.allFamilies)) : [];
   const bookFacts = data.bookFacts ?? [];
-  const bookMonuments = factsOf(bookFacts, "monument");
+  const bookMonuments = factsOf(bookFacts, "monument", family.id);
+  const origins = originVersions(bookFacts, family.id);
+  const kin = kinLinks(bookFacts, family.id, family.name);
+  // «Известные люди»: notable_people и люди из книг (book_facts, person) одним списком, один человек одной строкой.
+  const people = notableRows([
+    ...(data.notable ?? []),
+    ...factsOf(bookFacts, "person", family.id)
+      .filter((fact) => fact.person)
+      .map((fact) => ({ id: fact.id, person: fact.person!, years: fact.years ?? null, about: fact.summary, page: fact.printed_page ?? "", source_document_id: fact.source_document_id ?? "", book: factSource({ ...fact, printed_page: null }) })),
+  ]);
   const pageSourceList = pageSources({
     facts: bookFacts,
     cards,
@@ -240,6 +249,8 @@ export function SurnamePage({
               empty
             )}
           </section>}
+          <OriginSection facts={origins} />
+          <KinshipSection links={kin} />
           {/* Полная схема рода — только во вкладке «Родословная»; здесь анонс со ссылкой. */}
           <RodoslovnayaTeaser storyLabel={modest ? "Рассказать историю рода" : undefined} familyId={family.id} familyName={family.name} lineage={data.lineage} places={places} related={data.relatedLinks.map((item) => item.name)} onOpen={() => choose("tree")} />
           {(hasVillages || documents.length > 0 || cards.length > 0) && <div className="app-list overview-links">
@@ -301,10 +312,10 @@ export function SurnamePage({
               {bookMonuments.length > 0 && <BookFactList facts={bookMonuments} />}
             </section>
           )}
-          <BookFactSection title="Переселения" facts={factsOf(bookFacts, "migration")} />
-          <BookFactSection title="События" facts={factsOf(bookFacts, "event")} />
-          <BookFactSection title="Места рода" facts={factsOf(bookFacts, "village")} />
-          <NotablePeople rows={notableRows(data.notable ?? [])} />
+          <BookFactSection title="Переселения" facts={factsOf(bookFacts, "migration", family.id)} />
+          <BookFactSection title="События" facts={factsOf(bookFacts, "event", family.id)} />
+          <BookFactSection title="Места рода" facts={factsOf(bookFacts, "village", family.id)} />
+          <NotablePeople rows={people} />
           <section className="surname-section">
             <h2 className="section-title">{family.name} на карте</h2>
             <NearViewport className="surname-map">

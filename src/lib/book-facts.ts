@@ -5,7 +5,7 @@
  */
 import { shortBook } from "./page-sources";
 
-export type BookFactKind = "migration" | "event" | "monument" | "village";
+export type BookFactKind = "migration" | "event" | "monument" | "village" | "origin" | "kinship" | "person";
 export type BookFact = {
   id: string;
   family_id: string;
@@ -18,6 +18,17 @@ export type BookFact = {
   year: number | null;
   printed_page: string | null;
   village: string | null;
+  /** Родство (origin, kinship): вторая фамилия; факт виден на страницах обеих (решение владельца 15.12.2026). */
+  related_family_id?: string | null;
+  relation?: "от" | "ветвь" | "родственны" | null;
+  related_name?: string | null;
+  related_slug?: string | null;
+  family_name?: string | null;
+  family_slug?: string | null;
+  /** Известные люди (person): имя как в источнике и годы. */
+  person?: string | null;
+  years?: string | null;
+  source_document_id?: string | null;
 };
 
 export const BOOK_FACT_TITLE: Record<BookFactKind, string> = {
@@ -25,6 +36,9 @@ export const BOOK_FACT_TITLE: Record<BookFactKind, string> = {
   event: "События",
   monument: "Памятники рода",
   village: "Места рода",
+  origin: "Происхождение",
+  kinship: "Родственные фамилии",
+  person: "Известные люди",
 };
 
 /** Переносы набора: строчная буква, дефис, пробел или конец строки, строчная буква. */
@@ -55,8 +69,51 @@ export function repeatsQuote(summary: string, quote: string) {
   return own.filter((w) => inQuote.has(w)).length / own.length >= 0.75;
 }
 
-export function factsOf(facts: BookFact[], kind: BookFactKind) {
-  return facts.filter((fact) => fact.kind === kind);
+/** Факты своей фамилии: родство приходит и с чужих страниц (вторая сторона связи), в остальные блоки оно не идёт. */
+export function factsOf(facts: BookFact[], kind: BookFactKind, familyId?: string) {
+  return facts.filter((fact) => fact.kind === kind && (!familyId || fact.family_id === familyId));
+}
+
+const GUTNOV_2012 = "fdb9ed6f-dbbe-49ec-a8ed-5bb515cc634a";
+
+/**
+ * «Происхождение»: все версии из источников рядом, ни одна не выбирается и не сливается (решение владельца 15.12.2026).
+ * Сначала Гутнов, 2012, самая полная цитата первой; дальше остальные книги по году, полные раньше коротких.
+ */
+export function originVersions(facts: BookFact[], familyId: string) {
+  const gutnov = (fact: BookFact) => (fact.source_document_id === GUTNOV_2012 ? 0 : 1);
+  return uniqueQuotes(factsOf(facts, "origin", familyId)).sort(
+    (a, b) => gutnov(a) - gutnov(b) || (gutnov(a) ? (a.year ?? 9999) - (b.year ?? 9999) : 0) || b.quote.length - a.quote.length,
+  );
+}
+
+export type KinLink = { familyId: string; name: string; slug: string; label: string; facts: BookFact[] };
+
+/**
+ * «Родственные фамилии»: только родство, которое источник называет прямо, с цитатой. Связь видна с обеих сторон:
+ * у Тедеевых Бязровы, у Бязровых Тедеевы. Подписи без склонения имён.
+ */
+export function kinLinks(facts: BookFact[], familyId: string, familyName: string): KinLink[] {
+  const links = new Map<string, KinLink>();
+  for (const fact of facts) {
+    if ((fact.kind !== "origin" && fact.kind !== "kinship") || !fact.related_family_id) continue;
+    const own = fact.family_id === familyId;
+    if (!own && fact.related_family_id !== familyId) continue;
+    const otherId = own ? fact.related_family_id : fact.family_id;
+    const name = (own ? fact.related_name : fact.family_name) ?? "";
+    const slug = (own ? fact.related_slug : fact.family_slug) ?? "";
+    if (!name || !slug || otherId === familyId) continue;
+    const label =
+      fact.relation === "от" ? (own ? `от них произошли ${familyName}` : "произошли от этой фамилии")
+      : fact.relation === "ветвь" ? (own ? `от них отделилась ветвь ${familyName}` : "ветвь этой фамилии")
+      : "родственная фамилия";
+    const link = links.get(otherId) ?? { familyId: otherId, name, slug, label, facts: [] };
+    link.facts.push(fact);
+    links.set(otherId, link);
+  }
+  return [...links.values()]
+    .map((link) => ({ ...link, facts: uniqueQuotes(link.facts) }))
+    .sort((a, b) => a.name.localeCompare(b.name, "ru"));
 }
 
 /** Названия села у факта: как в книге и русская форма в кавычках («Гуыбатыхъæу «Губатикау»» → оба). */
