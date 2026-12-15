@@ -45,11 +45,11 @@ function personKey(name: string) {
  * Один человек из двух книг — одна строка с обеими подписями; описание и годы от самой полной записи.
  * Порядок: сначала с годами (по году), затем остальные по имени.
  */
-export function notableRows(people: NotablePerson[]): NotableRow[] {
+export function notableRows(people: (NotablePerson & { book?: string })[]): NotableRow[] {
   const rows = new Map<string, Draft>();
   for (const item of people) {
     const key = personKey(item.person);
-    const book = NOTABLE_SOURCES[item.source_document_id] ?? "источник";
+    const book = item.book ?? NOTABLE_SOURCES[item.source_document_id] ?? "источник";
     let row = rows.get(key);
     if (!row) {
       row = { key, person: item.person, years: yearsText(item.years), about: item.about, sources: [], pages: new Map() };

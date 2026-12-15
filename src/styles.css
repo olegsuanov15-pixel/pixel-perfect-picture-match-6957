@@ -2295,6 +2295,11 @@ button.rodo-teaser:focus-visible { outline: 2px solid #8E2A25; outline-offset: 3
 .book-fact-source { font-size: 12px; color: var(--muted-foreground); }
 .book-facts-more { margin-top: 8px; }
 .family-monuments .book-facts { margin-top: 12px; }
+/* Происхождение и родственные фамилии (15.12.2026) */
+.origin-note { margin: -4px 0 12px; font-size: 13px; color: var(--muted-foreground); }
+.kin-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 18px; }
+.kin-item { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.kin-head small { overflow-wrap: anywhere; }
 
 /* Главная, пока MapLibre, стиль и плитки глобуса грузятся: силуэт глобуса (море #B9C6CC) на светлом фоне сайта,
    того же размера и на том же месте, что глобус в начале интро (--ik-globe-* ставит world-map.tsx; до JS — по центру).
