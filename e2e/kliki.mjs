@@ -1,6 +1,7 @@
 // Проверка кликов после выкладки (правила, п. 7): гостем и со входом, 1440 и 390.
 // IRONKARTA_TEST_PASSWORD=… node e2e/kliki.mjs [сайт] [папка снимков]
-// Карта с точками → «Каталог» → фамилия → точка на карте → «Мой род» → «Сообщения»; гость: форма точки (без отправки), вход, регистрация.
+// Карта с точками → «Каталог» → фамилия → точка на карте → «Мой род» → «Сообщения»; гость: форма точки (без отправки), вход, регистрация,
+// уход с карты в конце интро (4, 5 и 6 с).
 import { chromium } from "playwright";
 import fs from "node:fs";
 const BASE = process.argv[2] ?? "https://www.ossetia.live";
@@ -80,6 +81,15 @@ for (const signed of [false, true]) {
         ok(fields >= 2, `${tag}: форма точки гостя открылась (полей ${fields}, не отправлялась)`);
         await p.screenshot({ path: `${OUT}/guest-point-form-${w}.png` });
       } else ok(false, `${tag}: нет кнопки «Добавить свою точку»`);
+      // Уход с карты в конце интро (4–6 с): отложенные шаги интро не должны трогать убранную карту.
+      for (const wait of [4000, 5000, 6000]) {
+        await p.goto(`${BASE}/`, { waitUntil: "networkidle" });
+        await p.waitForTimeout(wait);
+        await p.locator('a[href="/catalog"]:visible').first().click();
+        await p.waitForURL((u) => u.pathname === "/catalog");
+        await p.waitForTimeout(2000);
+      }
+      ok(errs.length === 0, `${tag}: уход с карты в конце интро без ошибок`);
     }
     ok(errs.length === 0, `${tag}: ошибок JavaScript нет${errs.length ? " · " + errs.join(" | ") : ""}`);
     await ctx.close();

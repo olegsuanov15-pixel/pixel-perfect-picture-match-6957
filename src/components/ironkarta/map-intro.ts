@@ -139,6 +139,8 @@ export function runIntro({
 }) {
   markSeen();
   let done = false;
+  // Карту убрали со страницы (уход с главной): отложенные шаги финала больше не трогают её.
+  let disposed = false;
   const timers: number[] = [];
   const frames = new Set<number>();
   const wait = (ms: number) => new Promise<void>((resolve) => timers.push(window.setTimeout(resolve, ms)));
@@ -326,22 +328,26 @@ export function runIntro({
       fadeWave(HANDOFF_MS);
       fading?.fadeOut(ARCS_FADE_MS);
       dot?.fadeOut(ARCS_FADE_MS);
-      window.setTimeout(() => {
-        container.classList.remove("is-revealing");
-        try {
-          removeWave();
-        } catch {
-          /* Карту успели убрать со страницы. */
-        }
-      }, HANDOFF_MS + 100);
+      timers.push(
+        window.setTimeout(() => {
+          container.classList.remove("is-revealing");
+          try {
+            removeWave();
+          } catch {
+            /* Карту успели убрать со страницы. */
+          }
+        }, HANDOFF_MS + 100),
+      );
       // Обычная mercator — после того, как дуги убраны: смена проекции перенарезает все источники, и дуги дали бы
       // тяжёлый кадр. Глобус к этому моменту уже полностью плоский, на глаз смена не видна.
-      window.setTimeout(() => {
-        fading?.remove();
-        flying?.remove();
-        dot?.remove();
-        flatten();
-      }, ARCS_FADE_MS + 100);
+      timers.push(
+        window.setTimeout(() => {
+          fading?.remove();
+          flying?.remove();
+          dot?.remove();
+          flatten();
+        }, ARCS_FADE_MS + 100),
+      );
     };
     // Выбор фамилии или жест: финал сразу и плоская карта (иначе на малом зуме вернулся бы глобус).
     const onMove = () => {
@@ -350,7 +356,7 @@ export function runIntro({
     };
     map.on("movestart", onMove);
     void Promise.race([flying?.done ?? Promise.resolve(), new Promise<void>((resolve) => window.setTimeout(resolve, 300))]).then(() => {
-      reveal();
+      if (!disposed) reveal();
     });
   };
 
@@ -437,10 +443,21 @@ export function runIntro({
     hideCounter(COUNTER_HOLD_MS);
   })();
 
+  // Вызывается до map.remove(): карта ещё жива, слои интро убираются, отложенные шаги отменяются.
   return () => {
     if (!done) finish(true);
+    disposed = true;
+    for (const id of frames) cancelAnimationFrame(id);
+    for (const id of timers) window.clearTimeout(id);
+    timers.length = 0;
     counter.remove();
-    comets?.remove();
-    origin?.remove();
+    try {
+      comets?.remove();
+      origin?.remove();
+      arcs?.remove();
+      removeWave();
+    } catch {
+      /* Слои уже убраны. */
+    }
   };
 }
