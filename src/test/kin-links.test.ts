@@ -10,8 +10,8 @@ describe("родство в обе стороны", () => {
   it("у Бязровых видны Тедеевы", () => expect(kinLinks([f], "b", "Бязровы").map((l) => l.name)).toEqual(["Тедеевы"]));
   it("подпись направления без склонения", () => {
     const g = { ...f, relation: "от" as const };
-    expect(kinLinks([g], "t", "Тедеевы")[0].label).toBe("от них произошли Тедеевы");
-    expect(kinLinks([g], "b", "Бязровы")[0].label).toBe("произошли от этой фамилии");
+    expect(kinLinks([g], "t", "Тедеевы")[0]!.label).toBe("от них произошли Тедеевы");
+    expect(kinLinks([g], "b", "Бязровы")[0]!.label).toBe("произошли от этой фамилии");
   });
 });
 
