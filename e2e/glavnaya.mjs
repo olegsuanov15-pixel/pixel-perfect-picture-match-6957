@@ -18,15 +18,22 @@ async function globeWhole(p, width, label) {
   const colors = await p.evaluate(async ({ b64, pts }) => {
     const im = new Image(); im.src = `data:image/png;base64,${b64}`; await im.decode();
     const c = document.createElement("canvas"); c.width = im.width; c.height = im.height; const x = c.getContext("2d"); x.drawImage(im, 0, 0);
-    return pts.map(([px, py, k]) => (px < 0 || py < 0 || px >= im.width || py >= im.height ? null : [...x.getImageData(Math.round(px), Math.round(py), 1, 1).data.slice(0, 3), k]));
+    // Пустое место — сплошное пятно фона 9×9 вокруг точки. Одиночные светлые пиксели — обводка подписей
+    // (страны, моря), они при повороте шара попадают в точки выборки; пустой плиткой они не являются.
+    const paper = (d, i) => Math.abs(d[i] - 0xf4) + Math.abs(d[i + 1] - 0xed) + Math.abs(d[i + 2] - 0xdf) < 16;
+    return pts.map(([px, py, k]) => {
+      if (px < 4 || py < 4 || px >= im.width - 4 || py >= im.height - 4) return null;
+      const d = x.getImageData(Math.round(px) - 4, Math.round(py) - 4, 9, 9).data;
+      let blank = true; for (let i = 0; i < d.length; i += 4) if (!paper(d, i)) { blank = false; break; }
+      return [...d.slice(160, 163), k, blank];
+    });
   }, { b64: shot, pts });
-  const paper = (c) => Math.abs(c[0] - 0xf4) + Math.abs(c[1] - 0xed) + Math.abs(c[2] - 0xdf) < 16;
   // Цвет самой карты: море и суша (подписи у края шара MapLibre рисует и за ним, их не считаем).
   const mapColor = (c) => Math.abs(c[0] - 185) + Math.abs(c[1] - 198) + Math.abs(c[2] - 204) < 24 || (c[0] > 180 && c[0] < 240 && c[1] > 165 && c[1] < 230 && c[2] > 125 && c[2] < 200 && c[0] - c[2] > 25);
   let inside = 0, holes = 0, outside = 0, edge = 0;
   for (const c of colors) {
     if (!c) continue;
-    if (c[3] < 1) { inside++; if (paper(c)) holes++; } else { outside++; if (mapColor(c)) edge++; }
+    if (c[3] < 1) { inside++; if (c[4]) holes++; } else { outside++; if (mapColor(c)) edge++; }
   }
   ok(inside > 50 && holes / inside < 0.02, `${width}: ${label}: шар без пустых областей (пусто ${holes} из ${inside})`);
   if (edge / outside > 0.9) console.log(`  ${width}: ${label}: снимок пришёлся на перелёт (шар уже крупнее), край проверен по фону`);
@@ -39,6 +46,12 @@ for (const width of [1440, 390]) {
     const ctx = await b.newContext({ viewport: vp });
     if (visit !== "первый визит") await ctx.addInitScript(() => localStorage.setItem("ironkarta:intro-seen", "1"));
     const p = await ctx.newPage(); p.on("pageerror", (e) => errs.push(e.message.slice(0, 120)));
+    // Незагруженная плитка на шаре рисуется цветом суши, по снимку её не отличить: считаем отказы сети.
+    // ERR_ABORTED не отказ: MapLibre сам отменяет плитки, которые при повороте стали не нужны.
+    const badTiles = [];
+    const tileUrl = /\/planet\/[^/]+\/\d+\/\d+\/\d+\.pbf/;
+    p.on("requestfailed", (r) => { if (tileUrl.test(r.url()) && !/ERR_ABORTED/.test(r.failure()?.errorText ?? "")) badTiles.push(r.url().split("/").slice(-3).join("/")); });
+    p.on("response", (r) => { if (tileUrl.test(r.url()) && r.status() >= 400) badTiles.push(`${r.status()} ${r.url().split("/").slice(-3).join("/")}`); });
     await p.goto(`${base}/`, { waitUntil: "domcontentloaded" });
     const bg = await p.locator(MAP).evaluate((el) => getComputedStyle(el).backgroundImage);
     ok(/radial-gradient/.test(bg), `${width}, ${visit}: пока грузится, силуэт глобуса в цветах карты`);
@@ -49,8 +62,10 @@ for (const width of [1440, 390]) {
     ok(behind === "rgb(244, 237, 223)", `${width}, ${visit}: фон за шаром светлый, не цвета моря (${behind})`);
     ok(tiles === "loaded", `${width}, ${visit}: интро стартовало после загрузки плиток (${tiles})`);
     ok((await p.locator(MAP).getAttribute("data-projection")) === "globe", `${width}, ${visit}: на старте глобус`);
-    // Снимок сразу: сам скриншот занимает ~0,3 с и приходится на поворот шара на стартовом зуме (0,7 с).
+    // Снимок сразу после загрузки плиток, на повороте шара (0,7 с, зум не меняется). Подписи при повороте
+    // сдвигаются, поэтому пустым считается только сплошное пятно фона (см. globeWhole), а не обводка подписи.
     await globeWhole(p, width, visit);
+    ok(badTiles.length === 0, `${width}, ${visit}: все плитки шара загрузились${badTiles.length ? ` (не загрузились: ${badTiles.slice(0, 5).join(", ")})` : ""}`);
     const t = Date.now();
     await p.waitForSelector(`${MAP}[data-projection=mercator]`, { timeout: 9000 }).catch(() => {});
     ok((await p.locator(MAP).getAttribute("data-projection")) === "mercator", `${width}, ${visit}: в конце плоская карта (${((Date.now() - t) / 1000).toFixed(1)} с)`);
