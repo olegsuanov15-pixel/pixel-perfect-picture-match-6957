@@ -144,13 +144,13 @@ export function SurnamePage({
   const bookMonuments = factsOf(bookFacts, "monument", family.id);
   const origins = originVersions(bookFacts, family.id);
   const kin = kinLinks(bookFacts, family.id, family.name);
-  // «Известные люди»: notable_people и люди из книг (book_facts, person) одним списком, один человек одной строкой.
-  const people = notableRows([
-    ...(data.notable ?? []),
-    ...factsOf(bookFacts, "person", family.id)
+  // «Известные люди»: только люди из книг (book_facts, person, published), один человек одной строкой.
+  // Строка не шире цитаты; если от строки ничего не осталось (quote_only), показывается сама цитата.
+  const people = notableRows(
+    factsOf(bookFacts, "person", family.id)
       .filter((fact) => fact.person)
-      .map((fact) => ({ id: fact.id, person: fact.person!, years: fact.years ?? null, about: fact.summary, page: fact.printed_page ?? "", source_document_id: fact.source_document_id ?? "", book: factSource({ ...fact, printed_page: null }) })),
-  ]);
+      .map((fact) => ({ id: fact.id, person: fact.person!, years: fact.years ?? null, about: fact.quote_only ? `«${cleanQuote(fact.quote)}»` : fact.summary, page: fact.printed_page ?? "", source_document_id: fact.source_document_id ?? "", book: factSource({ ...fact, printed_page: null }) })),
+  );
   const pageSourceList = pageSources({
     facts: bookFacts,
     cards,
@@ -158,7 +158,7 @@ export function SurnamePage({
     related: data.relatedLinks,
     censusVillages: data.censusVillages ?? [],
     homeVillageSources: details?.home_village_sources,
-    notable: data.notable ?? [],
+    notable: [],
     notableBooks: NOTABLE_SOURCES,
     monuments,
   });
