@@ -26,7 +26,7 @@ for (let a = 0; ; a += 1000) {
 const rows = [];
 for (let i = 0; i < fams.length; i += 200) rows.push(...(await facts(fams.slice(i, i + 200).map((f) => f.id))).filter((f) => f.kind === "list"));
 ok(rows.length >= 800, `опубликованных фактов «в списках фамилий»: ${rows.length}`);
-const HEADS = ["ОСЕТИНСКИЕ ФАМИЛИИ", "Здесь приводится их список", "Ниже публикуются дополнительные сведения", "ЦАХИЛТА"];
+const HEADS = ["ОСЕТИНСКИЕ ФАМИЛИИ", "Здесь приводится их список", "Ниже публикуются дополнительные сведения", "ЦАХИЛТА", "По народному преданию, общим предком дигорцев"];
 const key5 = (w) => w.toLowerCase().replace(/ё/g, "е").slice(0, Math.max(4, w.length - 2));
 const bad = [];
 for (const f of rows) {
