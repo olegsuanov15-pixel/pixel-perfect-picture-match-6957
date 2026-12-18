@@ -228,6 +228,7 @@ export function SurnamePage({
       {tab === "overview" && (
         <>
           <FamilySpellings groups={data.spellings ?? []} />
+          <BookFactSection title="В списках фамилий" facts={factsOf(bookFacts, "list", family.id)} />
           {!modest && <section className="surname-section">
             <h2 className="section-title">О фамилии</h2>
             {lead ? (
