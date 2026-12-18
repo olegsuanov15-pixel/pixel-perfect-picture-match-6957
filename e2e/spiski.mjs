@@ -43,7 +43,7 @@ for (const f of rows) {
 }
 ok(bad.length === 0, `у всех ${rows.length}: заголовок списка, строка фамилии, страница, формы из цитаты${bad.length ? `, не прошли ${bad.length}:\n  ${bad.slice(0, 30).join("\n  ")}` : ""}`);
 
-const names = ["Абациевы", "Кокуаевы", "Гизиновы", "Кусаевы", "Тохсиевы", "Хесоновы"];
+const names = ["Абеловы", "Кокуаевы", "Гизиновы", "Кусаевы", "Тохсиевы", "Хесоновы"];
 const pick = fams.filter((f) => names.includes(f.name));
 const b = await chromium.launch();
 for (const [width, height] of [[1440, 900], [390, 844]]) {
