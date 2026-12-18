@@ -72,7 +72,7 @@ export function shireCitaty(caption: string, quote: string, person = "", family 
   const qw = words(quote);
   const qs = new Set(qw.map(key));
   const qall = new Set([...qw, ...(lower(quote).match(/[а-яa-z]+/g) ?? [])]);
-  const initials = new Set([...(quote ?? "").matchAll(/(?<![А-ЯЁа-яё])([А-ЯЁ])\./g)].map((m) => lower(m[1])));
+  const initials = new Set([...(quote ?? "").matchAll(/(?<![А-ЯЁа-яё])([А-ЯЁ])\./g)].map((m) => lower(m[1] ?? "")));
   const fw = words(family);
   const fam = fw.length ? key(fw[0]) : null;
   const found = (w: string) => {
@@ -88,7 +88,7 @@ export function shireCitaty(caption: string, quote: string, person = "", family 
     if (!found(w.replace(/-/g, "")) && !parts.every(found)) out.push(w);
   }
   for (const w of words(person)) {
-    if (w.length < 2 || found(w) || (fam && w.startsWith(fam.slice(0, 4))) || initials.has(w[0])) continue;
+    if (w.length < 2 || found(w) || (fam && w.startsWith(fam.slice(0, 4))) || initials.has(w[0] ?? "")) continue;
     out.push(w);
   }
   const qn = nums(quote);
