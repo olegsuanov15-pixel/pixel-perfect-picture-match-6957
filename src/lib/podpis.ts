@@ -74,7 +74,7 @@ export function shireCitaty(caption: string, quote: string, person = "", family 
   const qall = new Set([...qw, ...(lower(quote).match(/[а-яa-z]+/g) ?? [])]);
   const initials = new Set([...(quote ?? "").matchAll(/(?<![А-ЯЁа-яё])([А-ЯЁ])\./g)].map((m) => lower(m[1] ?? "")));
   const fw = words(family);
-  const fam = fw.length ? key(fw[0]) : null;
+  const fam = fw[0] ? key(fw[0]) : null;
   const found = (w: string) => {
     const k = key(w);
     if (qs.has(k)) return true;
