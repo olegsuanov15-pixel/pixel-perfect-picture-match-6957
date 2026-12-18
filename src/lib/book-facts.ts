@@ -5,7 +5,7 @@
  */
 import { shortBook } from "./page-sources";
 
-export type BookFactKind = "migration" | "event" | "monument" | "village" | "origin" | "kinship" | "person";
+export type BookFactKind = "migration" | "event" | "monument" | "village" | "origin" | "kinship" | "person" | "list";
 export type BookFact = {
   id: string;
   family_id: string;
@@ -39,6 +39,7 @@ export const BOOK_FACT_TITLE: Record<BookFactKind, string> = {
   origin: "Происхождение",
   kinship: "Родственные фамилии",
   person: "Известные люди",
+  list: "В списках фамилий",
 };
 
 /** Переносы набора: строчная буква, дефис, пробел или конец строки, строчная буква. */
