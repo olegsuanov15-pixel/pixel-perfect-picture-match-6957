@@ -5,18 +5,28 @@ import { requireSupabaseAuth } from '@/integrations/supabase/auth-middleware';
 import { z } from 'zod';
 import { cardInput, cardSave, storyInput } from './surname-rules';
 import { familyKey } from './family-normalization';
+import { dayAgo, overDailyLimit, requireCaptcha, STORIES_PER_DAY } from './write-guard';
 
 export const submitStory = createServerFn({method:'POST'}).inputValidator((v:unknown)=>storyInput.parse(v)).handler(async({data})=>{
   if(data.website) throw new Error('Не удалось отправить историю');
   const {supabaseAdmin:db} = await import('@/integrations/supabase/client.server');
   const bearer = getRequestHeader('authorization');
+  if(!bearer) throw new Error('Войдите, чтобы отправить историю');
   let userId: string|null = null;
-  if(bearer) {
+  {
     const result = await db.auth.getUser(bearer.replace(/^Bearer /,''));
     if(result.error || !result.data.user) throw new Error('Войдите повторно');
     userId = result.data.user.id;
     const banned = await db.from('site_bans').select('user_id').eq('user_id',userId).maybeSingle();
     if(banned.error || banned.data) throw new Error('Отправка историй недоступна');
+    const review = await (db as unknown as {from:(table:string)=>any}).from('surname_reviews').select('status').eq('user_id',userId).maybeSingle();
+    if(review.data?.status==='pending' || review.data?.status==='rejected') throw new Error('Пока фамилия не принята, напишите в поддержку.');
+    if(!result.data.user.email_confirmed_at) throw new Error('Подтвердите почту. Письмо пришло на ваш адрес.');
+    await requireCaptcha(data.captcha);
+    const since = dayAgo();
+    const recent = await db.from('story_submissions').select('id',{count:'exact',head:true}).eq('user_id',userId).gte('created_at',since);
+    if(recent.error) throw new Error('Не удалось проверить истории');
+    if(overDailyLimit(recent.count??0,STORIES_PER_DAY)) throw new Error('За сутки можно отправить не больше пяти историй.');
   }
   const family = await db.from('families').select('id').eq('id',data.familyId).maybeSingle();
   if(!family.data) throw new Error('Фамилия не найдена');

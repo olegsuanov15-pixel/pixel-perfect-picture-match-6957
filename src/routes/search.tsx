@@ -10,7 +10,7 @@ export const Route = createFileRoute("/search")({
     typeof search["q"] === "string" ? { q: search["q"] } : {},
   loaderDeps: ({ search }) => ({ q: (search.q ?? "").slice(0, 150) }),
   loader: async ({ context, deps }) => {
-    await context.queryClient.ensureQueryData(catalogQuery(deps.q));
+    await context.queryClient.ensureQueryData(catalogQuery(deps.q, "search"));
   },
   head: () =>
     pageHead(
@@ -24,7 +24,7 @@ export const Route = createFileRoute("/search")({
 function SearchPage() {
   const { q = "" } = Route.useSearch();
   const safeQ = q.slice(0, 150);
-  const { data } = useSuspenseQuery(catalogQuery(safeQ));
+  const { data } = useSuspenseQuery(catalogQuery(safeQ, "search"));
   return (
     <main className="page-main">
       <section className="intro">

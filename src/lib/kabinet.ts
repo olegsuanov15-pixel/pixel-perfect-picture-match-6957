@@ -43,10 +43,10 @@ export function personName(
   return [displayName?.trim(), family?.trim() ? surnameOf(family, form) : ""].filter(Boolean).join(" ");
 }
 
-type WorldMark = { id: string; country: string; city: string | null };
+type WorldMark = { id: string; country: string; city: string | null; count?: number };
 
 /**
- * Цифры «по миру» из одобренных публичных отметок фамилии (public_map_points).
+ * Цифры «по миру» из публичных городов фамилии.
  * Город с наибольшим числом отметок показывается, только если он один такой и в нём больше одной отметки:
  * при равенстве «больше всего» было бы неправдой.
  */
@@ -55,14 +55,17 @@ export function worldStats(marks: readonly WorldMark[]) {
     a.localeCompare(b, "ru"),
   );
   const byCity = new Map<string, number>();
+  let count = 0;
   for (const mark of marks) {
+    const n = mark.count ?? 1;
+    count += n;
     const city = mark.city?.trim();
-    if (city) byCity.set(city, (byCity.get(city) ?? 0) + 1);
+    if (city) byCity.set(city, (byCity.get(city) ?? 0) + n);
   }
   const sorted = [...byCity.entries()].sort((a, b) => b[1] - a[1]);
   const [first, second] = sorted;
   const topCity = first && first[1] > 1 && (!second || second[1] < first[1]) ? { city: first[0], count: first[1] } : null;
-  return { countries, count: marks.length, topCity };
+  return { countries, count, topCity };
 }
 
 /** «1 страна», «3 страны», «5 стран»; так же для отметок. */

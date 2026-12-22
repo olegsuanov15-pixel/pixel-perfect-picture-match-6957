@@ -337,19 +337,20 @@ export function runComets(map: MapLibreMap, options: CometOptions) {
     type: "circle",
     source: sourceId,
     filter: ["==", ["get", "k"], "c"],
-    paint: { "circle-color": FLAG.yellow, "circle-radius": 14 * scale, "circle-blur": 0.9, "circle-opacity": 0.85 },
+    paint: { "circle-color": FLAG.yellow, "circle-radius": 14 * scale, "circle-blur": 0.9, "circle-opacity": 0.85, "circle-pitch-alignment": "map" },
   });
   map.addLayer({
     id: ids.core,
     type: "circle",
     source: sourceId,
     filter: ["==", ["get", "k"], "c"],
-    paint: { "circle-color": FLAG.yellow, "circle-radius": 4.5 * scale, "circle-stroke-color": "#FFF6D6", "circle-stroke-width": 1.5 },
+    paint: { "circle-color": FLAG.yellow, "circle-radius": 4.5 * scale, "circle-stroke-color": "#FFF6D6", "circle-stroke-width": 1.5, "circle-pitch-alignment": "map" },
   });
 
   let removed = false;
   let frame = 0;
   let wasEmpty = true;
+  let lastDraw = 0;
   let finish: () => void = () => {};
   const done = new Promise<void>((resolve) => {
     finish = resolve;
@@ -378,7 +379,9 @@ export function runComets(map: MapLibreMap, options: CometOptions) {
       }
     }
     // Пока ни один огонёк не летит, источник не трогаем: карта не перерисовывается впустую.
-    if (features.length || !wasEmpty) {
+    // Не чаще 30 раз в секунду: каждый setData пересчитывает слой и на слабом кадре ролик замирает.
+    if ((features.length || !wasEmpty) && (features.length === 0 || now - lastDraw >= 32)) {
+      lastDraw = now;
       (map.getSource(sourceId) as import("maplibre-gl").GeoJSONSource | undefined)?.setData({ type: "FeatureCollection", features });
     }
     wasEmpty = !features.length;
@@ -426,7 +429,7 @@ export function drawOrigins(map: MapLibreMap, id: string, places: ReadonlyArray<
   });
   const size = (first: number, other: number) => ["case", ["get", "first"], first * scale, other * scale];
   const before = options.before && map.getLayer(options.before) ? options.before : undefined;
-  map.addLayer({ id: ids.glow, type: "circle", source: sourceId, paint: { "circle-color": FLAG.white, "circle-radius": size(18, 13) as never, "circle-blur": 1, "circle-opacity": 0.9 } }, before);
+  map.addLayer({ id: ids.glow, type: "circle", source: sourceId, paint: { "circle-color": FLAG.white, "circle-radius": size(18, 13) as never, "circle-blur": 1, "circle-opacity": 0.9, "circle-pitch-alignment": "map" } }, before);
   map.addLayer(
     {
       id: ids.ring,
@@ -438,6 +441,7 @@ export function drawOrigins(map: MapLibreMap, id: string, places: ReadonlyArray<
         "circle-stroke-color": FLAG.white,
         "circle-stroke-width": 2.5,
         "circle-stroke-opacity": 0,
+        "circle-pitch-alignment": "map",
         "circle-radius-transition": { duration: 0, delay: 0 },
         "circle-stroke-opacity-transition": { duration: 0, delay: 0 },
       },
@@ -454,6 +458,7 @@ export function drawOrigins(map: MapLibreMap, id: string, places: ReadonlyArray<
         "circle-radius": size(6.5, 5) as never,
         "circle-stroke-color": "rgba(60,30,20,0.35)",
         "circle-stroke-width": 1,
+        "circle-pitch-alignment": "map",
         "circle-opacity-transition": { duration: 0, delay: 0 },
         "circle-stroke-opacity-transition": { duration: 0, delay: 0 },
       },

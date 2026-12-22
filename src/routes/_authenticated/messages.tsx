@@ -8,6 +8,8 @@ import { inboxQuery, threadQuery } from "@/lib/messaging-query";
 import { decideConversation, readConversation, sendMessage, setBlock } from "@/lib/messaging.functions";
 import { canSendInConversation, type Conversation } from "@/lib/messaging-rules";
 import { useParticipant } from "@/hooks/use-participant";
+import { useMessagingLive } from "@/hooks/use-messaging-live";
+import { participantQuery } from "@/lib/participant-query";
 import { profileInitials } from "@/lib/profile-view";
 import { ReportDialog } from "@/components/messaging/report-dialog";
 import { myLineQuery } from "@/lib/my-line";
@@ -61,7 +63,7 @@ function Face({ row, size }: { row: Conversation; size: "list" | "head" }) {
 
 /** Адрес страницы рода собеседника: из профиля, иначе точное совпадение названия в каталоге. */
 function useFamilySlug(row: Conversation) {
-  const { data } = useQuery({ ...catalogQuery(), enabled: !row.family_slug && Boolean(row.family) });
+  const { data } = useQuery({ ...catalogQuery("", "names"), enabled: !row.family_slug && Boolean(row.family) });
   if (row.family_slug) return row.family_slug;
   const name = row.family.trim();
   return data?.allFamilies.find((family) => family.name === name)?.slug ?? null;
@@ -145,6 +147,8 @@ function useCommonAncestor(row: Conversation) {
 function Messages() {
   const { data } = useSuspenseQuery(inboxQuery());
   const { user } = useParticipant();
+  useMessagingLive(user?.id);
+  const participant = useQuery({ ...participantQuery(), enabled: Boolean(user) });
   const { conversation } = Route.useSearch();
   const navigate = useNavigate();
   const phone = usePhone();
@@ -158,6 +162,16 @@ function Messages() {
   // На компьютере последний диалог открыт сразу; на телефоне — список, диалог по нажатию.
   const selected = opened ?? (phone ? undefined : rows[0]);
   const open = (id?: string) => void navigate({ to: "/messages", search: id ? { conversation: id } : {}, replace: !id });
+
+  if (participant.data?.banned) {
+    return (
+      <main className="page-main msg-page">
+        <h1>Сообщения</h1>
+        <p>Аккаунт заблокирован. Писать нельзя. Если хотите обжаловать, напишите в поддержку.</p>
+        <Link to="/support">Написать в поддержку</Link>
+      </main>
+    );
+  }
 
   return (
     <main className="page-main msg-page">

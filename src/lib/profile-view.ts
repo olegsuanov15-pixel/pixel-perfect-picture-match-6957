@@ -6,7 +6,7 @@ type ProfileDetails = {
 };
 
 export function initialProfileMode(profile: ProfileDetails | null): 'view' | 'edit' {
-  return profile && [profile.display_name, profile.family_name, profile.country, profile.city].some(value => Boolean(value?.trim()))
+  return profile && [profile.family_name, profile.country, profile.city].every(value => Boolean(value?.trim()))
     ? 'view'
     : 'edit';
 }

@@ -11,8 +11,9 @@ describe('Режим профиля', () => {
   it('открывает заполненный профиль в просмотре', () => {
     expect(initialProfileMode({ display_name: 'Алан', family_name: 'Суановы', country: 'Россия', city: 'Владикавказ' })).toBe('view');
   });
-  it('не требует заполнения всех необязательных полей для просмотра', () => {
-    expect(initialProfileMode({ family_name: 'Суановы' })).toBe('view');
+  it('держит профиль в редактировании, пока нет фамилии, страны и города', () => {
+    expect(initialProfileMode({ family_name: 'Суановы' })).toBe('edit');
+    expect(initialProfileMode({ display_name: 'Алан', family_name: 'Суановы', country: 'Россия' })).toBe('edit');
   });
   it('использует инициалы имени и фамилии без фото', () => {
     expect(profileInitials(' Алан ', ' Суановы ')).toBe('АС');

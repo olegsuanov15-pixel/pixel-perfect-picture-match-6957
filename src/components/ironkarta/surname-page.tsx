@@ -10,7 +10,7 @@ import { AddPoint } from "./add-point";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Button } from "@/components/ui/button";
 import { catalogQuery, familyQuery } from "@/lib/catalog-query";
-import { groupedCities, sourceKind } from "@/lib/surname-rules";
+import { sourceKind } from "@/lib/surname-rules";
 import { collectVillages, villageByName } from "@/lib/villages";
 import { homePlaces } from "@/data/village-places";
 import { abandonedFor, abandonedQuery, type AbandonedVillage } from "@/lib/abandoned";
@@ -42,10 +42,10 @@ export function SurnamePage({
   onTab?: (tab: SurnameTab) => void;
 }) {
   const { data } = useSuspenseQuery(familyQuery(slug));
-  const catalog = useSuspenseQuery(catalogQuery());
+  const catalog = useSuspenseQuery(catalogQuery("", "places"));
   const [selected, setSelected] = useState("");
   const [addPoint, setAddPoint] = useState(false);
-  const { family, cards, details, marks, histories } = data;
+  const { family, cards, details, cities, histories } = data;
   // Only approved links with a source; free-text related names in family_details are scanner hints, not shown.
   const inTree = lineageNames(data.lineage);
   const branches = data.relatedLinks.filter((item) => item.name !== family.name && !inTree.has(item.name));
@@ -321,13 +321,17 @@ export function SurnamePage({
             <h2 className="section-title">{family.name} на карте</h2>
             <NearViewport className="surname-map">
               <WorldMap
-                points={marks.map((point) => ({ ...point, family: family.name, slug: family.slug }))}
+                points={cities.flatMap((city) =>
+                  city.latitude == null || city.longitude == null
+                    ? []
+                    : [{ id: city.id, family: family.name, slug: family.slug, country: city.country, city: city.city, latitude: city.latitude, longitude: city.longitude, count: city.count }],
+                )}
                 selected={selected}
                 onSelect={(point) => setSelected(point.id)}
               />
             </NearViewport>
             <div className="location-list">
-              {groupedCities(marks).map((point) => (
+              {cities.map((point) => (
                 <div className="location-row" key={`${point.country}|${point.city}`}>
                   <MapPin />
                   <span>
@@ -337,7 +341,7 @@ export function SurnamePage({
                   <strong className="count-badge">{point.count}</strong>
                 </div>
               ))}
-              {!marks.length && empty}
+              {!cities.length && empty}
             </div>
             <Button variant="terra" className="surname-add-point" onClick={() => setAddPoint(true)}>
               <Plus />

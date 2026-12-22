@@ -14,7 +14,7 @@ export const Route = createFileRoute("/village/$slug")({
         : "overview",
   }),
   loader: async ({ context, params, location }) => {
-    const data = await context.queryClient.ensureQueryData(catalogQuery());
+    const data = await context.queryClient.ensureQueryData(catalogQuery("", "village"));
     const villages = collectVillages(data.allFamilies, data.details);
     const village = findVillage(villages, params.slug);
     if (!village) {
@@ -50,7 +50,7 @@ function VillageRoute() {
   const { slug } = Route.useParams();
   const { tab = "overview" } = Route.useSearch();
   const navigate = Route.useNavigate();
-  const { data } = useSuspenseQuery(catalogQuery());
+  const { data } = useSuspenseQuery(catalogQuery("", "village"));
   const villages = collectVillages(data.allFamilies, data.details);
   const village = findVillage(villages, slug);
   if (!village) return <VillageMissing />;

@@ -55,6 +55,8 @@ export type MapPoint = {
   families?: { name: string; slug: string }[];
   /** Уточнение к названию села: «Верхний или Нижний, по источнику не ясно». */
   caption?: string;
+  /** Сколько отметок стоит за этой точкой города. */
+  count?: number;
 };
 
 export type MonumentKind = "tower" | "crypt" | "shrine" | "dwelling" | "memorial" | "other";
@@ -189,6 +191,12 @@ function makePin(point: MapPoint, selectedId: string, onSelect: ((point: MapPoin
   const el = document.createElement("div");
   el.className = `ik-pin${isLiveVillage(point) ? " ik-village" : ""}${point.monument ? ` ik-monument is-${point.monument}` : ""}${point.abandoned ? ` ik-abandoned is-${point.abandoned}` : ""}${point.id === selectedId ? " is-selected" : ""}`;
   if (point.monument) el.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${MONUMENT_GLYPH[point.monument]}"/></svg>`;
+  if (point.count && point.count > 1) {
+    const badge = document.createElement("span");
+    badge.className = "pin-count";
+    badge.textContent = point.count > 999 ? "999+" : String(point.count);
+    el.append(badge);
+  }
   el.setAttribute("role", "button");
   el.tabIndex = 0;
   el.setAttribute("aria-label", [point.city || point.family, point.caption, point.note].filter(Boolean).join(", "));
@@ -447,7 +455,7 @@ function placeMarkers(
     if (group.members.length === 1) {
       const point = group.first;
       const el = makePin(point, selectedId, onSelect);
-      const marker = new maplibre.Marker({ element: el, anchor: "center" }).setLngLat([point.longitude as number, point.latitude as number]);
+      const marker = new maplibre.Marker({ element: el, anchor: "center", opacityWhenCovered: 0 }).setLngLat([point.longitude as number, point.latitude as number]);
       if (showPopup) marker.setPopup(new maplibre.Popup({ offset: 14, closeButton: false, className: "ik-popup" }).setHTML(cardHtml(point)));
       marker.addTo(map);
       store.set(point.id, { marker, el });
@@ -461,7 +469,7 @@ function placeMarkers(
     }
     const center: [number, number] = [lng / group.members.length, lat / group.members.length];
     const el = makeCluster(map, maplibre, group.members, center, onSelect);
-    const marker = new maplibre.Marker({ element: el, anchor: "center" }).setLngLat(center);
+    const marker = new maplibre.Marker({ element: el, anchor: "center", opacityWhenCovered: 0 }).setLngLat(center);
     marker.addTo(map);
     store.set(`cluster:${group.first.id}`, { marker, el });
   }
@@ -556,6 +564,7 @@ export function WorldMap({
     let cancelled = false;
     let stopIntro: (() => void) | null = null;
     let introFallback = 0;
+    let introArm = 0;
     const observer = new ResizeObserver(() => map?.resize());
     observer.observe(container);
     // Силуэт глобуса на месте будущего шара: центр карты с отступами, радиус шара на стартовом зуме интро.
@@ -581,9 +590,10 @@ export function WorldMap({
         center: playIntro ? introStart.center : start.center,
         zoom: playIntro ? introStart.zoom : start.zoom,
         attributionControl: false,
-        // Интро: плитки мелкого масштаба с начала держатся в кэше и закрывают шар при отъезде, пока грузятся новые
-        // (иначе на широком экране шар на отъезде был пустым наполовину).
-        maxTileCacheZoomLevels: playIntro ? 12 : 5,
+        // Интро: плитки шара не выбрасываются, когда камера уходит к Владикавказу и возвращается,
+        // и не гаснут на время подгрузки. Иначе шар на отдалении на миг пустой.
+        maxTileCacheZoomLevels: playIntro ? 8 : 5,
+        ...(playIntro ? { maxTileCacheSize: 800, fadeDuration: 0 } : {}),
         dragRotate: false,
         pitchWithRotate: false,
         cooperativeGestures: !container.closest(".map-app"),
@@ -626,7 +636,8 @@ export function WorldMap({
       // Глобус и цвета Иронкарты сразу при разборе стиля, до плиток: иначе первые секунды виден белый шар positron.
       map.once("style.load", () => {
         if (!map) return;
-        if (introPhase === "waiting") map.setProjection({ type: "globe" });
+        // Не тип globe: тот между зумами 11 и 12 сам перетекает в плоскую карту и на эту секунду показывает обратную сторону.
+        if (introPhase === "waiting") map.setProjection({ type: "vertical-perspective" });
         try {
           applyIronkartaStyle(map);
         } catch (error) {
@@ -636,6 +647,10 @@ export function WorldMap({
         // Для проверок (e2e/glavnaya.mjs): какая проекция стоит после открытия.
         container.dataset["projection"] = introPhase === "waiting" ? "globe" : "mercator";
       });
+      if (playIntro)
+        map.once("render", () => {
+          if (!cancelled && introPhase === "waiting") container.classList.remove("is-waiting");
+        });
       try {
         // Во время интро маркеров нет: точки проявляет слой волны, кластеры ставятся один раз в конце.
         if (!playIntro) placeMarkers(map, maplibre, pointsRef.current, selectedRef.current, showPopupRef.current, onSelectRef.current, markersRef.current);
@@ -662,13 +677,18 @@ export function WorldMap({
         });
         if (playIntro && stats && introPhase === "waiting") {
           const current = map;
-          // Интро стартует, только когда плитки глобуса прогрузились (idle); до того виден силуэт глобуса.
           const begin = () => {
             if (introPhase !== "waiting" || cancelled) return;
             introPhase = "started";
             window.clearTimeout(introFallback);
             container.dataset["introTiles"] = "loaded";
             container.classList.remove("is-waiting");
+            // Шейдеры подписей компилируются, пока шар ещё стоит, а не в момент остановки камеры.
+            try {
+              warmShaders(current);
+            } catch {
+              /* Подписи дорисуются при первом приближении. */
+            }
             stopIntro = runIntro({
             map: current,
             container,
@@ -682,12 +702,19 @@ export function WorldMap({
             showMarkers: () => placeMarkers(current, maplibre, pointsRef.current, selectedRef.current, showPopupRef.current, onSelectRef.current, markersRef.current),
             onFinish: () => {
               introActive.current = false;
-              warmShaders(current);
             },
           });
           };
-          if (current.areTilesLoaded() && current.loaded()) begin();
-          else current.once("idle", begin);
+          // Поворот начинается, когда картинка шара уже на экране, но не позже секунды:
+          // эти плитки потом закрывают шар на отдалении.
+          const startIntro = () => {
+            window.clearTimeout(introArm);
+            current.off("idle", startIntro);
+            begin();
+          };
+          introArm = window.setTimeout(startIntro, 1000);
+          if (current.areTilesLoaded()) startIntro();
+          else current.once("idle", startIntro);
         }
         setReady(true);
       });
@@ -695,6 +722,7 @@ export function WorldMap({
     return () => {
       cancelled = true;
       window.clearTimeout(introFallback);
+      window.clearTimeout(introArm);
       stopIntro?.();
       observer.disconnect();
       setReady(false);

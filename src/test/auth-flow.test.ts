@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { destinationAfterLogin, googleDisplayName, loginRedirect, safeReturnPath } from '@/lib/auth-flow';
 describe('Возврат после Google-входа', () => {
   it('пустой профиль открывается для редактирования', () => { expect(destinationAfterLogin(null, '/stories')).toBe('/profile'); });
-  it('заполненный профиль возвращается на исходную страницу', () => { expect(destinationAfterLogin({display_name:'Олег'}, '/stories')).toBe('/stories'); });
+  it('заполненный профиль возвращается на исходную страницу', () => { expect(destinationAfterLogin({display_name:'Олег', family_name:'Суановы', country:'Россия', city:'Владикавказ'}, '/stories')).toBe('/stories'); });
   it('возврат не допускает внешнюю страницу', () => { expect(safeReturnPath('//example.org')).toBe('/'); expect(safeReturnPath('/\\example.org')).toBe('/'); });
   it('не возвращает на страницу входа', () => { expect(safeReturnPath('/auth?returnTo=/stories')).toBe('/'); });
   it('подставляет имя Google-аккаунта', () => { expect(googleDisplayName({full_name:' Олег Суанов '})).toBe('Олег Суанов'); });
@@ -12,7 +12,7 @@ describe('возврат после входа на ту страницу, от�
     expect(safeReturnPath('/my-line')).toBe('/my-line');
     expect(safeReturnPath('/surname/suanovy?tab=tree')).toBe('/surname/suanovy?tab=tree');
     expect(safeReturnPath('/profile')).toBe('/profile');
-    expect(destinationAfterLogin({ display_name: 'Олег' }, '/my-line')).toBe('/my-line');
+    expect(destinationAfterLogin({ display_name: 'Олег', family_name: 'Суановы', country: 'Россия', city: 'Владикавказ' }, '/my-line')).toBe('/my-line');
   });
   it('полная ссылка нашего сайта превращается в путь', () => {
     expect(safeReturnPath('https://www.ossetia.live/my-line')).toBe('/my-line');

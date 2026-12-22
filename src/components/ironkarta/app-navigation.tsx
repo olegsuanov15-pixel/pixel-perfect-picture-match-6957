@@ -14,11 +14,12 @@ import { Button } from '@/components/ui/button';
  * Красная цифра только когда есть новое. Открыли список — решения модерации просмотрены; точки гаснут после закрытия.
  */
 export function NotificationBell(){
-  const {user}=useParticipant();
+  const {user,ready}=useParticipant();
   const {data:inbox}=useQuery({...inboxQuery(),enabled:Boolean(user)});
   const {data:notes}=useQuery({...notificationsQuery(),enabled:Boolean(user)});
   const [seenAt,setSeenAt]=useState<string|null>(null);
   useEffect(()=>{if(user)setSeenAt(localStorage.getItem(bellSeenKey(user.id)));},[user?.id]);
+  if(!ready)return <Button size="icon" variant="ghost" className="notification-bell" aria-label="Уведомления" disabled><Bell/></Button>;
   if(!user)return <Button asChild size="icon" variant="ghost" className="notification-bell" aria-label="Уведомления"><Link to="/auth" search={{returnTo:'/messages'}}><Bell/></Link></Button>;
   const messages=newCount(inbox,user.id);
   const events=notes?.events??[];

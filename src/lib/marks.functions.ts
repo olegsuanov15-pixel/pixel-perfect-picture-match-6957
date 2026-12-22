@@ -1,42 +1,183 @@
 import {createServerFn} from '@tanstack/react-start';
-import {getRequestHeader,getRequestIP} from '@tanstack/react-start/server';
+import {getRequestIP} from '@tanstack/react-start/server';
 import {requireSupabaseAuth} from '@/integrations/supabase/auth-middleware';
-import {markSubmission,profileInput,reviewInput} from './marks-rules';
+import {claimLookup,markSubmission,profileInput,reviewInput} from './marks-rules';
 import {z} from 'zod';
 import {resolveCoordinates} from './coordinate-resolution';
-export const submitMark=createServerFn({method:'POST'}).inputValidator((v:unknown)=>markSubmission.parse(v)).handler(async({data})=>{
- if(data.website)throw new Error('Не удалось отправить заявку');
+import {familyNamePattern,MODERATION_STATUSES,moderationRange} from './moderation-page';
+import {familyKey} from './family-normalization';
+import {placeDecision,samePlace} from './mark-claim';
+import {canonicalCity,canonicalCountry} from './place-suggest';
+import {familyExists} from './support.functions';
+import {dayAgo,overDailyLimit,RELATIVE_MARKS_PER_DAY,requireCaptcha,requireConfirmedEmail} from './write-guard';
+import {allRows} from './all-rows';
+
+type ClaimDb={from:(table:'families'|'family_aliases'|'map_points')=>any;rpc:(fn:'resolve_family',args:{_name:string})=>PromiseLike<{data:string|null;error:{message:string}|null}>};
+
+/** Фамилия уже в каталоге. Новую здесь не создаём: вопрос «это вы?» не должен плодить фамилии. */
+async function existingFamilyId(db:ClaimDb,name:string){
+ const key=familyKey(name);if(!key)return null;
+ const alias=await db.from('family_aliases').select('family_id').eq('alias_key',key).limit(1).maybeSingle();
+ if(alias.data?.family_id)return alias.data.family_id as string;
+ const family=await db.from('families').select('id').eq('canonical_key',key).limit(1).maybeSingle();
+ return (family.data?.id as string|undefined)??null;
+}
+
+/** Одобренные отметки этой фамилии в этом месте, ещё не привязанные к аккаунту. Номера наружу не отдаём. */
+async function claimableMarks(db:ClaimDb,familyName:string,country:string,city:string){
+ const familyId=await existingFamilyId(db,familyName);if(!familyId)return [];
+ const rows=await allRows<{id:string;country:string;city:string|null;submitted_by:string|null}>((from,to)=>db.from('map_points').select('id,country,city,submitted_by').eq('family_id',familyId).is('user_id',null).eq('status','approved').eq('consent_to_publish',true).order('id').range(from,to));
+ if(rows.error)throw new Error('Не удалось проверить отметки');
+ return rows.data.filter(row=>samePlace(row.country,country)&&samePlace(row.city,city));
+}
+
+async function refuseIfBanned(userId:string){
  const {supabaseAdmin:db}=await import('@/integrations/supabase/client.server');
- const token=getRequestHeader('authorization')?.replace(/^Bearer /,'');let userId:string|null=null;
- if(token){const {data:user,error}=await db.auth.getUser(token);if(error||!user.user)throw new Error('Войдите повторно');userId=user.user.id;}
- const ip=getRequestIP({xForwardedFor:true})??'unknown';const raw=new TextEncoder().encode(`${process.env['LOVABLE_CRON_SECRET']}|${ip}|${userId??'guest'}`);const hash=await crypto.subtle.digest('SHA-256',raw);const bucket=Array.from(new Uint8Array(hash),v=>v.toString(16).padStart(2,'0')).join('');
+ const banned=await db.from('site_bans').select('user_id').eq('user_id',userId).maybeSingle();
+ if(banned.data)throw new Error('Аккаунт заблокирован. Напишите в поддержку, если хотите обжаловать.');
+}
+export const claimMark=createServerFn({method:'POST'}).middleware([requireSupabaseAuth]).inputValidator((v:unknown)=>claimLookup.parse(v)).handler(async({data,context})=>{
+ await refuseIfBanned(context.userId);
+ await requireConfirmedEmail(context.supabase);
+ const {supabaseAdmin:db}=await import('@/integrations/supabase/client.server');
+ const own=await db.from('map_points').select('id').eq('user_id',context.userId).neq('status','rejected').limit(1);
+ if(own.error)throw new Error('Не удалось проверить ваши отметки');
+ if(own.data?.length)throw new Error('Ваша точка уже создана. Если хотите поменять страну или город, это можно сделать в личном кабинете');
+ const marks=await claimableMarks(db as unknown as ClaimDb,data.familyName,data.country,data.city);
+ if(marks.length===0)throw new Error('Эта отметка уже сохранена за другим человеком или её нет');
+ if(marks.length>1)throw new Error('Таких отметок несколько. Сохранить одну за вами нельзя');
+ const saved=await db.from('map_points').update({user_id:context.userId}).eq('id',marks[0]!.id).is('user_id',null).select('id');
+ if(saved.error||!saved.data?.length)throw new Error('Эта отметка уже сохранена за другим человеком или её нет');
+ const {clearCatalogSnapshot}=await import('./catalog-snapshot');clearCatalogSnapshot();
+ return {claimed:true as const};
+});
+
+export const placeQuestion=createServerFn({method:'GET'}).middleware([requireSupabaseAuth]).handler(async({context})=>{
+ const {supabaseAdmin:db}=await import('@/integrations/supabase/client.server');
+ const own=await db.from('map_points').select('id').eq('user_id',context.userId).neq('status','rejected').limit(1);
+ if(own.error)throw new Error('Не удалось проверить ваши отметки');
+ if(own.data?.length)return {ask:false as const,familyName:'',country:'',city:''};
+ const profile=await context.supabase.from('profiles').select('family_name,country,city').eq('id',context.userId).maybeSingle();
+ const familyName=profile.data?.family_name?.trim()??'';
+ const country=profile.data?.country?.trim()??'';
+ const city=profile.data?.city?.trim()??'';
+ if(!familyName||!country||!city)return {ask:false as const,familyName:'',country:'',city:''};
+ const open=await claimableMarks(db as unknown as ClaimDb,familyName,country,city);
+ if(placeDecision(open.map(row=>({submittedBy:row.submitted_by})))!=='ask')return {ask:false as const,familyName:'',country:'',city:''};
+ return {ask:true as const,familyName,country,city};
+});
+
+export const declinePlace=createServerFn({method:'POST'}).middleware([requireSupabaseAuth]).handler(async({context})=>{
+ await refuseIfBanned(context.userId);
+ await requireConfirmedEmail(context.supabase);
+ const profile=await context.supabase.from('profiles').select('family_name,country,city').eq('id',context.userId).maybeSingle();
+ const familyName=profile.data?.family_name?.trim()??'';
+ const country=profile.data?.country?.trim()??'';
+ const city=profile.data?.city?.trim()??'';
+ if(!familyName||!country||!city)throw new Error('Сначала укажите фамилию, страну и город');
+ const {supabaseAdmin:db}=await import('@/integrations/supabase/client.server');
+ const placed=await placeSelfMark(db as unknown as ClaimDb,context.userId,familyName,country,city,'create');
+ if(placed!=='unchanged'){const {clearCatalogSnapshot}=await import('./catalog-snapshot');clearCatalogSnapshot();}
+ return {saved:true as const,placed};
+});
+
+export const submitMark=createServerFn({method:'POST'}).middleware([requireSupabaseAuth]).inputValidator((v:unknown)=>markSubmission.parse(v)).handler(async({data,context})=>{
+ if(data.website)throw new Error('Не удалось отправить заявку');
+ if(data.who!=='other')throw new Error('Своя точка появляется после регистрации. Родственника можно добавить отдельно');
+ await refuseIfBanned(context.userId);
+ await requireConfirmedEmail(context.supabase);
+ await requireCaptcha(data.captcha);
+ const {supabaseAdmin:db}=await import('@/integrations/supabase/client.server');
+ const recent=await (db as unknown as {from:(table:string)=>any}).from('map_points').select('id',{count:'exact',head:true}).eq('submitted_by',context.userId).gte('created_at',dayAgo());
+ if(recent.error)throw new Error('Не удалось проверить отметки');
+ if(overDailyLimit(recent.count??0,RELATIVE_MARKS_PER_DAY))throw new Error('За сутки можно добавить не больше пяти отметок.');
+ const review=await (db as unknown as {from:(table:string)=>any}).from('surname_reviews').select('status').eq('user_id',context.userId).maybeSingle();
+ if(review.data?.status==='pending'||review.data?.status==='rejected')throw new Error('Пока фамилия не принята, напишите в поддержку.');
+ if(data.familyName&&!(await familyExists(db as never,data.familyName)))throw new Error('Такой фамилии нет в списке. Напишите в поддержку.');
+ const ip=getRequestIP({xForwardedFor:true})??'unknown';const raw=new TextEncoder().encode(`${process.env['LOVABLE_CRON_SECRET']}|${ip}|${context.userId}`);const hash=await crypto.subtle.digest('SHA-256',raw);const bucket=Array.from(new Uint8Array(hash),v=>v.toString(16).padStart(2,'0')).join('');
  const slot=await db.rpc('claim_point_slot',{_bucket:bucket});if(slot.error||!slot.data)throw new Error('Подождите минуту перед следующей отправкой.');
  let familyId=data.familyId;
  if(data.familyName){const result=await db.rpc('resolve_family',{_name:data.familyName});if(result.error)throw new Error('Не удалось сохранить фамилию');familyId=result.data;}
  if(!familyId)throw new Error('Не удалось сохранить фамилию');
- const {data:point,error}=await db.from('map_points').insert({family_id:familyId,user_id:userId,country:data.country,city:data.city||null,status:'pending',consent_to_publish:true}).select('id,guest_delete_token').single();if(error||!point)throw new Error('Не удалось сохранить отметку');
- return {saved:true,id:point.id,deleteToken:userId?null:point.guest_delete_token};
+ const country=canonicalCountry(data.country);const city=canonicalCity(country,data.city);
+ const {data:point,error}=await db.from('map_points').insert({family_id:familyId,user_id:null,submitted_by:context.userId,country,city,status:'pending',consent_to_publish:true} as never).select('id').single();if(error||!point)throw new Error('Не удалось сохранить отметку');
+ return {saved:true as const,claim:false as const,count:0,id:point.id,deleteToken:null};
 });
 export const getParticipant=createServerFn({method:'GET'}).middleware([requireSupabaseAuth]).handler(async({context})=>{
  const [roles,profile,marks,consent]=await Promise.all([context.supabase.rpc('has_role',{_user_id:context.userId,_role:'admin'}),context.supabase.from('profiles').select('display_name,avatar_path,family_name,surname_form,country,city,about,show_on_map,allow_messages,email_notifications,processing_consent_at').eq('id',context.userId).maybeSingle(),context.supabase.from('map_points').select('id,country,city,status,moderation_note,families(name)').eq('user_id',context.userId).order('created_at',{ascending:false}),context.supabase.from('registration_consents').select('accepted_at').eq('user_id',context.userId).maybeSingle()]);
  if(roles.error||profile.error||marks.error)throw new Error('Не удалось загрузить профиль');let avatarUrl:string|null=null;
  if(profile.data?.avatar_path){const {data}=await context.supabase.storage.from('participant-avatars').createSignedUrl(profile.data.avatar_path,600);avatarUrl=data?.signedUrl??null;}
- return {userId:context.userId,profile:profile.data,avatarUrl,moderator:roles.data===true,marks:marks.data,consented:Boolean(consent.data)};
+ const review=await (context.supabase as unknown as {from:(table:string)=>any}).from('surname_reviews').select('surname,relation,relative_surname,explanation,status').eq('user_id',context.userId).maybeSingle();
+ const banned=await context.supabase.from('site_bans').select('user_id').eq('user_id',context.userId).maybeSingle();
+ return {userId:context.userId,profile:profile.data,avatarUrl,moderator:roles.data===true,marks:marks.data,consented:Boolean(consent.data),review:review.error?null:review.data,banned:Boolean(banned.data)};
 });
+async function placeSelfMark(db:ClaimDb,userId:string,familyName:string,country:string,city:string,force?:'create'){
+ country=canonicalCountry(country);city=canonicalCity(country,city);
+ const own=await db.from('map_points').select('id,country,city,status,latitude,longitude').eq('user_id',userId).neq('status','rejected').order('created_at',{ascending:false}).limit(1);
+ if(own.error)throw new Error('Не удалось проверить ваши отметки');
+ const current=own.data?.[0] as {id:string;country:string;city:string|null;status:string;latitude:number|null;longitude:number|null}|undefined;
+ const same=Boolean(current&&samePlace(current.country,country)&&samePlace(current.city,city));
+ if(current&&same&&current.status==='approved'&&current.latitude!=null&&current.longitude!=null)return 'unchanged' as const;
+ const {cityCoordinates}=await import('./map-points.server');
+ const resolved=await resolveCoordinates(country,()=>city?cityCoordinates(country,city):Promise.resolve(null));
+ const coords=resolved.coordinates??{latitude:null,longitude:null};
+ if(current){
+  const updated=await db.from('map_points').update({country,city:city||null,...coords,status:'approved',consent_to_publish:true}).eq('id',current.id).eq('user_id',userId).select('id');
+  if(updated.error||!updated.data?.length)throw new Error('Не удалось обновить точку на карте');
+  return same?'created' as const:'moved' as const;
+ }
+ if(force!=='create'){
+  const open=await claimableMarks(db,familyName,country,city);
+  const decision=placeDecision(open.map(row=>({submittedBy:row.submitted_by})));
+  if(decision==='ask')return 'ask' as const;
+  if(decision==='bind'){
+   const bound=await db.from('map_points').update({user_id:userId,country,city:city||null,...coords,status:'approved',consent_to_publish:true}).eq('id',open[0]!.id).is('user_id',null).select('id');
+   if(bound.data?.length)return 'claimed' as const;
+  }
+ }
+ const family=await db.rpc('resolve_family',{_name:familyName});
+ if(family.error||!family.data)throw new Error('Не удалось сохранить фамилию');
+ const inserted=await db.from('map_points').insert({family_id:family.data,user_id:userId,submitted_by:userId,country,city:city||null,status:'approved',consent_to_publish:true,...coords}).select('id');
+ if(inserted.error||!inserted.data?.length)throw new Error('Не удалось создать точку на карте');
+ return 'created' as const;
+}
 export const saveProfile=createServerFn({method:'POST'}).middleware([requireSupabaseAuth]).inputValidator((v:unknown)=>profileInput.parse(v)).handler(async({data,context})=>{
  if(data.avatarPath&&!data.avatarPath.startsWith(`${context.userId}/`))throw new Error('Недопустимое фото');
- const {error}=await context.supabase.from('profiles').upsert({id:context.userId,display_name:data.name,family_name:data.familyName,country:data.country,city:data.city,about:data.about,show_on_map:data.showOnMap,allow_messages:data.allowMessages,email_notifications:data.emailNotifications,avatar_path:data.avatarPath,surname_form:data.surnameForm,processing_consent_at:new Date().toISOString()});if(error)throw new Error('Не удалось сохранить профиль');
- await context.supabase.from('registration_consents').upsert({user_id:context.userId});return {saved:true};
+ await refuseIfBanned(context.userId);
+ await requireConfirmedEmail(context.supabase);
+ await requireCaptcha(data.captcha);
+ const {supabaseAdmin:gate}=await import('@/integrations/supabase/client.server');
+ if(!(await familyExists(gate as never,data.familyName)))throw new Error('Такой фамилии нет в списке. Заполните пояснение ниже.');
+ const country=canonicalCountry(data.country);const city=canonicalCity(country,data.city);
+ const {error}=await context.supabase.from('profiles').upsert({id:context.userId,display_name:data.name,family_name:data.familyName,country,city,about:data.about,show_on_map:data.showOnMap,allow_messages:data.allowMessages,email_notifications:data.emailNotifications,avatar_path:data.avatarPath,surname_form:data.surnameForm,processing_consent_at:new Date().toISOString()});if(error)throw new Error('Не удалось сохранить профиль');
+ await context.supabase.from('registration_consents').upsert({user_id:context.userId});
+ const {supabaseAdmin:db}=await import('@/integrations/supabase/client.server');
+ const placed=await placeSelfMark(db as unknown as ClaimDb,context.userId,data.familyName,country,city);
+ if(placed!=='unchanged'&&placed!=='ask'){const {clearCatalogSnapshot}=await import('./catalog-snapshot');clearCatalogSnapshot();}
+ return {saved:true,placed};
 });
-export const getModeration=createServerFn({method:'GET'}).middleware([requireSupabaseAuth]).handler(async({context})=>{
- const role=await context.supabase.rpc('has_role',{_user_id:context.userId,_role:'admin'});if(!role.data)return {allowed:false,marks:[]};
- const {supabaseAdmin:db}=await import('@/integrations/supabase/client.server');const {data,error}=await db.from('map_points').select('id,country,city,status,created_at,moderation_note,families(name)').order('created_at',{ascending:false});if(error)throw new Error('Не удалось загрузить очередь');return {allowed:true,marks:data};
+const moderationInput=z.object({status:z.enum(MODERATION_STATUSES).default('pending'),q:z.string().max(100).default(''),page:z.number().int().min(0).max(10_000).default(0)});
+export const getModeration=createServerFn({method:'GET'}).middleware([requireSupabaseAuth]).inputValidator((v:unknown)=>moderationInput.parse(v??{})).handler(async({data,context})=>{
+ const role=await context.supabase.rpc('has_role',{_user_id:context.userId,_role:'admin'});if(!role.data)return {allowed:false,marks:[],total:0,page:0};
+ const {supabaseAdmin:db}=await import('@/integrations/supabase/client.server');
+ const pattern=familyNamePattern(data.q);
+ const columns=pattern?'id,country,city,status,created_at,moderation_note,user_id,families!inner(name)':'id,country,city,status,created_at,moderation_note,user_id,families(name)';
+ const request=db.from('map_points').select(columns,{count:'exact'});
+ const filtered=data.status==='all'?request:request.eq('status',data.status);
+ const named=pattern?filtered.filter('families.name','match',pattern):filtered;
+ const {from,to}=moderationRange(data.page);
+ const {data:marks,error,count}=await named.order('created_at',{ascending:false}).order('id',{ascending:false}).range(from,to);
+ if(error)throw new Error('Не удалось загрузить очередь');
+ const ids=(marks??[]).map(mark=>mark.id);
+ const senders=ids.length?await (db as unknown as {from:(table:string)=>any}).from('map_points').select('id,submitted_by').in('id',ids):{data:[] as {id:string;submitted_by:string|null}[]};
+ const senderOf=new Map<string,string|null>((senders.data??[]).map((row:{id:string;submitted_by:string|null}):[string,string|null]=>[row.id,row.submitted_by]));
+ return {allowed:true,marks:(marks??[]).map(mark=>({...mark,accountId:(mark.user_id??senderOf.get(mark.id)??null) as string|null})),total:count??0,page:data.page};
 });
 export const reviewMark=createServerFn({method:'POST'}).middleware([requireSupabaseAuth]).inputValidator((v:unknown)=>reviewInput.parse(v)).handler(async({data,context})=>{
  const role=await context.supabase.rpc('has_role',{_user_id:context.userId,_role:'admin'});if(!role.data)throw new Error('Нет прав администратора');
  const {supabaseAdmin:db}=await import('@/integrations/supabase/client.server');const row=await db.from('map_points').select('country,city,status,consent_to_publish').eq('id',data.id).single();if(!row.data||row.data.status!=='pending')throw new Error('Заявка уже рассмотрена');
  let coords={latitude:null as number|null,longitude:null as number|null};let coordinateSource='none';if(data.decision==='approved'){if(!row.data.consent_to_publish)throw new Error('Нет согласия на показ');const {cityCoordinates}=await import('./map-points.server');const resolved=await resolveCoordinates(row.data.country,()=>row.data.city?cityCoordinates(row.data.country,row.data.city):Promise.resolve(null),data.coordinates);if(!resolved.coordinates)return {saved:false,manualRequired:true,coordinateSource:resolved.source};coords=resolved.coordinates;coordinateSource=resolved.source;}
- const {data:rows,error}=await db.from('map_points').update({status:data.decision,...coords,moderation_note:data.note||null,reviewed_at:new Date().toISOString(),reviewed_by:context.userId}).eq('id',data.id).eq('status','pending').select('id');if(error||!rows?.length)throw new Error('Решение не сохранено');return {saved:true,manualRequired:false,coordinateSource};
+ const {data:rows,error}=await db.from('map_points').update({status:data.decision,...coords,moderation_note:data.note||null,reviewed_at:new Date().toISOString(),reviewed_by:context.userId}).eq('id',data.id).eq('status','pending').select('id');if(error||!rows?.length)throw new Error('Решение не сохранено');const {clearCatalogSnapshot}=await import('./catalog-snapshot');clearCatalogSnapshot();return {saved:true,manualRequired:false,coordinateSource};
 });
 export const deleteAccount=createServerFn({method:'POST'}).middleware([requireSupabaseAuth]).handler(async({context})=>{
  const {supabaseAdmin:db}=await import('@/integrations/supabase/client.server');const files=await db.storage.from('participant-avatars').list(context.userId);if(files.data?.length){const removed=await db.storage.from('participant-avatars').remove(files.data.map(f=>`${context.userId}/${f.name}`));if(removed.error)throw new Error('Не удалось удалить фото');}
