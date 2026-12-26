@@ -36,9 +36,11 @@ for (const signed of [false, true]) {
     ok(pins > 0, `${tag}: карта с точками (${pins})`);
     await p.screenshot({ path: `${OUT}/${signed ? "in" : "guest"}-map-${w}.png` });
     // точка: кластер или пин открывает карточку
-    const pin = p.locator(".ik-pin").first();
-    if (await pin.count()) {
-      await pin.click({ force: true }).catch(() => {});
+    // Пин внутри экрана (не под панелями и не за краем): иначе клик уходит мимо.
+    const idx = await p.locator(".ik-pin").evaluateAll((els) => els.findIndex((el) => { const r = el.getBoundingClientRect(); const x = r.x + r.width / 2, y = r.y + r.height / 2; const top = document.elementFromPoint(x, y); return r.width > 0 && x > 0 && y > 0 && x < innerWidth && y < innerHeight && (top === el || el.contains(top)); }));
+    const pin = p.locator(".ik-pin").nth(Math.max(idx, 0));
+    if (idx >= 0) {
+      await pin.click().catch(() => {});
       await p.waitForTimeout(1200);
       const card = await p.locator(".selected-point-row").first().isVisible().catch(() => false);
       ok(card, `${tag}: точка открывается`);
@@ -77,13 +79,15 @@ for (const signed of [false, true]) {
       if (await add.count()) {
         await add.click();
         await p.waitForTimeout(800);
-        const fields = await p.locator(".point-dialog input, .point-dialog select").count();
-        ok(fields >= 2, `${tag}: форма точки гостя открылась (полей ${fields}, не отправлялась)`);
+        // С 22.12 гость точку не ставит: в окне «зарегистрируйтесь» и кнопки «Зарегистрироваться» и «Войти».
+        const reg = await p.locator('.point-dialog a[href^="/register"]').count();
+        const login = await p.locator('.point-dialog a[href^="/auth"]').count();
+        ok(reg > 0 && login > 0, `${tag}: окно точки гостя: «Зарегистрироваться» и «Войти» (не отправлялось)`);
         await p.screenshot({ path: `${OUT}/guest-point-form-${w}.png` });
       } else ok(false, `${tag}: нет кнопки «Добавить свою точку»`);
       // Уход с карты в конце интро (4–6 с): отложенные шаги интро не должны трогать убранную карту.
       for (const wait of [4000, 5000, 6000]) {
-        await p.goto(`${BASE}/`, { waitUntil: "networkidle" });
+        await p.goto(`${BASE}/`, { waitUntil: "load" });
         await p.waitForTimeout(wait);
         await p.locator('a[href="/catalog"]:visible').first().click();
         await p.waitForURL((u) => u.pathname === "/catalog");
