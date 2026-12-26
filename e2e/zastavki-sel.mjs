@@ -45,7 +45,10 @@ for (const [width, height] of [[1440, 900], [390, 844]]) {
     if (!(await link.isVisible().catch(() => false))) { ok(false, `${width}: ${v.name}: в карточке села нет ссылки на страницу`); continue; }
     await link.click();
     await p.waitForURL(/\/village\//, { timeout: 15000 }).catch(() => {});
-    await p.waitForLoadState("networkidle"); await p.waitForTimeout(800);
+    await p.waitForLoadState("networkidle");
+    // Страница села после перехода с карты рисуется не сразу: ждём саму заставку, а не фиксированную паузу.
+    await p.waitForSelector(".landscape-hero img", { timeout: 15000 }).catch(() => {});
+    await p.waitForTimeout(300);
     const img = await p.evaluate(() => {
       const i = document.querySelector(".landscape-hero img");
       if (!i) return null;

@@ -50,7 +50,8 @@ for (const signed of [false, true]) {
     // Каталог
     await p.locator('a[href="/catalog"]:visible').first().click();
     await p.waitForURL((u) => u.pathname === "/catalog");
-    await p.waitForTimeout(800);
+    // Каталог дорисовывается после перехода: ждём строки, а не фиксированную паузу.
+    await p.waitForFunction(() => document.querySelectorAll(".app-list-row").length > 50, null, { timeout: 15000 }).catch(() => {});
     ok((await p.locator(".app-list-row").count()) > 50, `${tag}: каталог`);
     await p.locator(".app-list-row").nth(3).click();
     await p.waitForURL((u) => u.pathname.startsWith("/surname/"));
@@ -101,3 +102,4 @@ for (const signed of [false, true]) {
 }
 await b.close();
 console.log(fails ? `Не прошло: ${fails}` : "Всё прошло");
+process.exit(fails ? 1 : 0);
