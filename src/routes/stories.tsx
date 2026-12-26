@@ -20,7 +20,7 @@ export const Route = createFileRoute("/stories")({
   validateSearch: (search: Record<string, unknown>): { tab?: StoryTab } => ({
     tab: search["tab"] === "families" || search["tab"] === "archive" ? search["tab"] : "feed",
   }),
-  loader: ({ context }) => context.queryClient.ensureQueryData(catalogQuery()),
+  loader: ({ context }) => context.queryClient.ensureQueryData(catalogQuery("", "stories")),
   head: () => pageHead("Истории фамилий", "Опубликованные предания и документы об осетинских фамилиях."),
   component: Stories,
   errorComponent: DataError,
@@ -28,7 +28,7 @@ export const Route = createFileRoute("/stories")({
 });
 
 function Stories() {
-  const { data } = useSuspenseQuery(catalogQuery());
+  const { data } = useSuspenseQuery(catalogQuery("", "stories"));
   const { tab = "feed" } = Route.useSearch();
   const navigate = Route.useNavigate();
   const [familyId, setFamilyId] = useState("");

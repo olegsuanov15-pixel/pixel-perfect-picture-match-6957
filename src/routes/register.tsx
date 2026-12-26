@@ -1,4 +1,4 @@
-import { createFileRoute, Link } from '@tanstack/react-router';
+import { createFileRoute, Link, useNavigate } from '@tanstack/react-router';
 import { useState, type FormEvent } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import { Button } from '@/components/ui/button';
@@ -12,7 +12,8 @@ export const Route = createFileRoute('/register')({
 });
 function Register() {
   const { returnTo } = Route.useSearch();
-  const social = useSocialLogin(returnTo ?? '/');
+  const navigate = useNavigate();
+  const social = useSocialLogin(returnTo ?? '/profile');
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
   async function submit(e: FormEvent<HTMLFormElement>) {
@@ -20,11 +21,14 @@ function Register() {
     try {
       const f = new FormData(e.currentTarget);
       const { data, error } = await supabase.auth.signUp({ email: String(f.get('email')), password: String(f.get('password')), options: { emailRedirectTo: window.location.origin, data: { processing_consent: true } } });
-      setMessage(error ? 'Регистрация не удалась. Проверьте email и пароль и попробуйте позже.' : data.session ? 'Аккаунт создан.' : 'Проверьте почту и подтвердите регистрацию.');
+      if (error) { setMessage('Регистрация не удалась. Проверьте email и пароль и попробуйте позже.'); return; }
+      if (data.session) { await navigate({ to: '/profile', replace: true }); return; }
+      setMessage('Проверьте почту и подтвердите регистрацию. Затем укажите фамилию, страну и город: точка появится на карте.');
     } catch { setMessage('Регистрация не удалась. Попробуйте ещё раз.'); }
     finally { setBusy(false); }
   }
   return <main className="page-main"><section className="prose-page max-w-md"><h1>Регистрация</h1>
+    <p>Точку на карте можно поставить только после регистрации. Затем нужны фамилия, страна и город: сайт сам поставит точку и сообщит об этом.</p>
     <GoogleButton busy={busy || social.busy} onClick={() => void social.signIn()} />
     <AuthDivider />
     <form onSubmit={submit}><label className="field"><span>Email</span><input name="email" type="email" required autoComplete="email" /></label><label className="field"><span>Пароль · не менее 8 символов</span><input name="password" type="password" minLength={8} required autoComplete="new-password" /></label><label className="consent"><input type="checkbox" required /><span>Согласен на обработку данных по <Link to="/privacy" className="underline">политике конфиденциальности</Link></span></label><Button disabled={busy || social.busy} type="submit">{busy ? 'Создаём аккаунт…' : 'Зарегистрироваться'}</Button></form>

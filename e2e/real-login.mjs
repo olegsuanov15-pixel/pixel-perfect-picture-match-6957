@@ -63,7 +63,7 @@ async function rest(token, path, init = {}) {
   return { status: response.status, body: text ? JSON.parse(text) : null };
 }
 
-const PROFILE_FIELDS = "display_name,family_name,show_on_map,allow_messages,email_notifications";
+const PROFILE_FIELDS = "display_name,family_name,country,city,show_on_map,allow_messages,email_notifications";
 const LINE_FIELDS =
   "generation,given_name,patronymic,birth_year,death_year,is_living,place,note,evidence_kind,evidence_url";
 
@@ -117,16 +117,19 @@ try {
   snapshot = { profile: profile.body?.[0], lines: lines.body ?? [] };
   log(`исходно: фамилия «${snapshot.profile?.family_name ?? ""}», поколений в линии ${snapshot.lines.length}`);
 
-  // Для проверки нужен профиль с фамилией; без неё вход уводит в заполнение профиля.
-  if (snapshot.profile?.family_name !== FAMILY.name || !snapshot.profile?.display_name) {
+  // Для проверки нужен заполненный профиль: фамилия, страна и город (с 22.12 без них вход уводит в заполнение профиля).
+  // PATCH через REST точку на карте не ставит; в конце профиль возвращается как был.
+  if (snapshot.profile?.family_name !== FAMILY.name || !snapshot.profile?.display_name || !snapshot.profile?.country || !snapshot.profile?.city) {
     const patch = await rest(userToken, `profiles?id=eq.${userId}`, {
       method: "PATCH",
       body: JSON.stringify({
         family_name: FAMILY.name,
         display_name: snapshot.profile?.display_name || "Тест",
+        country: snapshot.profile?.country || "Россия",
+        city: snapshot.profile?.city || "Владикавказ",
       }),
     });
-    check("профиль на время проверки: фамилия Суановы", patch.status === 200, `HTTP ${patch.status}`);
+    check("профиль на время проверки: фамилия Суановы, страна и город", patch.status === 200, `HTTP ${patch.status}`);
   }
   if (snapshot.lines.length) await rest(userToken, `user_lineage_people?owner_id=eq.${userId}`, { method: "DELETE" });
 

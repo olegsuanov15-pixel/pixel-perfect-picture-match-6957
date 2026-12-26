@@ -30,6 +30,16 @@ export const getReports = createServerFn({method:'GET'}).middleware([requireSupa
  const reports=await context.supabase.from('conversation_reports').select('id,conversation_id,reporter_id,reason,details,status,created_at,message_id').order('created_at',{ascending:false});if(reports.error)throw new Error('Не удалось загрузить жалобы');
  return Promise.all(reports.data.map(async report=>{const messages=await context.supabase.from('messages').select('id,sender_id,body,created_at').eq('conversation_id',report.conversation_id).order('created_at');if(messages.error)throw new Error('Не удалось загрузить переписку');return {...report,messages:messages.data};}));
 });
-export const reviewReport = createServerFn({method:'POST'}).middleware([requireSupabaseAuth]).inputValidator((v:unknown)=>z.object({id,ban:z.boolean()}).parse(v)).handler(async({data,context})=>{const r=await context.supabase.rpc('review_conversation_report',{_report:data.id,_ban:data.ban});if(r.error)throw new Error(r.error.message);return {saved:true};});
+export const reviewReport = createServerFn({method:'POST'}).middleware([requireSupabaseAuth]).inputValidator((v:unknown)=>z.object({id,ban:z.boolean()}).parse(v)).handler(async({data,context})=>{
+ if(data.ban){
+  const {supabaseAdmin:db}=await import('@/integrations/supabase/client.server');
+  const report=await db.from('conversation_reports').select('conversation_id,reporter_id').eq('id',data.id).maybeSingle();
+  const conversation=report.data?await db.from('conversations').select('initiator_id,recipient_id').eq('id',report.data.conversation_id).maybeSingle():{data:null};
+  const target=conversation.data&&report.data?(conversation.data.initiator_id===report.data.reporter_id?conversation.data.recipient_id:conversation.data.initiator_id):null;
+  if(!target)throw new Error('Жалоба не найдена');
+  const {eraseAndBan}=await import('./support.functions');
+  await eraseAndBan(db as never,target,context.userId);
+ }
+ const r=await context.supabase.rpc('review_conversation_report',{_report:data.id,_ban:false});if(r.error)throw new Error(r.error.message);return {saved:true};});
 export const getMessageContacts = createServerFn({method:'POST'}).middleware([requireSupabaseAuth]).inputValidator((v:unknown)=>z.object({points:z.array(id).max(100)}).parse(v)).handler(async({data,context})=>{const r=await context.supabase.rpc('message_contacts',{_points:data.points});if(r.error)throw new Error('Не удалось загрузить участников');return r.data;});
 export const touchActivity = createServerFn({method:'POST'}).middleware([requireSupabaseAuth]).handler(async({context})=>{await context.supabase.rpc('touch_participant_activity');return {saved:true};});

@@ -23,10 +23,6 @@ const ROTATE_MS = 700;
 const FLY_IN_MS = 1200;
 const PAUSE_MS = 300;
 const FLY_OUT_MS = 1400;
-/** Доля отъезда, после которой глобус начинает перетекать в плоскую карту. */
-const FLATTEN_FROM = 0.55;
-/** Доля отъезда, когда камера почти остановилась и начинается волна. */
-const WAVE_FROM = 0.72;
 const WAVE_MS = 900;
 const BANDS = 16;
 const BAND_FADE_MS = 400;
@@ -88,11 +84,10 @@ export function waveBands(points: IntroPoint[], bands = BANDS) {
 }
 
 /*
- * Переход глобус → плоская карта в конце отъезда. Публичный setProjection пересоздаёт проекцию и перезагружает все
- * плитки (карта пустеет посреди полёта), поэтому у уже созданной проекции глобуса меняем выражение по зуму:
- * на итоговом зуме — плоская карта, на span выше — ещё глобус. Зум при отъезде меняется монотонно, так что
- * глобус перетекает в плоскую карту ровно на последнем отрезке пути. Если внутренности MapLibre окажутся другими,
- * функция вернёт false: интро останется глобусом, а плоская карта поставится в конце.
+ * Переход глобус → плоская карта, когда камера уже стоит. Публичный setProjection пересоздаёт проекцию и
+ * перезагружает все плитки (шар пустеет), поэтому у уже созданной проекции меняем выражение по зуму:
+ * на итоговом зуме — плоская карта, чуть выше — ещё глобус. Если внутренности MapLibre окажутся другими,
+ * функция вернёт false: плоская карта поставится обычным путём уже после дуг.
  */
 type ProjectionInternals = {
   setProjection: (projection: { type: unknown }) => void;
@@ -100,15 +95,35 @@ type ProjectionInternals = {
   recalculate: (parameters: unknown) => void;
   transitionState: number;
 };
-export function flattenTowards(map: MapLibreMap, finalZoom: number, span: number) {
-  const projection = (map as unknown as { style?: { projection?: Partial<ProjectionInternals> } }).style?.projection;
+function projectionOf(map: MapLibreMap) {
+  return (map as unknown as { style?: { projection?: Partial<ProjectionInternals> } }).style?.projection;
+}
+
+function applyProjection(map: MapLibreMap, type: unknown) {
+  const projection = projectionOf(map);
   if (!projection || typeof projection.setProjection !== "function" || typeof projection.updateTransitions !== "function" || typeof projection.recalculate !== "function") return false;
+  projection.setProjection({ type });
+  const parameters = { zoom: map.getZoom(), now: performance.now(), transition: { duration: 0, delay: 0 } };
+  projection.updateTransitions(parameters);
+  projection.recalculate(parameters);
+  // У mercator transitionState равен 0, у полного шара — 1. Любое значение между ними
+  // на секунду рисует обратную сторону: обрезка шара в этот миг выключена.
+  const state = projection.transitionState;
+  return state === 0 || state === 1;
+}
+
+export function flattenTowards(map: MapLibreMap, finalZoom: number, span: number) {
   try {
-    projection.setProjection({ type: ["interpolate", ["linear"], ["zoom"], finalZoom, "mercator", finalZoom + Math.max(0.2, span), "vertical-perspective"] });
-    const parameters = { zoom: map.getZoom(), now: performance.now(), transition: { duration: 0, delay: 0 } };
-    projection.updateTransitions(parameters);
-    projection.recalculate(parameters);
-    return projection.transitionState === 1;
+    return applyProjection(map, ["interpolate", ["linear"], ["zoom"], finalZoom, "mercator", finalZoom + Math.max(0.2, span), "vertical-perspective"]);
+  } catch {
+    return false;
+  }
+}
+
+/** Закрепляет плоскую карту без публичного setProjection: тот перезагружает все плитки и на миг оставляет шар пустым. */
+function lockMercator(map: MapLibreMap) {
+  try {
+    return applyProjection(map, "mercator");
   } catch {
     return false;
   }
@@ -201,6 +216,7 @@ export function runIntro({
         paint: {
           "circle-color": FLAG.red,
           "circle-radius": 1.5,
+          "circle-pitch-alignment": "map",
           "circle-opacity": 0,
           "circle-stroke-color": paper,
           "circle-stroke-width": 1.5,
@@ -214,7 +230,7 @@ export function runIntro({
   let arcs: ArcSet | null = null;
   let comets: Comets | null = null;
   const countries = countryArcs(points);
-  const ARC_GROUPS = 10;
+  const ARC_GROUPS = 4;
   const ARC_MS = 700;
   const startArcs = () => {
     const origin = { longitude: VLADIKAVKAZ[0], latitude: VLADIKAVKAZ[1] };
@@ -229,6 +245,7 @@ export function runIntro({
         duration: ARC_MS,
         stagger: (WAVE_MS - ARC_MS) / (ARC_GROUPS - 1),
         groups: ARC_GROUPS,
+        segments: 24,
         before: layerId(0),
         autostart: false,
         hiddenUntilStart: true,
@@ -311,7 +328,7 @@ export function runIntro({
       if (flat) return;
       flat = true;
       try {
-        map.setProjection({ type: "mercator" });
+        if (!lockMercator(map)) map.setProjection({ type: "mercator" });
         onFlat?.();
       } catch {
         /* Карту успели убрать со страницы. */
@@ -322,7 +339,6 @@ export function runIntro({
       if (revealed) return;
       revealed = true;
       map.off("movestart", onMove);
-      showMarkers();
       container.classList.add("is-revealing");
       container.classList.remove("is-intro");
       fadeWave(HANDOFF_MS);
@@ -338,8 +354,7 @@ export function runIntro({
           }
         }, HANDOFF_MS + 100),
       );
-      // Обычная mercator — после того, как дуги убраны: смена проекции перенарезает все источники, и дуги дали бы
-      // тяжёлый кадр. Глобус к этому моменту уже полностью плоский, на глаз смена не видна.
+      // Плоская карта закрепляется, когда дуги уже убраны: пока они на экране, смена проекции перенарезает их плитки.
       timers.push(
         window.setTimeout(() => {
           fading?.remove();
@@ -399,9 +414,8 @@ export function runIntro({
 
   performance.mark("ik-intro-start");
   void (async () => {
-    addWaveLayers();
-    startArcs();
-    // 1. Глобус медленно поворачивается к Кавказу.
+    // 1. Глобус медленно поворачивается к Кавказу. Точки не создаём, пока шар летит:
+    // на смеси проекций MapLibre секунду рисует отметки с обратной стороны.
     map.easeTo({ center: [introStart.center[0] + 22, introStart.center[1] + 8], zoom: introStart.zoom, duration: ROTATE_MS, easing: easeInOutSine, essential: true });
     await moved();
     if (done) return;
@@ -409,33 +423,34 @@ export function runIntro({
     map.flyTo({ center: VLADIKAVKAZ, zoom: 6, duration: FLY_IN_MS, curve: 1.25, easing: easeInOutSine, essential: true });
     await moved();
     if (done) return;
-    // 3. Пауза, точка спокойно пульсирует один раз.
+    // 3. Короткая пауза, точка пульсирует один раз. Подробные плитки Осетии догружаются на отъезде:
+    // ждать их здесь значит остановить шар посреди ролика.
     showOrigin();
-    // Пауза держится, пока прогружаются подробные плитки Осетии, но не дольше чем на 0,7 с сверх обычной.
-    const tilesHere = new Promise<void>((resolve) => (map.areTilesLoaded() ? resolve() : map.once("idle", () => resolve())));
-    await Promise.race([Promise.all([wait(PAUSE_MS), tilesHere]), wait(PAUSE_MS + 700)]);
+    await wait(PAUSE_MS);
     if (done) return;
-    // 4. Отъезд к обычному виду главной; в конце глобус перетекает в плоскую карту, волна стартует, когда камера почти встала.
+    // 4. Отъезд. Проекцию по дороге не мешаем: смесь шара и плоской карты на секунду показывает обратную сторону.
+    // Плоской карта становится уже стоя, и только потом появляются отметки.
     performance.mark("ik-intro-flyout");
     const end = finalView();
-    // Глобус начинает выпрямляться с доли FLATTEN_FROM отъезда (по зуму, с учётом easing).
-    const startZoom = map.getZoom();
-    flattenTowards(map, end.zoom, (startZoom - end.zoom) * (1 - easeInOutSine(FLATTEN_FROM)));
     const landed = moved();
     map.easeTo({ center: end.center, zoom: end.zoom, padding: end.padding, duration: FLY_OUT_MS, easing: easeInOutSine, essential: true });
-    timers.push(
-      window.setTimeout(() => {
-        if (done) return;
-        performance.mark("ik-intro-wave");
-        startWave();
-        countUp(WAVE_MS);
-      }, FLY_OUT_MS * WAVE_FROM),
-    );
     await landed;
     if (done) return;
     performance.mark("ik-intro-landed");
-    // Волна заканчивается примерно через 0,8 с после остановки камеры; затем кластеры сменяют точки волны.
-    await wait(FLY_OUT_MS * WAVE_FROM + WAVE_MS - FLY_OUT_MS);
+    const tilesBack = map.areTilesLoaded() ? Promise.resolve() : new Promise<void>((resolve) => map.once("idle", () => resolve()));
+    await Promise.race([tilesBack, wait(300)]);
+    if (done) return;
+    if (!lockMercator(map)) map.setProjection({ type: "mercator" });
+    onFlat?.();
+    addWaveLayers();
+    startArcs();
+    showMarkers();
+    await wait(40);
+    if (done) return;
+    performance.mark("ik-intro-wave");
+    startWave();
+    countUp(WAVE_MS);
+    await wait(WAVE_MS);
     if (done) return;
     performance.mark("ik-intro-end");
     finish(false);

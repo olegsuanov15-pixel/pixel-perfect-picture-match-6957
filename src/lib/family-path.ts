@@ -38,7 +38,7 @@ export type FamilyPath = {
 
 export const VLADIKAVKAZ: PathPlace = { latitude: 43.02, longitude: 44.68 };
 
-type Mark = { country: string; city: string | null; latitude: number | null; longitude: number | null };
+type Mark = { country: string; city: string | null; latitude: number | null; longitude: number | null; weight?: number };
 
 export function familyPath(
   family: { name: string; slug: string },
@@ -64,9 +64,10 @@ export function familyPath(
     if (mark.latitude == null || mark.longitude == null) continue;
     const place = { latitude: mark.latitude, longitude: mark.longitude };
     if (near(place, origin)) continue;
+    const weight = mark.weight ?? 1;
     const same = destinations.find((item) => near(item, place));
-    if (same) same.weight += 1;
-    else destinations.push({ ...place, weight: 1 });
+    if (same) same.weight += weight;
+    else destinations.push({ ...place, weight });
   }
   const cities = new Set(marks.filter((mark) => mark.city?.trim()).map((mark) => `${placeKey(mark.country)}|${placeKey(mark.city ?? "")}`)).size;
   const countries = new Set(marks.map((mark) => placeKey(mark.country))).size;

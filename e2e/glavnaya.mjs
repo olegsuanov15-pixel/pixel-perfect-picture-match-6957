@@ -53,7 +53,8 @@ for (const width of [1440, 390]) {
     p.on("requestfailed", (r) => { if (tileUrl.test(r.url()) && !/ERR_ABORTED/.test(r.failure()?.errorText ?? "")) badTiles.push(r.url().split("/").slice(-3).join("/")); });
     p.on("response", (r) => { if (tileUrl.test(r.url()) && r.status() >= 400) badTiles.push(`${r.status()} ${r.url().split("/").slice(-3).join("/")}`); });
     await p.goto(`${base}/`, { waitUntil: "domcontentloaded" });
-    const bg = await p.locator(MAP).evaluate((el) => getComputedStyle(el).backgroundImage);
+    // Силуэт рисуется фоном карты или её слоем ::before (rabota-2212: шар с бликом и медленным поворотом).
+    const bg = await p.locator(MAP).evaluate((el) => getComputedStyle(el).backgroundImage + " " + getComputedStyle(el, "::before").backgroundImage);
     ok(/radial-gradient/.test(bg), `${width}, ${visit}: пока грузится, силуэт глобуса в цветах карты`);
     if (shots && visit === "первый визит") await p.screenshot({ path: `${shots}/glavnaya-srazu-${width}.png` });
     await p.waitForSelector(`${MAP}[data-intro-tiles]`, { timeout: 25000 }).catch(() => {});

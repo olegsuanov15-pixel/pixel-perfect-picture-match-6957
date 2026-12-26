@@ -19,6 +19,7 @@ import { loginRedirect } from "@/lib/auth-flow";
 
 import appCss from "../styles.css?url";
 import { SiteHeader, SiteFooter,BottomNavigation } from "@/components/ironkarta/site-shell";
+import { PlaceQuestion } from "@/components/ironkarta/place-question";
 import panorama from "@/assets/caucasus-panorama.webp";
 import { reportLovableError } from "../lib/lovable-error-reporting";
 import { installChunkReload, isChunkLoadError, STALE_ASSET_GUARD_SCRIPT } from "@/lib/chunk-reload";
@@ -192,6 +193,7 @@ function RootComponent() {
           height={640}
         />
         <SiteHeader />
+        <PlaceQuestion />
         <Outlet />
         <SiteFooter />
         <BottomNavigation />

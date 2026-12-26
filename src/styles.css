@@ -381,6 +381,21 @@ h1 {
   aspect-ratio: 1.67;
   isolation: isolate;
 }
+.ik-pin .pin-count {
+  position: absolute;
+  top: -7px;
+  right: -10px;
+  min-width: 16px;
+  padding: 0 4px;
+  border-radius: 999px;
+  background: var(--ik-paper, #fbf6ee);
+  color: var(--ik-mark, #c8102e);
+  border: 1px solid var(--ik-mark, #c8102e);
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 14px;
+  text-align: center;
+}
 .ik-pin {
   position: relative;
   width: 14px;
@@ -862,6 +877,40 @@ h1 {
 .field select:focus {
   border-color: var(--primary);
   box-shadow: 0 0 0 2px var(--secondary);
+}
+.place-field {
+  position: relative;
+}
+.place-suggest {
+  position: absolute;
+  z-index: 5;
+  left: 0;
+  right: 0;
+  top: calc(100% - 10px);
+  margin: 0;
+  padding: 4px;
+  list-style: none;
+  background: var(--background);
+  border: 1px solid var(--input);
+  border-radius: 5px;
+  max-height: 220px;
+  overflow: auto;
+}
+.place-suggest button {
+  display: block;
+  width: 100%;
+  text-align: left;
+  padding: 7px 8px;
+  border: 0;
+  background: transparent;
+  font: inherit;
+  font-size: 12px;
+  color: var(--foreground);
+  cursor: pointer;
+}
+.place-suggest button:hover,
+.place-suggest button:focus {
+  background: var(--secondary);
 }
 .consent {
   display: flex;
@@ -1605,6 +1654,9 @@ h1 {
 .sheet-statistics-line svg { width: 13px; height: 13px; color: var(--primary); }
 .sheet-add { height: 44px; font-size: 14px; }
 .selected-point-row { display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 5px; align-items: start; }
+.city-point strong { display: block; font-size: 20px; line-height: 1.2; }
+.city-point small { display: flex; align-items: center; gap: 4px; margin-top: 4px; font-size: 12px; color: var(--muted-foreground); }
+.city-point small svg { width: 13px; height: 13px; flex: none; }
 .selected-point-link { display: grid; grid-template-columns: minmax(0,1fr) auto; align-items: center; gap: 10px; }
 .selected-point-link strong { display: block; font-size: 20px; }
 .selected-point-link small { display: flex; align-items: center; gap: 4px; font-size: 12px; color: var(--muted-foreground); margin-top: 4px; }
@@ -2152,6 +2204,12 @@ button.rodo-teaser:focus-visible { outline: 2px solid #8E2A25; outline-offset: 3
 .surname-form { border: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px 20px; }
 .surname-form legend { font-size: 14px; font-weight: 600; margin-bottom: 6px; padding: 0; }
 .surname-form label { display: flex; align-items: center; gap: 8px; min-height: 44px; cursor: pointer; }
+.surname-review { border: 0; padding: 0; margin: 0 0 16px; }
+.surname-review legend { font-size: 14px; font-weight: 600; margin-bottom: 6px; padding: 0; }
+.surname-review p { margin: 0 0 12px; font-size: 13px; line-height: 1.5; color: var(--muted-foreground); }
+.surname-review-choice { display: flex; align-items: flex-start; gap: 10px; margin: 0 0 10px; cursor: pointer; }
+.surname-review-choice input { width: 16px; height: 16px; margin: 3px 0 0; flex-shrink: 0; accent-color: var(--primary); }
+.surname-review-choice span { display: inline; margin: 0; font-size: 14px; font-weight: 500; line-height: 1.4; }
 
 /* «Сообщения» по макету docs/design/soobshcheniya-maket*.html */
 .msg-page { font-family: Manrope, system-ui, sans-serif; color: #1F1D1A; max-width: 1240px; }
@@ -2306,9 +2364,32 @@ button.rodo-teaser:focus-visible { outline: 2px solid #8E2A25; outline-offset: 3
    Во время интро фон за шаром светлый, чтобы край глобуса был виден, а не сливался с цветом моря. */
 .map-app > .world-map:not(.is-styled),
 .map-app > .world-map.is-waiting {
+  background: #f4eddf;
+}
+.map-app > .world-map:not(.is-styled)::before,
+.map-app > .world-map.is-waiting::before {
+  content: "";
+  position: absolute;
+  left: var(--ik-globe-x, 50%);
+  top: var(--ik-globe-y, 50%);
+  width: calc(var(--ik-globe-r, 187px) * 2);
+  height: calc(var(--ik-globe-r, 187px) * 2);
+  margin-left: calc(var(--ik-globe-r, 187px) * -1);
+  margin-top: calc(var(--ik-globe-r, 187px) * -1);
+  border-radius: 50%;
   background:
-    radial-gradient(circle var(--ik-globe-r, 187px) at var(--ik-globe-x, 50%) var(--ik-globe-y, 50%), #b9c6cc 0 calc(100% - 1px), rgba(123, 104, 80, 0.35) calc(100% - 1px) 100%, transparent 100%),
-    #f4eddf;
+    radial-gradient(circle at 32% 32%, rgba(255, 255, 255, 0.55), transparent 28%),
+    radial-gradient(circle at 70% 62%, rgba(90, 122, 132, 0.28), transparent 46%),
+    #b9c6cc;
+  box-shadow: 0 0 0 1px rgba(123, 104, 80, 0.35);
+  animation: ik-globe-turn 14s linear infinite;
+  pointer-events: none;
+  z-index: 2;
+}
+@keyframes ik-globe-turn { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) {
+  .map-app > .world-map:not(.is-styled)::before,
+  .map-app > .world-map.is-waiting::before { animation: none; }
 }
 .map-app > .world-map.is-intro:not(.is-waiting) { background: #f4eddf; }
 .map-app > .world-map:not(.is-styled) .maplibregl-canvas,

@@ -4,9 +4,11 @@
  */
 export async function allRows<T>(
   page: (from: number, to: number) => PromiseLike<{ data: T[] | null; error: { message: string } | null }>,
+  maxRows = Number.POSITIVE_INFINITY,
 ): Promise<{ data: T[]; error: { message: string } | null }> {
   const rows: T[] = [];
   for (let from = 0; ; from += 1000) {
+    if (from >= maxRows) return { data: rows, error: { message: "Слишком много строк" } };
     const response = await page(from, from + 999);
     if (response.error) return { data: rows, error: response.error };
     rows.push(...(response.data ?? []));

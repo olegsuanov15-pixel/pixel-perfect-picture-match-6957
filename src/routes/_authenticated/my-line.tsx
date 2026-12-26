@@ -7,6 +7,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import { useParticipant } from "@/hooks/use-participant";
+import { participantQuery } from "@/lib/participant-query";
 import { pageHead } from "@/data/demo";
 import { LandscapeHero } from "@/components/ironkarta/landscape-hero";
 import {
@@ -50,6 +51,7 @@ function MyLinePage() {
   const { user } = useParticipant();
   const qc = useQueryClient();
   const query = useQuery({ ...myLineQuery(user?.id ?? ""), enabled: Boolean(user) });
+  const participant = useQuery({ ...participantQuery(), enabled: Boolean(user) });
   const [rows, setRows] = useState<LineDraft[] | null>(null);
   const [savedNote, setSavedNote] = useState(false);
   const navigate = useNavigate();
@@ -66,6 +68,7 @@ function MyLinePage() {
   const save = useMutation({
     mutationFn: async (draft: LineDraft[]) => {
       if (!user) throw new Error("Войдите повторно");
+      if (participant.data?.banned) throw new Error("Аккаунт заблокирован. Напишите в поддержку, если хотите обжаловать.");
       const filled = draft.filter((row, index) => index === 0 || row.given_name.trim());
       // Пропуски не допускаются: колена идут подряд от вас вверх.
       const gap = filled.findIndex((row, index) => row.generation !== index);
@@ -111,6 +114,17 @@ function MyLinePage() {
     );
   const family = query.data?.familyName;
   const top = rows ? rows.length - 1 : 0;
+  if (participant.data?.banned) {
+    return (
+      <main className="page-main app-content profile-page">
+        <LandscapeHero title="Моя линия" />
+        <section className="prose-page">
+          <p>Аккаунт заблокирован. Линию смотреть и менять нельзя. Если хотите обжаловать, напишите в поддержку.</p>
+          <Button asChild><Link to="/support">Написать в поддержку</Link></Button>
+        </section>
+      </main>
+    );
+  }
 
   return (
     <main className="page-main app-content profile-page">

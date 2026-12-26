@@ -3,9 +3,11 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { spellings, type Spelling } from "./spellings";
 import { familyKey } from "./family-normalization";
-import { matchesSurname, publicMarks, sourcedHistories } from "./catalog-rules";
+import { matchesSurname, sourcedHistories } from "./catalog-rules";
 import { buildLineage, relatedFamilies } from "./lineage";
-import { allRows } from "./all-rows";
+import { loadLineageBundle, type LineageDb } from "./lineage-bundle";
+import { loadCardFamilyIds, loadCards, loadCatalogSnapshot, loadCityRows, loadDetails, loadFamilies, loadWorldCityRows, type CatalogSnapshot } from "./catalog-snapshot";
+import { citiesFromFamilyRows, markCountsFromRows } from "./map-cities";
 import { visibleVillages, withoutHeadings, type CensusVillage } from "./family-villages";
 // Пустые фамилии без точек на карте (задача владельца 8.12.2026, п. 4а): скрыты из каталога и поиска, из базы не удалены.
 // Список: docs/pustye-familii.md, пересчёт scripts/razbor/o_familii.py.
@@ -13,44 +15,92 @@ import HIDDEN_FAMILIES from "@/data/familii-skryty.json";
 const hiddenFamily = (id: string) => id in (HIDDEN_FAMILIES as Record<string, string>);
 import OLD_FAMILY_SLUGS from "@/data/old-family-slugs.json";
 
+export const CATALOG_SCOPES = ["map", "list", "search", "places", "names", "stories", "village"] as const;
+export type CatalogScope = (typeof CATALOG_SCOPES)[number];
+
+/**
+ * Один снимок больше не уезжает на все страницы.
+ * Карта — главная. Каталог — фамилии, сёла и числа. Поиск — только совпавшие фамилии.
+ * Страница рода берёт сёла для ссылок, без городов и без текстов карточек.
+ */
+export function shapeCatalog(scope: CatalogScope, q: string, snapshot: CatalogSnapshot, cardIds: readonly string[] = []) {
+  const named = snapshot.families.filter((family) => !hiddenFamily(family.id) && matchesSurname(family, q));
+  const visibleIds = new Set<string>([
+    ...snapshot.cityRows.map((row) => row.family_id),
+    ...snapshot.details.map((row) => row.family_id),
+    ...(snapshot.cards.length > 0 ? snapshot.cards.map((card) => card.family_id) : cardIds),
+  ]);
+  const details = snapshot.details.map((row) => visibleVillages(row.family_id, row));
+  const families = named.filter((family) => visibleIds.has(family.id));
+  const bare = {
+    participantCounts: [] as CatalogSnapshot["participantCounts"],
+    participantCount: 0,
+    families,
+    allFamilies: named,
+    details,
+    cards: snapshot.cards,
+    markCounts: snapshot.markCounts,
+    cities: [] as ReturnType<typeof citiesFromFamilyRows>,
+  };
+  if (scope === "search") return { ...bare, allFamilies: families, details: [], cards: [], markCounts: [] };
+  if (scope === "names") return { ...bare, details: [], cards: [], markCounts: [], cities: [] };
+  if (scope === "list") {
+    return {
+      ...bare,
+      cards: [],
+      // В строке каталога только название села. Источники, регион и родоначальник остаются на странице фамилии.
+      details: details.map((row) => ({
+        family_id: row.family_id,
+        home_villages: row.home_villages,
+        home_village_sources: null,
+        region: "",
+        progenitor: "",
+      })),
+    };
+  }
+  if (scope === "places") return { ...bare, cards: [], markCounts: [] };
+  if (scope === "stories") return { ...bare, details: [], markCounts: [] };
+  if (scope === "village") return { ...bare, markCounts: [] };
+  const familyById = new Map(snapshot.families.map((family) => [family.id, family]));
+  const cities = citiesFromFamilyRows(snapshot.cityRows, (id) => {
+    const family = familyById.get(id);
+    return family && !hiddenFamily(family.id) ? family : undefined;
+  });
+  return { ...bare, participantCounts: snapshot.participantCounts, participantCount: snapshot.participantCount, cities: q ? [] : cities };
+}
+
 export const getCatalog = createServerFn({ method: "GET" })
-  .inputValidator((input: unknown) => z.object({ q: z.string().max(150).default("") }).parse(input))
+  .inputValidator((input: unknown) =>
+    z.object({ q: z.string().max(150).default(""), scope: z.enum(CATALOG_SCOPES).default("map") }).parse(input),
+  )
   .handler(async ({ data }) => {
-    const { publicDatabase } = await import("./catalog.server");
-    const db = publicDatabase();
-    // Всё, кроме постраничной выборки фамилий, запрашивается параллельно с ней.
-    const rest = Promise.all([
-      allRows((a,b)=>db.from('family_aliases').select('alias,family_id').order('alias').range(a,b)),
-      db.rpc("public_map_points"),
-      allRows((a,b)=>db.from('family_details').select('family_id,home_villages,home_village_sources,region,progenitor').order('family_id').range(a,b)),
-      allRows((a,b)=>db.from('surname_cards').select('id,family_id,title,summary,type,sort_order,source_title,source_url').eq('status','published').order('sort_order').order('id').range(a,b)),
-      db.rpc('public_participant_count'),
-      db.rpc('public_family_participant_counts'),
+    if (data.scope === "map") return shapeCatalog("map", data.q, await loadCatalogSnapshot());
+    const needDetails = data.scope === "list" || data.scope === "places" || data.scope === "village" || data.scope === "search";
+    const needCards = data.scope === "stories" || data.scope === "village";
+    // Числа отметок для сортировки каталога и «есть ли фамилия на карте» для поиска.
+    // В ответ уходят числа или фамилии, не координаты городов.
+    const needCities = data.scope === "list" || data.scope === "search";
+    const [families, details, cards, cardIds, cityRows] = await Promise.all([
+      loadFamilies(),
+      needDetails ? loadDetails() : Promise.resolve([]),
+      needCards ? loadCards() : Promise.resolve([]),
+      data.scope === "search" ? loadCardFamilyIds() : Promise.resolve([]),
+      needCities ? loadWorldCityRows() : Promise.resolve([]),
     ]);
-    const families = [];
-    for (let offset = 0; ; offset += 1000) {
-      const response = await db
-        .from("families")
-        .select("id,name,slug,aliases")
-        .order("name")
-        .range(offset, offset + 999);
-      if (response.error) throw new Error(response.error.message);
-      families.push(...response.data);
-      if (response.data.length < 1000) break;
-    }
-    const [aliases,response,details,cards,participants,counts]=await rest;
-    if(aliases.error)throw new Error('Не удалось загрузить варианты фамилий');
-    const byFamily=new Map<string,string[]>();
-    for(const a of aliases.data){const list=byFamily.get(a.family_id);if(list)list.push(a.alias);else byFamily.set(a.family_id,[a.alias]);}
-    for(const family of families) family.aliases=[...new Set([...family.aliases,...(byFamily.get(family.id)??[])])];
-    if(response.error)throw new Error(response.error.message);
-    const marks=publicMarks(response.data);
-    if(details.error)throw new Error(details.error.message);
-    if(cards.error)throw new Error(cards.error.message);
-    const visibleIds=new Set([...marks.map(m=>m.family_id),...details.data.map(d=>d.family_id),...cards.data.map(c=>c.family_id)]);
-    if(participants.error)throw new Error('Не удалось загрузить статистику');
-    if(counts.error)throw new Error('Не удалось загрузить участников');
-    return {participantCounts:counts.data,participantCount:Number(participants.data),families:families.filter(f=>visibleIds.has(f.id)&&!hiddenFamily(f.id)&&matchesSurname(f,data.q)),allFamilies:families.filter(f=>!hiddenFamily(f.id)&&matchesSurname(f,data.q)),details:details.data.map(d=>visibleVillages(d.family_id,d)),cards:cards.data,marks};
+    return shapeCatalog(
+      data.scope,
+      data.q,
+      {
+        families,
+        details,
+        cards,
+        cityRows,
+        markCounts: markCountsFromRows(cityRows),
+        participantCount: 0,
+        participantCounts: [],
+      },
+      cardIds,
+    );
   });
 export const getFamily = createServerFn({ method: "GET" })
   .inputValidator((input: unknown) =>
@@ -87,8 +137,9 @@ export const getFamily = createServerFn({ method: "GET" })
     if (familyResponse.error) throw new Error(familyResponse.error.message);
     if (!familyResponse.data) return null;
     const family = familyResponse.data;
-    // Все запросы фамилии сразу, а не по очереди: каждый ждёт ответа базы (страница фамилии грузилась ~2 с).
-    const [historyResponse,response,cards,details,related,claims,ancestors,tableVillages,bookFacts,spellingRows]=await Promise.all([
+    // Всё своё — сразу, параллельно. Родословная только этого рода: чужие фамилии, связи и предки не читаются.
+    // Города этой фамилии считает база, страница не читает чужие отметки.
+    const [historyResponse,cards,details,lineageBundle,tableVillages,bookFacts,spellingRows,cityRows]=await Promise.all([
       db
         .from("family_histories")
         .select(
@@ -97,12 +148,9 @@ export const getFamily = createServerFn({ method: "GET" })
         .eq("family_id", family.id)
         .eq("published", true)
         .order("created_at"),
-      db.rpc("public_map_points"),
       db.from('surname_cards').select('id,family_id,type,title,summary,source_title,source_url,sort_order,status,origin').eq('family_id',family.id).eq('status','published').order('sort_order').order('created_at'),
       db.from('family_details').select('home_villages,home_village_sources,region,related_family_ids,related_family_names,progenitor').eq('family_id',family.id).maybeSingle(),
-      allRows((a,b)=>db.from('families').select('id,name,slug,aliases,is_stub').order('name').order('id').range(a,b)),
-      allRows((a,b)=>db.from('lineage_claims').select('id,relation,subject_family_id,subject_ancestor_id,object_family_id,object_ancestor_id,source_card_id,source_document_id,quote,page,reason').eq('status','approved').order('id').range(a,b)),
-      allRows((a,b)=>db.from('ancestors').select('id,name,village').order('id').range(a,b)),
+      loadLineageBundle(db as unknown as LineageDb, family.id),
       // Сёла из таблиц: узкая функция, таблицы сёл закрыты (миграция 20261208200000). Типы базы не перегенерированы.
       (db.rpc as unknown as (fn:string,args:object)=>PromiseLike<{data:CensusVillage[]|null;error:unknown}>)('public_family_villages',{_family_id:family.id}),
       // «Известные люди» берутся только из book_facts (kind person), старая таблица известных людей сайтом не читается
@@ -111,21 +159,23 @@ export const getFamily = createServerFn({ method: "GET" })
       (db.rpc as unknown as (fn:string,args:object)=>PromiseLike<{data:BookFact[]|null;error:unknown}>)('public_book_facts',{_family_ids:[family.id]}),
       // Написания с источником (family_aliases.source): осетинская, грузинская и другие формы.
       (db as unknown as { from: (t: string) => any }).from('family_aliases').select('alias,source').eq('family_id',family.id).not('source','is',null) as PromiseLike<{ data: Spelling[] | null; error: unknown }>,
+      loadCityRows(family.id),
     ]);
     if (historyResponse.error) throw new Error(historyResponse.error.message);
-    if(response.error)throw new Error(response.error.message);
-    if(cards.error||details.error||related.error||claims.error||ancestors.error)throw new Error('Не удалось загрузить источники');
-    const claimCardIds=[...new Set(claims.data.flatMap(c=>c.source_card_id?[c.source_card_id]:[]))];
-    const hasBooks=claims.data.some(c=>c.source_document_id);
+    if(cards.error||details.error)throw new Error('Не удалось загрузить источники');
+    const {claims,families:related,ancestors}=lineageBundle;
+    const claimCardIds=[...new Set(claims.flatMap(c=>c.source_card_id?[c.source_card_id]:[]))];
+    const hasBooks=claims.some(c=>c.source_document_id);
     const [claimCards,books]=await Promise.all([
       claimCardIds.length?db.from('surname_cards').select('id,type,source_title,source_url').in('id',claimCardIds).eq('status','published'):Promise.resolve({data:[],error:null}),
       hasBooks?db.rpc('public_lineage_sources'):Promise.resolve({data:[],error:null}),
     ]);
     if(claimCards.error||books.error)throw new Error('Не удалось загрузить источники');
     const bookSources=(books.data??[]).map(b=>({id:b.id,type:'book',source_title:b.citation,source_url:b.url}));
-    const lineage=buildLineage(family.id,claims.data,ancestors.data,related.data,[...(claimCards.data??[]),...bookSources]);
-    const relatedLinks=relatedFamilies(family.id,claims.data,related.data,[...(claimCards.data??[]),...bookSources]);
-    return {family,spellings:spellingRows.error?[]:spellings(family.name,spellingRows.data??[]),cards:cards.data,details:visibleVillages(family.id,details.data),censusVillages:tableVillages.error?[]:withoutHeadings(tableVillages.data??[]),related:related.data,bookFacts:bookFacts.error?[]:(bookFacts.data??[]),lineage,relatedLinks,histories:sourcedHistories(historyResponse.data),marks:publicMarks(response.data).filter(m=>m.family_id===family.id)};
+    const lineage=buildLineage(family.id,claims,ancestors,related,[...(claimCards.data??[]),...bookSources]);
+    const relatedLinks=relatedFamilies(family.id,claims,related,[...(claimCards.data??[]),...bookSources]);
+    const named = { id: family.id, name: family.name, slug: family.slug };
+    return {family,spellings:spellingRows.error?[]:spellings(family.name,spellingRows.data??[]),cards:cards.data,details:visibleVillages(family.id,details.data),censusVillages:tableVillages.error?[]:withoutHeadings(tableVillages.data??[]),related,bookFacts:bookFacts.error?[]:(bookFacts.data??[]),lineage,relatedLinks,histories:sourcedHistories(historyResponse.data),cities:citiesFromFamilyRows(cityRows,()=>named)};
   });
 
 // Факты из книг для страницы села: только опубликованные, по фамилиям села (узкая функция public_book_facts).

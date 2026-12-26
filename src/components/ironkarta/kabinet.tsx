@@ -56,7 +56,7 @@ export function Kabinet({ data, onSettings }: { data: Participant; onSettings: (
   const profile = data.profile;
   const familyRef = line.data?.familySlug ?? profile?.family_name?.trim() ?? "";
   const familyData = useQuery({ ...familyQuery(familyRef), enabled: Boolean(familyRef) });
-  const catalog = useQuery(catalogQuery());
+  const catalog = useQuery(catalogQuery("", "places"));
   const family = familyData.data?.family ?? null;
   const details = familyData.data?.details ?? null;
   const people = line.data?.people ?? [];
@@ -311,11 +311,16 @@ function RodSections({
     : null;
 
   // По миру: одобренные публичные отметки фамилии; своя — по id отметки участника.
-  const marks = data.marks;
-  const stats = worldStats(marks);
+  const cities = data.cities;
+  const stats = worldStats(cities);
   const ownMarks = participant.marks.filter((mark) => !mark.families || mark.families.name === family.name);
   const own = ownMarkState(ownMarks, participant.profile?.show_on_map ?? true);
-  const ownPublic = own.markId && marks.some((mark) => mark.id === own.markId) ? own.markId : "";
+  const ownMark = ownMarks.find((mark) => mark.id === own.markId);
+  const ownCity = own.markId
+    ? cities.find((city) => city.id === own.markId || city.families.some((item) => item.pointId === own.markId)) ??
+      cities.find((city) => ownMark && city.country === ownMark.country && (city.city ?? "") === (ownMark.city ?? ""))
+    : undefined;
+  const ownPublic = ownCity?.id ?? "";
   const rejectedNote = own.kind === "rejected" ? ownMarks.find((m) => m.status === "rejected")?.moderation_note : null;
 
   // Родовое село: страница села и родовые памятники фамилии в пределах 1 км от его точки.
@@ -416,11 +421,15 @@ function RodSections({
 
       <section className="kab-card kab-wide kab-world">
         <h2>{family.name} по миру</h2>
-        {marks.length ? (
+        {cities.length ? (
           <>
             <div className="kab-map">
               <WorldMap
-                points={marks.map((point) => ({ ...point, family: family.name, slug: family.slug }))}
+                points={cities.flatMap((point) =>
+                  point.latitude == null || point.longitude == null
+                    ? []
+                    : [{ id: point.id, family: family.name, slug: family.slug, country: point.country, city: point.city, latitude: point.latitude, longitude: point.longitude, count: point.count }],
+                )}
                 selected={ownPublic}
                 showPopup={false}
               />

@@ -9,6 +9,9 @@ import { AddPoint } from "@/components/ironkarta/add-point";
 import { SurnameSuggest } from "@/components/ironkarta/surname-suggest";
 import { WriteButton } from "@/components/messaging/write-button";
 import { catalogQuery } from "@/lib/catalog-query";
+import { placeQuestionQuery } from "@/lib/participant-query";
+import { useParticipant } from "@/hooks/use-participant";
+import { samePlace } from "@/lib/mark-claim";
 import { DataError, DataNotFound } from "@/components/ironkarta/data-boundaries";
 import { pageHead } from "@/data/demo";
 import { matchesSurname } from "@/lib/catalog-rules";
@@ -77,6 +80,8 @@ function matchesMonument(monument: Monument, query: string) {
 
 function MapHome() {
   const { data } = useSuspenseQuery(catalogQuery());
+  const { user } = useParticipant();
+  const placeAsk = useQuery({ ...placeQuestionQuery(), enabled: Boolean(user) });
   const { point, q: query = "", mode = "families", intro, family: familySlug, kind: monumentKind, villages: villageFilter } = Route.useSearch();
   // ?family=<slug>: путь фамилии. Slug из ссылки сверяется с каталогом (латиница или кириллица).
   const pathFamily = familySlug ? (data.allFamilies.find((item) => item.slug === familySlug || item.name.toLocaleLowerCase("ru") === familySlug) ?? null) : null;
@@ -123,36 +128,59 @@ function MapHome() {
   const selectedUnplaced = mode === "settlements" && point ? UNPLACED.find((item) => unplacedPointId(item) === point) : undefined;
   const abandonedCount = abandonedAt.size + abandonedOwn.length + unplaced.length;
   const selectedAbandoned: AbandonedVillage | undefined = mode === "settlements" && point ? (abandonedAt.get(point) ?? abandonedOwn.find((item) => abandonedPointId(item) === point)) : undefined;
-  const marks = data.marks
-    .flatMap((mark) => {
-      const family = data.allFamilies.find((item) => item.id === mark.family_id);
-      return family ? [{ ...mark, family: family.name, slug: family.slug }] : [];
-    })
-    .filter((mark) => !pathFamily || mark.family_id === pathFamily.id)
-    .filter(
-      (mark) =>
-        pathFamily ? !country || mark.country === country :
-        (!country || mark.country === country) &&
-        (matchesSurname(data.allFamilies.find((item) => item.id === mark.family_id) ?? { id: mark.family_id, name: mark.family, slug: mark.slug, aliases: [] }, q) ||
-          [mark.city ?? "", mark.country].some((value) => value.toLowerCase().includes(q.toLowerCase()))) &&
-        (mode !== "history" || data.cards.some((card) => card.family_id === mark.family_id)),
+  const cities = data.cities.flatMap((city) => {
+    const families = pathFamily ? city.families.filter((family) => family.id === pathFamily.id) : city.families;
+    if (!families.length) return [];
+    const next = families.length === city.families.length ? city : { ...city, families, count: families.reduce((sum, family) => sum + family.count, 0) };
+    if (country && next.country !== country) return [];
+    if (pathFamily) return [next];
+    const familyHit = next.families.some((family) =>
+      matchesSurname(data.allFamilies.find((item) => item.id === family.id) ?? { id: family.id, name: family.name, slug: family.slug, aliases: [] }, q),
     );
+    const placeHit = [next.city ?? "", next.country].some((value) => value.toLowerCase().includes(q.toLowerCase()));
+    if (!familyHit && !placeHit) return [];
+    if (mode === "history" && !next.families.some((family) => data.cards.some((card) => card.family_id === family.id))) return [];
+    return [next];
+  });
   // Памятники грузятся отдельным файлом только на этой вкладке.
   const monumentData = useQuery({ ...monumentsQuery(), enabled: mode === "monuments" });
   const monuments = (monumentData.data ?? []).filter((item) => (!monumentKind || item.kind === monumentKind) && matchesMonument(item, q));
   const monumentPins: MapPoint[] = monuments.map((item) => ({ id: monumentPointId(item), family: item.name, slug: "", country: "Осетия", city: item.name, latitude: item.lat, longitude: item.lng, monument: item.kind }));
   const selectedMonument = mode === "monuments" ? (monumentData.data ?? []).find((item) => monumentPointId(item) === point) : undefined;
   const familyByKey = familiesByKey(data.allFamilies);
-  const points = mode === "settlements" ? settlementPins : mode === "monuments" ? monumentPins : marks.filter((mark) => mark.latitude == null || mark.longitude == null || !inAbkhazia(mark.latitude, mark.longitude));
-  const selectedMark = marks.find((mark) => mark.id === point);
+  const familyPins: MapPoint[] = cities.flatMap((city) => {
+    if (city.latitude == null || city.longitude == null || inAbkhazia(city.latitude, city.longitude)) return [];
+    const only = city.families.length === 1 ? city.families[0] : undefined;
+    return [{
+      id: city.id,
+      family: only?.name ?? city.city ?? city.country,
+      slug: only?.slug ?? "",
+      country: city.country,
+      city: city.city,
+      latitude: city.latitude,
+      longitude: city.longitude,
+      count: city.count,
+      note: city.families.map((family) => family.name).join(", "),
+      families: city.families.map(({ name, slug }) => ({ name, slug })),
+    }];
+  });
+  const points = mode === "settlements" ? settlementPins : mode === "monuments" ? monumentPins : familyPins;
+  const selectedCity = cities.find((city) => city.id === point);
+  useEffect(() => {
+    if (!placeAsk.data?.ask) return;
+    const city = cities.find((item) => samePlace(item.country, placeAsk.data.country) && samePlace(item.city, placeAsk.data.city));
+    if (!city || point === city.id) return;
+    void navigate({ search: (prev) => ({ ...prev, mode: "families", point: city.id }), replace: true });
+  }, [placeAsk.data, cities, point, navigate]);
   const selectedVillage = villages.find((village) => village.id === point);
   const selectedVillagePage = selectedVillage ? villagePage(selectedVillage) : null;
   // Сёла в одной точке (своих координат у одного из них нет): в карточке каждое своей строкой.
   const selectedSpot = selectedVillage ? [selectedVillage, ...sameSpot(villages, selectedVillage)] : [];
-  const countriesCount = new Set(marks.map((mark) => mark.country)).size;
+  const countriesCount = new Set(cities.map((city) => city.country)).size;
+  const markTotal = cities.reduce((sum, city) => sum + city.count, 0);
   // Отметки переписи без аккаунтов, поэтому счётчик показывает фамилии на карте, а не зарегистрированных участников.
   // На вкладке «Селения» — фамилии найденных сёл; на остальных — фамилии отметок.
-  const familiesCount = mode === "settlements" ? new Set(villages.flatMap((village) => village.families.map((family) => family.id))).size : new Set(marks.map((mark) => mark.family_id)).size;
+  const familiesCount = mode === "settlements" ? new Set(villages.flatMap((village) => village.families.map((family) => family.id))).size : new Set(cities.flatMap((city) => city.families.map((family) => family.id))).size;
   // Подсказки селений в поиске: живые сёла карты и покинутые сёла «Потерянной Осетии» (по всем, без фильтра запроса).
   const placeSuggestions = useMemo(() => {
     const all = groupVillages(villageEntries(data.allFamilies, data.details).entries).filter((village) => !inAbkhazia(village.latitude, village.longitude));
@@ -162,9 +190,12 @@ function MapHome() {
     const noPoint = UNPLACED.map((item) => ({ id: unplacedPointId(item), name: `${item.name} (${item.gorge})`, hint: "покинутое село, координаты уточняются" }));
     return [...alive, ...gone, ...noPoint];
   }, [data.allFamilies, data.details, abandonedData.data]);
-  const countries = [...new Set(data.marks.map((mark) => mark.country))].sort();
-  const selectedCenter = selectedAbandoned && !selectedVillage ? { latitude: selectedAbandoned.lat, longitude: selectedAbandoned.lng } : selectedMonument ? { latitude: selectedMonument.lat, longitude: selectedMonument.lng } : selectedVillage ? { latitude: selectedVillage.latitude, longitude: selectedVillage.longitude } : selectedMark?.latitude != null && selectedMark.longitude != null ? { latitude: selectedMark.latitude, longitude: selectedMark.longitude } : null;
-  const path = pathFamily && mode === "families" ? familyPath(pathFamily, data.details.find((row) => row.family_id === pathFamily.id), points.filter((item) => item.latitude != null && item.longitude != null).map((item) => ({ country: item.country, city: item.city, latitude: item.latitude, longitude: item.longitude }))) : null;
+  const countries = [...new Set(data.cities.map((city) => city.country))].sort();
+  const selectedCenter = selectedAbandoned && !selectedVillage ? { latitude: selectedAbandoned.lat, longitude: selectedAbandoned.lng } : selectedMonument ? { latitude: selectedMonument.lat, longitude: selectedMonument.lng } : selectedVillage ? { latitude: selectedVillage.latitude, longitude: selectedVillage.longitude } : selectedCity?.latitude != null && selectedCity.longitude != null ? { latitude: selectedCity.latitude, longitude: selectedCity.longitude } : null;
+  const path = pathFamily && mode === "families" ? familyPath(pathFamily, data.details.find((row) => row.family_id === pathFamily.id), cities.flatMap((city) => {
+    const row = city.families.find((family) => family.id === pathFamily.id);
+    return row && city.latitude != null && city.longitude != null ? [{ country: city.country, city: city.city, latitude: city.latitude, longitude: city.longitude, weight: row.count }] : [];
+  })) : null;
   const closePath = () => void navigate({ search: (prev) => ({ ...prev, q: "", family: undefined, point: undefined }), replace: true });
   const focus =
     mode === "settlements" || mode === "monuments"
@@ -278,7 +309,7 @@ function MapHome() {
         focus={focus}
         // Интро только на общем виде фамилий: не при переходе по ссылке на точку, фамилию или селение.
         path={path}
-        intro={mode === "families" && !point && !q && !country && !pathFamily ? { marks: marks.length, countries: countriesCount } : null}
+        intro={mode === "families" && !point && !q && !country && !pathFamily ? { marks: markTotal, countries: countriesCount } : null}
         introReplay={intro === 1}
         onSelect={(item) => {
           setExpanded(false);
@@ -525,31 +556,41 @@ function MapHome() {
               <X />
             </Button>
           </div>
-        ) : selectedMark ? (
+        ) : selectedCity ? (
           <>
             <div className="selected-point-row">
-              <Link className="selected-point-link" to="/surname/$slug" params={{ slug: selectedMark.slug }} aria-label={`Страница фамилии ${selectedMark.family}`}>
-                <span className="min-w-0">
-                  <strong>{selectedMark.family}</strong>
+              <span className="min-w-0 city-point">
+                <strong>{selectedCity.city || selectedCity.country}</strong>
+                {selectedCity.city ? (
                   <small>
                     <MapPin />
-                    {selectedMark.country}
-                    {selectedMark.city ? ` · ${selectedMark.city}` : ""}
+                    {selectedCity.country} · {selectedCity.city}
                   </small>
-                  <small>
-                    {marks.filter((item) => item.family_id === selectedMark.family_id && item.city === selectedMark.city && item.country === selectedMark.country).length}{" "}
-                    {plural(marks.filter((item) => item.family_id === selectedMark.family_id && item.city === selectedMark.city && item.country === selectedMark.country).length, "отметка", "отметки", "отметок")} в этом городе
-                  </small>
+                ) : null}
+                <small>
+                  {selectedCity.count} {plural(selectedCity.count, "отметка", "отметки", "отметок")}
+                </small>
+                <span className="monument-families">
+                  {selectedCity.families.map((family, index) => (
+                    <span key={family.id}>
+                      {index ? ", " : ""}
+                      <Link to="/surname/$slug" params={{ slug: family.slug }}>
+                        {family.name}
+                      </Link>
+                      {` (${family.count})`}
+                    </span>
+                  ))}
                 </span>
-                <ChevronRight />
-              </Link>
+              </span>
               <Button variant="ghost" size="icon" aria-label="Закрыть карточку точки" onClick={() => void navigate({ search: (prev) => ({ ...prev, point: undefined }) })}>
                 <X />
               </Button>
             </div>
-            <div className="sheet-actions">
-              <WriteButton pointId={selectedMark.id} />
-            </div>
+            {selectedCity.families.length === 1 && selectedCity.families[0]?.pointId ? (
+              <div className="sheet-actions">
+                <WriteButton pointId={selectedCity.families[0].pointId} />
+              </div>
+            ) : null}
           </>
         ) : path ? (
           <>
@@ -642,7 +683,7 @@ function MapHome() {
                   <span>·</span>
                   <span>
                     <MapPin />
-                    {marks.length} {plural(marks.length, "отметка", "отметки", "отметок")}
+                    {markTotal} {plural(markTotal, "отметка", "отметки", "отметок")}
                   </span>
                   <span>·</span>
                   <span>
@@ -727,16 +768,19 @@ function MapHome() {
                   </Link>
                 ))}
             {mode === "families" &&
-              marks.map((mark) => (
-                <Link key={mark.id} className="app-list-row" to="/surname/$slug" params={{ slug: mark.slug }}>
+              cities.map((city) => (
+                <button key={city.id} type="button" className="app-list-row" onClick={() => void navigate({ search: (prev) => ({ ...prev, point: city.id }) })}>
                   <span className="list-copy">
-                    <strong>{mark.family}</strong>
+                    <strong>{city.city || city.country}</strong>
                     <small>
-                      {mark.country} · {mark.city}
+                      {city.country}
+                      {city.city ? ` · ${city.families.map((family) => family.name).slice(0, 4).join(", ")}` : ""}
+                      {city.families.length > 4 ? ` и ещё ${city.families.length - 4}` : ""}
+                      {` · ${city.count}`}
                     </small>
                   </span>
                   <ChevronRight />
-                </Link>
+                </button>
               ))}
             {mode !== "monuments" && !points.length && mode !== "history" && <p className="app-empty">Пока нет данных. Дополните историю</p>}
             {mode === "settlements" && !villages.length && <p className="app-empty">Пока нет данных. Дополните историю</p>}

@@ -26,6 +26,7 @@ import { Route as AuthenticatedMessagesRouteImport } from './routes/_authenticat
 import { Route as AuthenticatedModerationRouteImport } from './routes/_authenticated/moderation'
 import { Route as AuthenticatedMyLineRouteImport } from './routes/_authenticated/my-line'
 import { Route as AuthenticatedProfileRouteImport } from './routes/_authenticated/profile'
+import { Route as AuthenticatedSupportRouteImport } from './routes/_authenticated/support'
 import { Route as FamilySlugRouteImport } from './routes/family.$slug'
 import { Route as SurnameSlugRouteImport } from './routes/surname.$slug'
 import { Route as VillageSlugRouteImport } from './routes/village.$slug'
@@ -114,6 +115,11 @@ const AuthenticatedProfileRoute = AuthenticatedProfileRouteImport.update({
   path: '/profile',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const AuthenticatedSupportRoute = AuthenticatedSupportRouteImport.update({
+  id: '/support',
+  path: '/support',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
 const FamilySlugRoute = FamilySlugRouteImport.update({
   id: '/family/$slug',
   path: '/family/$slug',
@@ -147,6 +153,7 @@ export interface FileRoutesByFullPath {
   '/moderation': typeof AuthenticatedModerationRoute
   '/my-line': typeof AuthenticatedMyLineRoute
   '/profile': typeof AuthenticatedProfileRoute
+  '/support': typeof AuthenticatedSupportRoute
   '/family/$slug': typeof FamilySlugRoute
   '/surname/$slug': typeof SurnameSlugRoute
   '/village/$slug': typeof VillageSlugRoute
@@ -168,6 +175,7 @@ export interface FileRoutesByTo {
   '/moderation': typeof AuthenticatedModerationRoute
   '/my-line': typeof AuthenticatedMyLineRoute
   '/profile': typeof AuthenticatedProfileRoute
+  '/support': typeof AuthenticatedSupportRoute
   '/family/$slug': typeof FamilySlugRoute
   '/surname/$slug': typeof SurnameSlugRoute
   '/village/$slug': typeof VillageSlugRoute
@@ -191,6 +199,7 @@ export interface FileRoutesById {
   '/_authenticated/moderation': typeof AuthenticatedModerationRoute
   '/_authenticated/my-line': typeof AuthenticatedMyLineRoute
   '/_authenticated/profile': typeof AuthenticatedProfileRoute
+  '/_authenticated/support': typeof AuthenticatedSupportRoute
   '/family/$slug': typeof FamilySlugRoute
   '/surname/$slug': typeof SurnameSlugRoute
   '/village/$slug': typeof VillageSlugRoute
@@ -214,6 +223,7 @@ export interface FileRouteTypes {
     | '/moderation'
     | '/my-line'
     | '/profile'
+    | '/support'
     | '/family/$slug'
     | '/surname/$slug'
     | '/village/$slug'
@@ -235,6 +245,7 @@ export interface FileRouteTypes {
     | '/moderation'
     | '/my-line'
     | '/profile'
+    | '/support'
     | '/family/$slug'
     | '/surname/$slug'
     | '/village/$slug'
@@ -257,6 +268,7 @@ export interface FileRouteTypes {
     | '/_authenticated/moderation'
     | '/_authenticated/my-line'
     | '/_authenticated/profile'
+    | '/_authenticated/support'
     | '/family/$slug'
     | '/surname/$slug'
     | '/village/$slug'
@@ -401,6 +413,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedProfileRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/support': {
+      id: '/_authenticated/support'
+      path: '/support'
+      fullPath: '/support'
+      preLoaderRoute: typeof AuthenticatedSupportRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/family/$slug': {
       id: '/family/$slug'
       path: '/family/$slug'
@@ -431,6 +450,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedModerationRoute: typeof AuthenticatedModerationRoute
   AuthenticatedMyLineRoute: typeof AuthenticatedMyLineRoute
   AuthenticatedProfileRoute: typeof AuthenticatedProfileRoute
+  AuthenticatedSupportRoute: typeof AuthenticatedSupportRoute
 }
 
 const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
@@ -439,6 +459,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedModerationRoute: AuthenticatedModerationRoute,
   AuthenticatedMyLineRoute: AuthenticatedMyLineRoute,
   AuthenticatedProfileRoute: AuthenticatedProfileRoute,
+  AuthenticatedSupportRoute: AuthenticatedSupportRoute,
 }
 
 const AuthenticatedRouteRouteWithChildren =

@@ -26,6 +26,22 @@ export function suggestedFamilies<T extends {name:string;aliases:string[]}>(fami
   if (!key || families.some(f=>[f.name,...f.aliases].some(a=>familyKey(a)===key))) return [];
   return families.filter(f=>levenshtein(familyKey(f.name),key)<=1);
 }
+export function knownFamily<T extends {name:string;aliases:string[]}>(families:T[], value:string):T|undefined {
+  const key=familyKey(value);
+  if(!key) return undefined;
+  return families.find(f=>[f.name,...f.aliases].some(a=>familyKey(a)===key));
+}
+export function surnamePrefixHits<T extends {name:string;aliases:string[]}>(families:T[], value:string, limit=8):T[] {
+  const key=familyKey(value);
+  if(!key) return [];
+  const hits:T[]=[];
+  for(const family of families){
+    const names=[family.name,...family.aliases];
+    if(names.some(name=>familyKey(name).startsWith(key))) hits.push(family);
+    if(hits.length>=limit) break;
+  }
+  return hits;
+}
 export function plural(n:number,one:string,few:string,many:string) {
   const a=Math.abs(n)%100,b=a%10;
   return a>10&&a<20?many:b===1?one:b>1&&b<5?few:many;
