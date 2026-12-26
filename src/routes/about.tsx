@@ -34,6 +34,19 @@ function About() {
           появляются только после одобрения и с их согласия. Отправленные отметки сохраняются и
           проходят проверку модератором перед публикацией.
         </div>
+        <h2>Источники карты</h2>
+        <p data-testid="map-sources">
+          Подложка карты: © участники{" "}
+          <a href="https://www.openstreetmap.org/copyright" className="underline" rel="noopener">
+            OpenStreetMap
+          </a>{" "}
+          (ODbL), плитки OpenFreeMap. Названия и координаты городов и сёл для отметок: OpenStreetMap
+          (ODbL) и{" "}
+          <a href="https://www.geonames.org/" className="underline" rel="noopener">
+            GeoNames
+          </a>{" "}
+          (CC BY 4.0).
+        </p>
         <Link to="/" className="text-link">
           Вернуться к карте <ArrowRight />
         </Link>

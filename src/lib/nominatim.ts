@@ -20,11 +20,24 @@ async function throttle() {
  * Центр города (или страны, если города нет) по OpenStreetMap.
  * null — место не найдено; исключение — сервис недоступен.
  */
-export async function nominatimLookup(country: string, city: string | null, fetcher: typeof fetch = fetch): Promise<Coordinates | null> {
+export async function nominatimLookup(
+  country: string,
+  city: string | null,
+  fetcher: typeof fetch = fetch,
+  options: { viewbox?: { west: number; south: number; east: number; north: number } } = {},
+): Promise<Coordinates | null> {
   const params = new URLSearchParams({ format: "json", limit: "1", "accept-language": "ru" });
-  // Код ISO надёжнее русского названия страны; «Южная Осетия» и подобное уходят как есть.
-  params.set("country", countryCode(country) ?? country.trim());
-  if (city?.trim()) params.set("city", city.trim());
+  if (options.viewbox && city?.trim()) {
+    // Южная Осетия: OSM ведёт её как часть Грузии, поэтому без страны, но строго внутри рамки Осетии.
+    const { west, south, east, north } = options.viewbox;
+    params.set("q", city.trim());
+    params.set("viewbox", `${west},${north},${east},${south}`);
+    params.set("bounded", "1");
+  } else {
+    // Код ISO надёжнее русского названия страны; «Южная Осетия» и подобное уходят как есть.
+    params.set("country", countryCode(country) ?? country.trim());
+    if (city?.trim()) params.set("city", city.trim());
+  }
   await throttle();
   let response: Response;
   try {

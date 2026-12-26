@@ -912,6 +912,26 @@ h1 {
 .place-suggest button:focus {
   background: var(--secondary);
 }
+.place-credit {
+  margin: -6px 0 10px;
+  font-size: 10px;
+  color: var(--muted-foreground);
+}
+.place-suggest-note {
+  padding: 6px 8px 2px;
+  font-size: 11px;
+  color: var(--muted-foreground);
+}
+.place-fix {
+  margin: 8px 0 12px;
+  padding: 10px 12px;
+  border-left: 3px solid #b07a2a;
+  background: var(--secondary);
+  font-size: 14px;
+}
+.place-fix s {
+  color: var(--muted-foreground);
+}
 .consent {
   display: flex;
   align-items: flex-start;

@@ -1,17 +1,37 @@
 import {supabaseAdmin} from '@/integrations/supabase/client.server';
 import {countryCode,validCoordinates,type Coordinates} from './coordinate-resolution';
 import {nominatimLookup} from './nominatim';
+import {findOssetiaPlace,fromRows,OSSETIA_VIEWBOX,usesOssetiaPlaces,type OssetiaPlace} from './ossetia-places';
+import {canonicalCountry} from './place-suggest';
 
-/** Координаты центра города: кэш city_geocodes, затем OpenStreetMap (Nominatim), Google — запасной, только при заданном ключе. */
+/** Координаты центра города: справочник мест Осетии, кэш city_geocodes, затем OpenStreetMap (Nominatim), Google — запасной, только при заданном ключе. */
 export async function cityCoordinates(country:string,city:string|null){return (await cityCoordinatesWithSource(country,city)).coords;}
 
-/** То же, плюс откуда взято: из кэша запрос к внешнему сервису не уходил и паузы не требует. */
+let ossetia:{at:number;places:OssetiaPlace[]}|null=null;
+/** Справочник мест Осетии из таблицы ossetia_places; держим в памяти 10 минут. */
+export async function ossetiaPlaces(){
+ if(ossetia&&Date.now()-ossetia.at<600_000)return ossetia.places;
+ const rows=await supabaseAdmin.from('ossetia_places').select('name,aliases,latitude,longitude,kind,region,sources').range(0,9999);
+ if(rows.error){console.error('ossetia_places read failed',rows.error.code);return ossetia?.places??[];}
+ ossetia={at:Date.now(),places:fromRows(rows.data)};return ossetia.places;
+}
+
+/** То же, плюс откуда взято: из кэша и справочника запрос к внешнему сервису не уходил и паузы не требует. */
 export async function cityCoordinatesWithSource(country:string,city:string|null):Promise<{coords:Coordinates;cached:boolean}>{
+ const canonical=canonicalCountry(country);
+ if(city?.trim()&&usesOssetiaPlaces(canonical)){
+  const found=findOssetiaPlace(await ossetiaPlaces(),canonical,city);
+  if(found.status==='found')return {coords:found.coords,cached:true};
+  // Тёзки в справочнике: какое из сёл, решает модератор, Nominatim тут тоже угадал бы.
+  if(found.status==='ambiguous')throw new Error('Не найден центр города: в Осетии несколько мест с таким названием, нужна точка вручную.');
+ }
  const locationKey=`${country.trim().toLowerCase()}|${(city??'').trim().toLowerCase()}`;
  const cached=await supabaseAdmin.from('city_geocodes').select('latitude,longitude').eq('location_key',locationKey).maybeSingle();if(validCoordinates(cached.data))return {coords:cached.data,cached:true};
  let coords:Coordinates|null=null;let failure:Error|null=null;
- try{coords=await nominatimLookup(country,city);}catch(e){failure=e instanceof Error?e:new Error('Сервис координат недоступен');}
- if(!coords&&process.env['GOOGLE_MAPS_API_KEY']){
+ // Южная Осетия: без страны, внутри рамки Осетии (в OSM она часть Грузии, «Южная Осетия, Цхинвал» не находится).
+ const viewbox=canonical==='Южная Осетия'&&city?.trim()?OSSETIA_VIEWBOX:undefined;
+ try{coords=await nominatimLookup(country,city,fetch,viewbox?{viewbox}:{});}catch(e){failure=e instanceof Error?e:new Error('Сервис координат недоступен');}
+ if(!coords&&!viewbox&&process.env['GOOGLE_MAPS_API_KEY']){
   try{coords=await googleLookup(country,city,process.env['GOOGLE_MAPS_API_KEY']);failure=null;}catch(e){failure=failure??(e instanceof Error?e:new Error('Сервис координат недоступен'));}
  }
  if(!coords){if(failure)throw failure;throw new Error('Не найден центр города или страны. Проверьте название.');}

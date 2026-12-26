@@ -40,6 +40,8 @@ export function AddPoint({ family = "", compact = false }: { family?: string; co
         familyName: String(form.get("surname") ?? ""),
         country: String(form.get("country") ?? ""),
         city: String(form.get("city") ?? ""),
+        countryTyped: String(form.get("country_typed") ?? ""),
+        cityTyped: String(form.get("city_typed") ?? ""),
         who: "other",
         consent: true,
         processingConsent: true,
