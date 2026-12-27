@@ -33,13 +33,54 @@ export type Database = {
         }
         Relationships: []
       }
+      ancestor_aliases: {
+        Row: {
+          alias: string
+          ancestor_id: string
+          context: string | null
+          created_at: string
+          id: string
+          page: string | null
+          source: string
+        }
+        ComputedFields: never
+        Insert: {
+          alias: string
+          ancestor_id: string
+          context?: string | null
+          created_at?: string
+          id?: string
+          page?: string | null
+          source: string
+        }
+        Update: {
+          alias?: string
+          ancestor_id?: string
+          context?: string | null
+          created_at?: string
+          id?: string
+          page?: string | null
+          source?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "ancestor_aliases_ancestor_id_fkey"
+            columns: ["ancestor_id"]
+            isOneToOne: false
+            referencedRelation: "ancestors"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       ancestors: {
         Row: {
           created_at: string
           created_from_claim_id: string | null
           id: string
+          label: string | null
           name: string
           note: string | null
+          qualifier: string | null
           village: string | null
         }
         ComputedFields: never
@@ -47,16 +88,20 @@ export type Database = {
           created_at?: string
           created_from_claim_id?: string | null
           id?: string
+          label?: never
           name: string
           note?: string | null
+          qualifier?: string | null
           village?: string | null
         }
         Update: {
           created_at?: string
           created_from_claim_id?: string | null
           id?: string
+          label?: never
           name?: string
           note?: string | null
+          qualifier?: string | null
           village?: string | null
         }
         Relationships: [
@@ -65,6 +110,76 @@ export type Database = {
             columns: ["created_from_claim_id"]
             isOneToOne: false
             referencedRelation: "lineage_claims"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      book_facts: {
+        Row: {
+          created_at: string
+          family_id: string | null
+          family_name_in_book: string
+          id: string
+          kind: string
+          loaded_from: string
+          printed_page: string | null
+          quote: string
+          reject_reason: string | null
+          site_ref: Json | null
+          source_document_id: string
+          source_page_index: number | null
+          status: string
+          summary: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          family_id?: string | null
+          family_name_in_book: string
+          id?: string
+          kind: string
+          loaded_from: string
+          printed_page?: string | null
+          quote: string
+          reject_reason?: string | null
+          site_ref?: Json | null
+          source_document_id: string
+          source_page_index?: number | null
+          status?: string
+          summary: string
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          family_id?: string | null
+          family_name_in_book?: string
+          id?: string
+          kind?: string
+          loaded_from?: string
+          printed_page?: string | null
+          quote?: string
+          reject_reason?: string | null
+          site_ref?: Json | null
+          source_document_id?: string
+          source_page_index?: number | null
+          status?: string
+          summary?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "book_facts_family_id_fkey"
+            columns: ["family_id"]
+            isOneToOne: false
+            referencedRelation: "families"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "book_facts_source_document_id_fkey"
+            columns: ["source_document_id"]
+            isOneToOne: false
+            referencedRelation: "source_documents"
             referencedColumns: ["id"]
           },
         ]
@@ -431,6 +546,58 @@ export type Database = {
           },
         ]
       }
+      family_villages: {
+        Row: {
+          census: NonNullable<Json>
+          census_confirmed: boolean | null
+          created_at: string
+          family_id: string
+          id: string
+          page: string | null
+          site_name: string | null
+          source: string
+          village_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          census?: NonNullable<Json>
+          census_confirmed?: never
+          created_at?: string
+          family_id: string
+          id?: string
+          page?: string | null
+          site_name?: string | null
+          source: string
+          village_id: string
+        }
+        Update: {
+          census?: NonNullable<Json>
+          census_confirmed?: never
+          created_at?: string
+          family_id?: string
+          id?: string
+          page?: string | null
+          site_name?: string | null
+          source?: string
+          village_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "family_villages_family_id_fkey"
+            columns: ["family_id"]
+            isOneToOne: false
+            referencedRelation: "families"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "family_villages_village_id_fkey"
+            columns: ["village_id"]
+            isOneToOne: false
+            referencedRelation: "villages"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       history_sources: {
         Row: {
           author_or_organization: string | null
@@ -589,8 +756,10 @@ export type Database = {
       map_points: {
         Row: {
           city: string | null
+          city_original: string | null
           consent_to_publish: boolean
           country: string
+          country_original: string | null
           created_at: string
           family_id: string
           guest_delete_token: string
@@ -602,13 +771,16 @@ export type Database = {
           reviewed_at: string | null
           reviewed_by: string | null
           status: string
+          submitted_by: string | null
           user_id: string | null
         }
         ComputedFields: never
         Insert: {
           city?: string | null
+          city_original?: string | null
           consent_to_publish?: boolean
           country: string
+          country_original?: string | null
           created_at?: string
           family_id: string
           guest_delete_token?: string
@@ -620,12 +792,15 @@ export type Database = {
           reviewed_at?: string | null
           reviewed_by?: string | null
           status?: string
+          submitted_by?: string | null
           user_id?: string | null
         }
         Update: {
           city?: string | null
+          city_original?: string | null
           consent_to_publish?: boolean
           country?: string
+          country_original?: string | null
           created_at?: string
           family_id?: string
           guest_delete_token?: string
@@ -637,6 +812,7 @@ export type Database = {
           reviewed_at?: string | null
           reviewed_by?: string | null
           status?: string
+          submitted_by?: string | null
           user_id?: string | null
         }
         Relationships: [
@@ -645,6 +821,13 @@ export type Database = {
             columns: ["family_id"]
             isOneToOne: false
             referencedRelation: "families"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "map_points_submitted_by_fkey"
+            columns: ["submitted_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
             referencedColumns: ["id"]
           },
         ]
@@ -718,6 +901,101 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      notable_people: {
+        Row: {
+          about: string
+          created_at: string
+          family_id: string
+          id: string
+          page: string
+          person: string
+          quote: string
+          source_document_id: string
+          source_page_index: number
+          status: string
+          years: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          about: string
+          created_at?: string
+          family_id: string
+          id?: string
+          page: string
+          person: string
+          quote: string
+          source_document_id: string
+          source_page_index: number
+          status?: string
+          years?: string | null
+        }
+        Update: {
+          about?: string
+          created_at?: string
+          family_id?: string
+          id?: string
+          page?: string
+          person?: string
+          quote?: string
+          source_document_id?: string
+          source_page_index?: number
+          status?: string
+          years?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "notable_people_family_id_fkey"
+            columns: ["family_id"]
+            isOneToOne: false
+            referencedRelation: "families"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "notable_people_source_document_id_fkey"
+            columns: ["source_document_id"]
+            isOneToOne: false
+            referencedRelation: "source_documents"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      ossetia_places: {
+        Row: {
+          aliases: string[]
+          created_at: string
+          id: string
+          kind: string
+          latitude: number
+          longitude: number
+          name: string
+          region: string
+          sources: string[]
+        }
+        ComputedFields: never
+        Insert: {
+          aliases?: string[]
+          created_at?: string
+          id?: string
+          kind: string
+          latitude: number
+          longitude: number
+          name: string
+          region: string
+          sources: string[]
+        }
+        Update: {
+          aliases?: string[]
+          created_at?: string
+          id?: string
+          kind?: string
+          latitude?: number
+          longitude?: number
+          name?: string
+          region?: string
+          sources?: string[]
+        }
+        Relationships: []
       }
       participant_activity: {
         Row: {
@@ -1075,6 +1353,39 @@ export type Database = {
           },
         ]
       }
+      support_messages: {
+        Row: {
+          body: string
+          created_at: string
+          id: string
+          status: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          body: string
+          created_at?: string
+          id?: string
+          status?: string
+          user_id: string
+        }
+        Update: {
+          body?: string
+          created_at?: string
+          id?: string
+          status?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "support_messages_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       surname_cards: {
         Row: {
           created_at: string
@@ -1188,6 +1499,45 @@ export type Database = {
           },
         ]
       }
+      surname_reviews: {
+        Row: {
+          created_at: string
+          explanation: string
+          relation: string
+          relative_surname: string
+          status: string
+          surname: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          explanation: string
+          relation: string
+          relative_surname?: string
+          status?: string
+          surname: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          explanation?: string
+          relation?: string
+          relative_surname?: string
+          status?: string
+          surname?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "surname_reviews_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: true
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       user_blocks: {
         Row: {
           blocked_id: string
@@ -1294,6 +1644,76 @@ export type Database = {
         }
         Relationships: []
       }
+      village_aliases: {
+        Row: {
+          alias: string
+          created_at: string
+          id: string
+          source: string
+          village_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          alias: string
+          created_at?: string
+          id?: string
+          source: string
+          village_id: string
+        }
+        Update: {
+          alias?: string
+          created_at?: string
+          id?: string
+          source?: string
+          village_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "village_aliases_village_id_fkey"
+            columns: ["village_id"]
+            isOneToOne: false
+            referencedRelation: "villages"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      villages: {
+        Row: {
+          coord_source: string | null
+          created_at: string
+          id: string
+          kind: string
+          lat: number | null
+          lon: number | null
+          name: string
+          qualifier: string | null
+          source: string
+        }
+        ComputedFields: never
+        Insert: {
+          coord_source?: string | null
+          created_at?: string
+          id?: string
+          kind?: string
+          lat?: number | null
+          lon?: number | null
+          name: string
+          qualifier?: string | null
+          source: string
+        }
+        Update: {
+          coord_source?: string | null
+          created_at?: string
+          id?: string
+          kind?: string
+          lat?: number | null
+          lon?: number | null
+          name?: string
+          qualifier?: string | null
+          source?: string
+        }
+        Relationships: []
+      }
     }
     Views: {
       [_ in never]: never
@@ -1321,6 +1741,19 @@ export type Database = {
         Returns: undefined
       }
       family_key: { Args: { v: string }; Returns: string }
+      family_pages: {
+        Args: { _family_id: string; _fuzzy?: boolean; _threshold?: number }
+        Returns: {
+          document_id: string
+          form: string
+          how: string
+          low_quality: boolean
+          page_index: number
+          printed_page: string
+          snippet: string
+          title: string
+        }[]
+      }
       family_search_stems: {
         Args: Record<PropertyKey, never>
         Returns: {
@@ -1381,11 +1814,50 @@ export type Database = {
         }[]
       }
       messaging_inbox: { Args: Record<PropertyKey, never>; Returns: Json }
+      public_book_facts: {
+        Args: { _family_ids: string[] }
+        Returns: {
+          author: string
+          family_id: string
+          family_name: string
+          family_slug: string
+          id: string
+          kind: string
+          person: string
+          printed_page: string
+          quote: string
+          quote_only: boolean
+          related_family_id: string
+          related_name: string
+          related_slug: string
+          relation: string
+          source_document_id: string
+          summary: string
+          title: string
+          village: string
+          year: number
+          years: string
+        }[]
+      }
       public_family_participant_counts: {
         Args: Record<PropertyKey, never>
         Returns: {
           family_id: string
           participant_count: number
+        }[]
+      }
+      public_family_villages: {
+        Args: { _family_id: string }
+        Returns: {
+          census: Json
+          census_dvory: number
+          kind: string
+          lat: number
+          lon: number
+          name: string
+          qualifier: string
+          sources: Json
+          village_id: string
         }[]
       }
       public_lineage_sources: {
@@ -1394,6 +1866,20 @@ export type Database = {
           citation: string
           id: string
           url: string
+        }[]
+      }
+      public_map_city_families: {
+        Args: { _family_id?: string }
+        Returns: {
+          city: string
+          city_mark_count: number
+          city_point_id: string
+          country: string
+          family_id: string
+          latitude: number
+          longitude: number
+          mark_count: number
+          point_id: string
         }[]
       }
       public_map_points: {

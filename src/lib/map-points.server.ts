@@ -11,9 +11,15 @@ let ossetia:{at:number;places:OssetiaPlace[]}|null=null;
 /** Справочник мест Осетии из таблицы ossetia_places; держим в памяти 10 минут. */
 export async function ossetiaPlaces(){
  if(ossetia&&Date.now()-ossetia.at<600_000)return ossetia.places;
- const rows=await supabaseAdmin.from('ossetia_places').select('name,aliases,latitude,longitude,kind,region,sources').range(0,9999);
- if(rows.error){console.error('ossetia_places read failed',rows.error.code);return ossetia?.places??[];}
- ossetia={at:Date.now(),places:fromRows(rows.data)};return ossetia.places;
+ // Сервер отдаёт не больше 1000 строк за запрос, а мест больше: читаем страницами.
+ const all:Parameters<typeof fromRows>[0][number][]=[];
+ for(let from=0;;from+=1000){
+  const rows=await supabaseAdmin.from('ossetia_places').select('name,aliases,latitude,longitude,kind,region,sources').order('id').range(from,from+999);
+  if(rows.error){console.error('ossetia_places read failed',rows.error.code);return ossetia?.places??[];}
+  all.push(...rows.data);
+  if(rows.data.length<1000)break;
+ }
+ ossetia={at:Date.now(),places:fromRows(all)};return ossetia.places;
 }
 
 /** То же, плюс откуда взято: из кэша и справочника запрос к внешнему сервису не уходил и паузы не требует. */
