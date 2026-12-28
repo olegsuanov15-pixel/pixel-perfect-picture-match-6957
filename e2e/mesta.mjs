@@ -189,12 +189,14 @@ try {
       check("кнопка отправляет acceptPlaceFix с номером отметки", accepted.some((body) => body.includes(FIX_ID)));
     }
   }
-  await page.unroute("**/_serverFn/**");
+  // Запросы, начатые до снятия подмены, не должны падать после закрытия браузера.
+  await page.unrouteAll({ behavior: "ignoreErrors" });
   check("ошибок JavaScript нет", errors.length === 0, errors.slice(0, 3).join(" | "));
 } catch (error) {
   await page.screenshot({ path: `${SHOTS}/oshibka.png` }).catch(() => {});
   check("сценарий дошёл до конца", false, error instanceof Error ? error.message.split("\n").slice(0, 3).join(" ") : String(error));
 } finally {
+  await page.unrouteAll({ behavior: "ignoreErrors" }).catch(() => {});
   await browser.close();
 }
 const failed = results.filter((row) => !row.ok).length;
