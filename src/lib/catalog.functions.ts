@@ -8,6 +8,7 @@ import { familyKey } from "./family-normalization";
 import { matchesSurname, sourcedHistories } from "./catalog-rules";
 import { buildLineage, relatedFamilies } from "./lineage";
 import { loadLineageBundle, type LineageDb } from "./lineage-bundle";
+import { directoryRows } from "./catalog-directory";
 import { catalogLine } from "./catalog-line";
 import { loadSurnameContext, loadClaimIndex, loadCardFamilyIds, loadCards, loadCatalogSnapshot, loadCatalogSummary, loadCityRows, loadDetails, loadFamilies, loadWorldCityRows, type CatalogSnapshot } from "./catalog-snapshot";
 import { citiesFromFamilyRows, markCountsFromRows } from "./map-cities";
@@ -18,7 +19,7 @@ import HIDDEN_FAMILIES from "@/data/familii-skryty.json";
 const hiddenFamily = (id: string) => id in (HIDDEN_FAMILIES as Record<string, string>);
 import OLD_FAMILY_SLUGS from "@/data/old-family-slugs.json";
 
-export const CATALOG_SCOPES = ["map", "list", "search", "places", "names", "stories", "village"] as const;
+export const CATALOG_SCOPES = ["map", "pins", "list", "search", "places", "names", "stories", "village"] as const;
 export type CatalogScope = (typeof CATALOG_SCOPES)[number];
 
 /**
@@ -27,7 +28,7 @@ export type CatalogScope = (typeof CATALOG_SCOPES)[number];
  * Страница рода берёт сёла для ссылок, без городов и без текстов карточек.
  */
 export function shapeCatalog(scope: CatalogScope, q: string, snapshot: CatalogSnapshot, cardIds: readonly string[] = []) {
-  const named = snapshot.families.filter((family) => !hiddenFamily(family.id) && matchesSurname(family, q));
+  const named = snapshot.families.filter((family) => !hiddenFamily(family.id) && (!q || matchesSurname(family, q)));
   const visibleIds = new Set<string>([
     ...snapshot.cityRows.map((row) => row.family_id),
     ...snapshot.details.map((row) => row.family_id),
@@ -69,6 +70,7 @@ export function shapeCatalog(scope: CatalogScope, q: string, snapshot: CatalogSn
     const family = familyById.get(id);
     return family && !hiddenFamily(family.id) ? family : undefined;
   });
+  if (scope === "pins") return { ...bare, families: [], allFamilies: [], cities };
   return { ...bare, participantCounts: snapshot.participantCounts, participantCount: snapshot.participantCount, cities: q ? [] : cities };
 }
 
@@ -76,13 +78,15 @@ export const getCatalog = createServerFn({ method: "GET" })
   .inputValidator((input: unknown) =>
     z.object({ q: z.string().max(150).default(""), scope: z.enum(CATALOG_SCOPES).default("map") }).parse(input),
   )
-  .handler(async ({ data }) => {
+  .handler(({ data }) => readCatalog(data));
+
+async function readCatalog(data: { scope: CatalogScope; q: string }) {
     if (data.scope === "map") return { ...shapeCatalog("map", data.q, await loadCatalogSnapshot()), lines: null };
     const needDetails = data.scope === "list" || data.scope === "places" || data.scope === "village" || data.scope === "search";
     const needCards = data.scope === "stories" || data.scope === "village";
     // Числа отметок для сортировки каталога и «есть ли фамилия на карте» для поиска.
     // В ответ уходят числа или фамилии, не координаты городов.
-    const needCities = data.scope === "list" || data.scope === "search";
+    const needCities = data.scope === "pins" || data.scope === "list" || data.scope === "search";
     const [families, details, cards, cardIds, cityRows, summary] = await Promise.all([
       loadFamilies(),
       needDetails ? loadDetails() : Promise.resolve([]),
@@ -99,7 +103,7 @@ export const getCatalog = createServerFn({ method: "GET" })
         details,
         cards,
         cityRows,
-        markCounts: markCountsFromRows(cityRows),
+        markCounts: data.scope === "pins" ? [] : markCountsFromRows(cityRows),
         participantCount: 0,
         participantCounts: [],
       },
@@ -115,7 +119,16 @@ export const getCatalog = createServerFn({ method: "GET" })
         shaped.allFamilies.map((f) => [f.id, catalogLine(homes.get(f.id) ?? [], byFamily ? byFamily.get(f.id) : null)]),
       ) as Record<string, string>,
     };
+  }
+
+export const getDirectory = createServerFn({ method: "GET" }).handler(async () => {
+  const { loadDirectory } = await import("./catalog-snapshot");
+  return loadDirectory(async () => {
+    const list = await readCatalog({ scope: "list", q: "" });
+    return directoryRows(list.allFamilies, list.lines!, new Map(list.markCounts.map(row => [row.family_id, row.count])));
   });
+});
+
 export const getFamily = createServerFn({ method: "GET" })
   .inputValidator((input: unknown) =>
     z

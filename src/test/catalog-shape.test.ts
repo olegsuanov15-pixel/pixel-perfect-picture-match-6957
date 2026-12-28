@@ -99,3 +99,10 @@ describe("catalog payload", () => {
     expect(stories.cities).toEqual([]);
   });
 });
+
+it("keeps the same city pins without sending the surname directory", () => {
+  const pins = shapeCatalog("pins", "", { ...snapshot, cards: [], details: [], markCounts: [] });
+  expect(pins.cities).toEqual(shapeCatalog("map", "", snapshot).cities);
+  expect(pins.allFamilies).toEqual([]);
+  expect(pins.families).toEqual([]);
+});

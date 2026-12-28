@@ -45,7 +45,12 @@ export const Route = createFileRoute("/")({
     q: typeof search["q"] === "string" ? search["q"] : "",
     mode: mapMode(search["mode"]),
   }),
-  loader: ({ context }) => context.queryClient.ensureQueryData(catalogQuery()),
+  loaderDeps: ({ search }) => ({
+    compact: (search.mode ?? "families") === "families" && !search.family && !search.q,
+  }),
+  loader: async ({ context, deps }) => {
+    await context.queryClient.ensureQueryData(catalogQuery("", deps.compact ? "pins" : "map"));
+  },
   head: () => pageHead("Иронкарта · цифровая карта Осетии", "Цифровая карта Осетии: селения, фамилии, опубликованные истории и одобренные отметки участников."),
   component: MapHome,
   errorComponent: DataError,
@@ -79,7 +84,13 @@ function matchesMonument(monument: Monument, query: string) {
 }
 
 function MapHome() {
-  const { data } = useSuspenseQuery(catalogQuery());
+  const { compact } = Route.useLoaderDeps();
+  const { data: base } = useSuspenseQuery(catalogQuery("", compact ? "pins" : "map"));
+  // Keep the controlled input responsive while the first search loads the full map.
+  const [draft, setDraft] = useState<{ value: string } | null>(null);
+  const [searchIntent, setSearchIntent] = useState(false);
+  const extended = useQuery({ ...catalogQuery(), enabled: compact && searchIntent });
+  const data = (compact && searchIntent && extended.data) || base;
   const { user } = useParticipant();
   const placeAsk = useQuery({ ...placeQuestionQuery(), enabled: Boolean(user) });
   const { point, q: query = "", mode = "families", intro, family: familySlug, kind: monumentKind, villages: villageFilter } = Route.useSearch();
@@ -92,10 +103,10 @@ function MapHome() {
   const [country, setCountry] = useState("");
   const [expanded, setExpanded] = useState(false);
   // Одно село = одна точка (pravila-ironkarta.md, п. 6): записи фамилий об одном селе слиты, в подписи только название.
-  const villageRecords = collectVillages(data.allFamilies, data.details);
-  const villages = groupVillages(villageEntries(data.allFamilies, data.details).entries).filter(
-    (village) => !inAbkhazia(village.latitude, village.longitude) && matchesVillage(village, q),
-  );
+  const villageRecords = useMemo(() => collectVillages(data.allFamilies, data.details), [data.allFamilies, data.details]);
+  const allVillages = useMemo(() => groupVillages(villageEntries(data.allFamilies, data.details).entries)
+    .filter(village => !inAbkhazia(village.latitude, village.longitude)), [data.allFamilies, data.details]);
+  const villages = allVillages.filter(village => matchesVillage(village, q));
   // Страница селения есть у записи с тем же названием (страницы селений строятся по записям фамилий).
   const villagePage = (village: MapVillage) => villageByName(villageRecords, village.name)?.slug ?? null;
   const villagePins: MapPoint[] = villages.map((village) => ({
@@ -128,14 +139,15 @@ function MapHome() {
   const selectedUnplaced = mode === "settlements" && point ? UNPLACED.find((item) => unplacedPointId(item) === point) : undefined;
   const abandonedCount = abandonedAt.size + abandonedOwn.length + unplaced.length;
   const selectedAbandoned: AbandonedVillage | undefined = mode === "settlements" && point ? (abandonedAt.get(point) ?? abandonedOwn.find((item) => abandonedPointId(item) === point)) : undefined;
+  const byId = useMemo(() => new Map(data.allFamilies.map(f => [f.id, f])), [data.allFamilies]);
   const cities = data.cities.flatMap((city) => {
     const families = pathFamily ? city.families.filter((family) => family.id === pathFamily.id) : city.families;
     if (!families.length) return [];
     const next = families.length === city.families.length ? city : { ...city, families, count: families.reduce((sum, family) => sum + family.count, 0) };
     if (country && next.country !== country) return [];
-    if (pathFamily) return [next];
+    if (pathFamily || (!q && mode !== "history")) return [next];
     const familyHit = next.families.some((family) =>
-      matchesSurname(data.allFamilies.find((item) => item.id === family.id) ?? { id: family.id, name: family.name, slug: family.slug, aliases: [] }, q),
+      matchesSurname(byId.get(family.id) ?? { id: family.id, name: family.name, slug: family.slug, aliases: [] }, q),
     );
     const placeHit = [next.city ?? "", next.country].some((value) => value.toLowerCase().includes(q.toLowerCase()));
     if (!familyHit && !placeHit) return [];
@@ -147,7 +159,7 @@ function MapHome() {
   const monuments = (monumentData.data ?? []).filter((item) => (!monumentKind || item.kind === monumentKind) && matchesMonument(item, q));
   const monumentPins: MapPoint[] = monuments.map((item) => ({ id: monumentPointId(item), family: item.name, slug: "", country: "Осетия", city: item.name, latitude: item.lat, longitude: item.lng, monument: item.kind }));
   const selectedMonument = mode === "monuments" ? (monumentData.data ?? []).find((item) => monumentPointId(item) === point) : undefined;
-  const familyByKey = familiesByKey(data.allFamilies);
+  const familyByKey = useMemo(() => familiesByKey(data.allFamilies), [data.allFamilies]);
   const familyPins: MapPoint[] = cities.flatMap((city) => {
     if (city.latitude == null || city.longitude == null || inAbkhazia(city.latitude, city.longitude)) return [];
     const only = city.families.length === 1 ? city.families[0] : undefined;
@@ -183,13 +195,12 @@ function MapHome() {
   const familiesCount = mode === "settlements" ? new Set(villages.flatMap((village) => village.families.map((family) => family.id))).size : new Set(cities.flatMap((city) => city.families.map((family) => family.id))).size;
   // Подсказки селений в поиске: живые сёла карты и покинутые сёла «Потерянной Осетии» (по всем, без фильтра запроса).
   const placeSuggestions = useMemo(() => {
-    const all = groupVillages(villageEntries(data.allFamilies, data.details).entries).filter((village) => !inAbkhazia(village.latitude, village.longitude));
-    const alive = all.map((village) => ({ id: village.id, name: village.name, hint: village.note ? "селение, по источнику не ясно" : "селение на карте" }));
+    const alive = allVillages.map((village) => ({ id: village.id, name: village.name, hint: village.note ? "селение, по источнику не ясно" : "селение на карте" }));
     const seen = new Set(alive.map((item) => item.name.toLocaleLowerCase("ru")));
     const gone = (abandonedData.data ?? []).filter((item) => !seen.has(abandonedName(item).toLocaleLowerCase("ru"))).map((item) => ({ id: abandonedPointId(item), name: abandonedName(item), hint: "покинутое село" }));
     const noPoint = UNPLACED.map((item) => ({ id: unplacedPointId(item), name: `${item.name} (${item.gorge})`, hint: "покинутое село, координаты уточняются" }));
     return [...alive, ...gone, ...noPoint];
-  }, [data.allFamilies, data.details, abandonedData.data]);
+  }, [allVillages, abandonedData.data]);
   const countries = [...new Set(data.cities.map((city) => city.country))].sort();
   const selectedCenter = selectedAbandoned && !selectedVillage ? { latitude: selectedAbandoned.lat, longitude: selectedAbandoned.lng } : selectedMonument ? { latitude: selectedMonument.lat, longitude: selectedMonument.lng } : selectedVillage ? { latitude: selectedVillage.latitude, longitude: selectedVillage.longitude } : selectedCity?.latitude != null && selectedCity.longitude != null ? { latitude: selectedCity.latitude, longitude: selectedCity.longitude } : null;
   const path = pathFamily && mode === "families" ? familyPath(pathFamily, data.details.find((row) => row.family_id === pathFamily.id), cities.flatMap((city) => {
@@ -222,12 +233,19 @@ function MapHome() {
 
   return (
     <main className="map-app">
-      <div className="map-search-panel">
+      <div className="map-search-panel" onFocusCapture={e => { if (e.target instanceof HTMLInputElement) setSearchIntent(true); }}>
         <SurnameSuggest
           label="Поиск селения или фамилии"
-          value={q}
+          value={draft?.value ?? q}
           families={data.allFamilies}
-          onChange={(value) => void navigate({ search: (prev) => ({ ...prev, q: value, family: undefined, point: undefined }), replace: true })}
+          onChange={(value) => {
+            const edit = { value };
+            setDraft(edit);
+            void navigate({
+              search: (prev) => ({ ...prev, q: value, family: undefined, point: undefined }),
+              replace: true,
+            }).finally(() => setDraft(current => current === edit ? null : current));
+          }}
           onPick={(family) => void navigate({ search: (prev) => ({ ...prev, q: family.name, family: family.slug, mode: "families", point: undefined }) })}
           places={placeSuggestions}
           onPlace={(id) => void navigate({ search: (prev) => ({ ...prev, mode: "settlements", q: placeSuggestions.find((item) => item.id === id)?.name ?? prev.q ?? "", family: undefined, point: id }) })}

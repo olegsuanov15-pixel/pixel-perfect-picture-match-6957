@@ -55,6 +55,12 @@ export function loadSurnameContext(read: () => Promise<ReturnType<typeof buildSu
   return readSlot(contextSlot, read);
 }
 
+type Directory = ReturnType<typeof import("./catalog-directory").directoryRows>;
+const directorySlot: Slot<Directory> = { current: null, pending: null };
+export function loadDirectory(read: () => Promise<Directory>) {
+  return readSlot(directorySlot, read);
+}
+
 const familiesSlot: Slot<CatalogSnapshot["families"]> = { current: null, pending: null };
 const detailsSlot: Slot<CatalogSnapshot["details"]> = { current: null, pending: null };
 const summarySlot: Slot<CatalogSummaryRow[] | null> = { current: null, pending: null };
@@ -106,7 +112,7 @@ export async function loadCityRows(familyId?: string) {
 
 export function clearCatalogSnapshot() {
   invalidatePublicFamilies();
-  for (const slot of [snapshotSlot, contextSlot, claimsSlot, familiesSlot, detailsSlot, summarySlot, cardsSlot,
+  for (const slot of [snapshotSlot, directorySlot, contextSlot, claimsSlot, familiesSlot, detailsSlot, summarySlot, cardsSlot,
     cardIdsSlot, worldCitiesSlot, participantsSlot]) {
     slot.current = null;
     slot.pending = null;
