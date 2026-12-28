@@ -139,6 +139,7 @@ export function runIntro({
   onFlat,
   showMarkers,
   onFinish,
+  onLanded,
 }: {
   map: MapLibreMap;
   container: HTMLElement;
@@ -151,6 +152,8 @@ export function runIntro({
   /** Ставит обычные маркеры и кластеры. */
   showMarkers: () => void;
   onFinish: () => void;
+  /** Камера встала на конечный вид: дальше нужны обычные плитки (см. capIntroTiles в world-map.tsx). */
+  onLanded?: () => void;
 }) {
   markSeen();
   let done = false;
@@ -437,6 +440,7 @@ export function runIntro({
     await landed;
     if (done) return;
     performance.mark("ik-intro-landed");
+    onLanded?.();
     const tilesBack = map.areTilesLoaded() ? Promise.resolve() : new Promise<void>((resolve) => map.once("idle", () => resolve()));
     await Promise.race([tilesBack, wait(300)]);
     if (done) return;

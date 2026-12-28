@@ -1,6 +1,7 @@
 import { useId, useState, type KeyboardEvent, type ReactNode } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { surnameSuggestions, type FamilyRecord } from "@/lib/catalog-rules";
+import { typoMatches } from "@/lib/fuzzy-search";
 
 /**
  * Search box with surname suggestions from the catalogue. Typing still filters the map (`onChange`);
@@ -40,7 +41,18 @@ export function SurnameSuggest({
   type Item = { kind: "place"; id: string; name: string; hint: string } | { kind: "family"; id: string; name: string; hint: string; family: FamilyRecord };
   const query = value.trim().toLocaleLowerCase("ru");
   const placeItems: Item[] = query && onPlace ? places.filter((place) => place.name.toLocaleLowerCase("ru").includes(query)).slice(0, 5).map((place) => ({ kind: "place", ...place })) : [];
-  const items: Item[] = [...placeItems, ...surnameSuggestions(families, value).map((family): Item => ({ kind: "family", id: family.id, name: family.name, hint: pickHint, family }))];
+  const exact: Item[] = [...placeItems, ...surnameSuggestions(families, value).map((family): Item => ({ kind: "family", id: family.id, name: family.name, hint: pickHint, family }))];
+  // Точного совпадения нет: похожие по написанию («Суаноы» → Суановы). Только подсказка, фамилии не склеиваются.
+  const typos: Item[] =
+    exact.length || !query
+      ? []
+      : [
+          ...(onPlace ? typoMatches(query, places, (place) => [place.name], 3).map((place): Item => ({ kind: "place", ...place })) : []),
+          ...typoMatches(query, families, (family) => [family.name, ...(family.aliases ?? [])], 5).map(
+            (family): Item => ({ kind: "family", id: family.id, name: family.name, hint: pickHint, family }),
+          ),
+        ];
+  const items: Item[] = exact.length ? exact : typos;
   const shown = open && items.length > 0;
 
   const go = (item: Item) => {
@@ -97,7 +109,12 @@ export function SurnameSuggest({
         {trailing}
       </div>
       {shown && (
-        <ul className="surname-suggest-list" id={listId} role="listbox" aria-label={placeItems.length ? "Селения и фамилии" : "Фамилии из каталога"}>
+        <ul className="surname-suggest-list" id={listId} role="listbox" aria-label={typos.length ? "Возможно, вы искали" : placeItems.length ? "Селения и фамилии" : "Фамилии из каталога"}>
+          {typos.length > 0 && (
+            <li role="presentation" className="surname-suggest-note">
+              Точно так не нашлось. Возможно, вы искали:
+            </li>
+          )}
           {items.map((item, index) => (
             <li
               key={`${item.kind}:${item.id}`}

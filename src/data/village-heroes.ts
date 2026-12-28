@@ -74,3 +74,16 @@ export function villageHero(page: VillageRecord, pages?: readonly VillageRecord[
 
 /** Все id с заставкой (для проверки п. 7: у каждого такого села заставка видна на живой странице). */
 export const HERO_VILLAGE_IDS = Object.keys(HEROES);
+
+/** Имя файла заставки по id села: основа картинки превью ссылки (src/assets/og, scripts/og/osnovy.py). */
+export const HERO_FILES: Record<string, string> = {
+  "36ae618e-1208-41e9-9abe-30f6d9c31a4e": "arkhon",
+  "9e76e118-9ef9-4796-b00e-54f0f39dfdbd": "dagom",
+  "24caf058-8499-4132-ac80-eafd43158592": "tsagat-lamardon",
+  "b6356778-1533-4da0-a11c-cc52ee24f976": "galiat",
+  "f7668952-5c87-4af8-9ac6-fbd1691ac9b0": "dzhimi",
+  "2ac8c2d5-ebe2-4af4-b747-f3557fda03e2": "kalak-mamison",
+  "ce955db4-7293-4c01-95ec-166aa2c819bc": "tli",
+  "915c5954-8605-4c20-be65-d56d64d07db2": "ursdon",
+  "445a4d6a-3b30-4bb9-867f-c304bccb82d0": "andiatikau",
+};

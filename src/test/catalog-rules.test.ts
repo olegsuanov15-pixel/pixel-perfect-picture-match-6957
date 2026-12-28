@@ -75,3 +75,13 @@ describe("pageTitle", () => {
     expect(pageTitle("Иронкарта · цифровая карта Осетии")).toBe("Иронкарта · цифровая карта Осетии");
   });
 });
+
+import { sourceLinkLabel } from "@/lib/surname-rules";
+describe("подпись ссылки на источник", () => {
+  it("словами, не адресом", () => {
+    expect(sourceLinkLabel("https://lostosetia.ru/object/153/")).toBe("Смотреть на «Потерянной Осетии»");
+    expect(sourceLinkLabel("https://search.rsl.ru/ru/record/01005418931")).toBe("Смотреть в РГБ");
+    expect(sourceLinkLabel("https://example.org/x")).toBe("Открыть источник");
+    expect(sourceLinkLabel("не адрес")).toBe("");
+  });
+});

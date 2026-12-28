@@ -41,6 +41,18 @@ async function fixVercelAssetCaching(outputDir: string) {
   await writeFile(file, JSON.stringify(config, null, 2));
 }
 
+// Двоичный файл как строка base64 в серверной сборке (`import x from "./file.wasm?base64"`): модуль
+// отрисовки картинок превью (src/lib/og-image.server.ts). Обычный ?inline для .wasm Vite не делает.
+const base64Import = {
+  name: "ironkarta-base64-import",
+  enforce: "pre" as const,
+  async load(id: string) {
+    if (!id.endsWith("?base64")) return null;
+    const data = await readFile(id.slice(0, -"?base64".length));
+    return `export default ${JSON.stringify(data.toString("base64"))};`;
+  },
+};
+
 export default defineConfig(({ command, mode }) => {
   // Переменные VITE_* вшиваются в сборку и доступны и в браузере, и на сервере.
   const env = loadEnv(mode, process.cwd(), "VITE_");
@@ -92,6 +104,7 @@ export default defineConfig(({ command, mode }) => {
       ],
     },
     plugins: [
+      base64Import,
       tailwindcss(),
       tsConfigPaths({ projects: ["./tsconfig.json"] }),
       tanstackStart({

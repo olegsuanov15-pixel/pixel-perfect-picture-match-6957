@@ -8,7 +8,7 @@ import { safeReturnPath } from '@/lib/auth-flow';
 import { pageHead } from '@/data/demo';
 export const Route = createFileRoute('/register')({
   validateSearch: (search: Record<string, unknown>): { returnTo?: string | undefined } => ({ returnTo: safeReturnPath(search['returnTo']) }),
-  head: () => pageHead('Регистрация', 'Создание аккаунта Иронкарты через Google или email.'), component: Register,
+  head: () => pageHead('Регистрация', 'Создание аккаунта Иронкарты через Google или почту.'), component: Register,
 });
 function Register() {
   const { returnTo } = Route.useSearch();
@@ -31,7 +31,7 @@ function Register() {
     <p>Точку на карте можно поставить только после регистрации. Затем нужны фамилия, страна и город: сайт сам поставит точку и сообщит об этом.</p>
     <GoogleButton busy={busy || social.busy} onClick={() => void social.signIn()} />
     <AuthDivider />
-    <form onSubmit={submit}><label className="field"><span>Email</span><input name="email" type="email" required autoComplete="email" /></label><label className="field"><span>Пароль · не менее 8 символов</span><input name="password" type="password" minLength={8} required autoComplete="new-password" /></label><label className="consent"><input type="checkbox" required /><span>Согласен на обработку данных по <Link to="/privacy" className="underline">политике конфиденциальности</Link></span></label><Button disabled={busy || social.busy} type="submit">{busy ? 'Создаём аккаунт…' : 'Зарегистрироваться'}</Button></form>
+    <form onSubmit={submit}><label className="field"><span>Почта</span><input name="email" type="email" required autoComplete="email" /></label><label className="field"><span>Пароль · не менее 8 символов</span><input name="password" type="password" minLength={8} required autoComplete="new-password" /></label><label className="consent"><input type="checkbox" required /><span>Согласен на обработку данных по <Link to="/privacy" className="underline">политике конфиденциальности</Link></span></label><Button disabled={busy || social.busy} type="submit">{busy ? 'Создаём аккаунт…' : 'Зарегистрироваться'}</Button></form>
     {message && <p role="status">{message}</p>}{social.error && <p role="alert">{social.error}</p>}
     <Link to="/auth" search={{ returnTo }} className="text-link">Уже есть аккаунт? Войти</Link>
   </section></main>;

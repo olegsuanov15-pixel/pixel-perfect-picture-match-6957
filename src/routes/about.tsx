@@ -6,6 +6,7 @@ export const Route = createFileRoute("/about")({
     pageHead(
       "О проекте",
       "Иронкарта: карта осетинских фамилий, которая помогает сохранять связь с родными местами.",
+      { path: "/about", image: "/og/page/o-proekte.jpg" },
     ),
   component: About,
 });

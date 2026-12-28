@@ -56,7 +56,7 @@ export function DataNotFound(props: { data?: unknown } = {}) {
 }
 
 /** Адрес с написанием, которое есть у нескольких фамилий: какую открыть, решает человек. */
-function SpellingChoice({ choices }: { choices: { name: string; slug: string }[] }) {
+export function SpellingChoice({ choices }: { choices: { name: string; slug: string }[] }) {
   return (
     <main className="page-main prose-page">
       <h1>Какую фамилию открыть?</h1>

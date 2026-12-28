@@ -21,7 +21,7 @@ export const Route = createFileRoute("/stories")({
     tab: search["tab"] === "families" || search["tab"] === "archive" ? search["tab"] : "feed",
   }),
   loader: ({ context }) => context.queryClient.ensureQueryData(catalogQuery("", "stories")),
-  head: () => pageHead("Истории фамилий", "Опубликованные предания и документы об осетинских фамилиях."),
+  head: () => pageHead("Истории фамилий", "Опубликованные предания и документы об осетинских фамилиях.", { path: "/stories", image: "/og/page/istorii.jpg" }),
   component: Stories,
   errorComponent: DataError,
   notFoundComponent: DataNotFound,

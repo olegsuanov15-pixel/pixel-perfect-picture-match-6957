@@ -54,6 +54,26 @@ export function groupedCities(marks: MarkRecord[]) {
   }
   return [...groups.values()].sort((a,b) => b.count-a.count || a.country.localeCompare(b.country,'ru'));
 }
+/** Разрешённые сайты (PRODUCT.md, принцип 6): подпись ссылки словами, не голым адресом. */
+const SITE_LABELS: [RegExp, string][] = [
+  [/(^|\.)lostosetia\.ru$/, "Смотреть на «Потерянной Осетии»"],
+  [/(^|\.)rsl\.ru$/, "Смотреть в РГБ"],
+  [/(^|\.)soigsi\.com$/, "Смотреть на сайте СОИГСИ"],
+  [/(^|\.)cgarso\.ru$/, "Смотреть в ЦГА РСО-А"],
+  [/(^|\.)archive\.gov\.ge$/, "Смотреть в Национальном архиве Грузии"],
+  [/(^|\.)as-ir\.ru$/, "Смотреть в реестре АС-ИР"],
+];
+
+/** Подпись ссылки на источник: «Смотреть на «Потерянной Осетии»», «Смотреть в РГБ»; чужой сайт: «Открыть источник». */
+export function sourceLinkLabel(url: string) {
+  try {
+    const host = new URL(url).hostname.replace(/^www\./, "");
+    return SITE_LABELS.find(([re]) => re.test(host))?.[1] ?? "Открыть источник";
+  } catch {
+    return "";
+  }
+}
+
 export function shortSource(url: string) {
   try { const u = new URL(url); return decodeURI(`${u.hostname.replace(/^www\./,'')}${u.pathname}`).replace(/\/$/,''); } catch { return ''; }
 }

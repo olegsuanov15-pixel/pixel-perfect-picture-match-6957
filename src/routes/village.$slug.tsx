@@ -23,7 +23,7 @@ export const Route = createFileRoute("/village/$slug")({
       if (moved) throw redirect({ to: "/village/$slug", params: { slug: moved.slug }, search: location.search as never, statusCode: 301 });
       throw notFound();
     }
-    return { title: village.title, region: village.region };
+    return { title: village.title, region: village.region, slug: village.slug };
   },
   head: ({ loaderData }) =>
     pageHead(
@@ -31,6 +31,9 @@ export const Route = createFileRoute("/village/$slug")({
       loaderData?.region
         ? `${loaderData.title}, ${loaderData.region}. Фамилии, источники и место на карте Иронкарты.`
         : "Селение на карте Иронкарты: фамилии и опубликованные источники.",
+      loaderData
+        ? { path: `/village/${encodeURIComponent(loaderData.slug)}`, image: `/og/village/${encodeURIComponent(loaderData.slug)}.jpg` }
+        : {},
     ),
   component: VillageRoute,
   errorComponent: DataError,

@@ -46,7 +46,7 @@ export const Route = createFileRoute("/")({
     mode: mapMode(search["mode"]),
   }),
   loader: ({ context }) => context.queryClient.ensureQueryData(catalogQuery()),
-  head: () => pageHead("Иронкарта · цифровая карта Осетии", "Цифровая карта Осетии: селения, фамилии, опубликованные истории и одобренные отметки участников."),
+  head: () => pageHead("Иронкарта · цифровая карта Осетии", "Цифровая карта Осетии: селения, фамилии, опубликованные истории и одобренные отметки участников.", { path: "/", image: "/og/page/glavnaya.jpg" }),
   component: MapHome,
   errorComponent: DataError,
   notFoundComponent: DataNotFound,

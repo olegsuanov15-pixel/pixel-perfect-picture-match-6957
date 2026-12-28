@@ -20,6 +20,7 @@ import { Route as RegisterRouteImport } from './routes/register'
 import { Route as RemovePointRouteImport } from './routes/remove-point'
 import { Route as ResetPasswordRouteImport } from './routes/reset-password'
 import { Route as SearchRouteImport } from './routes/search'
+import { Route as SitemapDotxmlRouteImport } from './routes/sitemap[.]xml'
 import { Route as StoriesRouteImport } from './routes/stories'
 import { Route as AuthenticatedAdminRouteImport } from './routes/_authenticated/admin'
 import { Route as AuthenticatedMessagesRouteImport } from './routes/_authenticated/messages'
@@ -30,6 +31,7 @@ import { Route as AuthenticatedSupportRouteImport } from './routes/_authenticate
 import { Route as FamilySlugRouteImport } from './routes/family.$slug'
 import { Route as SurnameSlugRouteImport } from './routes/surname.$slug'
 import { Route as VillageSlugRouteImport } from './routes/village.$slug'
+import { Route as OgKindFileRouteImport } from './routes/og.$kind.$file'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -85,6 +87,11 @@ const SearchRoute = SearchRouteImport.update({
   path: '/search',
   getParentRoute: () => rootRouteImport,
 } as any)
+const SitemapDotxmlRoute = SitemapDotxmlRouteImport.update({
+  id: '/sitemap.xml',
+  path: '/sitemap.xml',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const StoriesRoute = StoriesRouteImport.update({
   id: '/stories',
   path: '/stories',
@@ -135,6 +142,11 @@ const VillageSlugRoute = VillageSlugRouteImport.update({
   path: '/village/$slug',
   getParentRoute: () => rootRouteImport,
 } as any)
+const OgKindFileRoute = OgKindFileRouteImport.update({
+  id: '/og/$kind/$file',
+  path: '/og/$kind/$file',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -147,6 +159,7 @@ export interface FileRoutesByFullPath {
   '/remove-point': typeof RemovePointRoute
   '/reset-password': typeof ResetPasswordRoute
   '/search': typeof SearchRoute
+  '/sitemap.xml': typeof SitemapDotxmlRoute
   '/stories': typeof StoriesRoute
   '/admin': typeof AuthenticatedAdminRoute
   '/messages': typeof AuthenticatedMessagesRoute
@@ -157,6 +170,7 @@ export interface FileRoutesByFullPath {
   '/family/$slug': typeof FamilySlugRoute
   '/surname/$slug': typeof SurnameSlugRoute
   '/village/$slug': typeof VillageSlugRoute
+  '/og/$kind/$file': typeof OgKindFileRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -169,6 +183,7 @@ export interface FileRoutesByTo {
   '/remove-point': typeof RemovePointRoute
   '/reset-password': typeof ResetPasswordRoute
   '/search': typeof SearchRoute
+  '/sitemap.xml': typeof SitemapDotxmlRoute
   '/stories': typeof StoriesRoute
   '/admin': typeof AuthenticatedAdminRoute
   '/messages': typeof AuthenticatedMessagesRoute
@@ -179,6 +194,7 @@ export interface FileRoutesByTo {
   '/family/$slug': typeof FamilySlugRoute
   '/surname/$slug': typeof SurnameSlugRoute
   '/village/$slug': typeof VillageSlugRoute
+  '/og/$kind/$file': typeof OgKindFileRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -193,6 +209,7 @@ export interface FileRoutesById {
   '/remove-point': typeof RemovePointRoute
   '/reset-password': typeof ResetPasswordRoute
   '/search': typeof SearchRoute
+  '/sitemap.xml': typeof SitemapDotxmlRoute
   '/stories': typeof StoriesRoute
   '/_authenticated/admin': typeof AuthenticatedAdminRoute
   '/_authenticated/messages': typeof AuthenticatedMessagesRoute
@@ -203,6 +220,7 @@ export interface FileRoutesById {
   '/family/$slug': typeof FamilySlugRoute
   '/surname/$slug': typeof SurnameSlugRoute
   '/village/$slug': typeof VillageSlugRoute
+  '/og/$kind/$file': typeof OgKindFileRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -217,6 +235,7 @@ export interface FileRouteTypes {
     | '/remove-point'
     | '/reset-password'
     | '/search'
+    | '/sitemap.xml'
     | '/stories'
     | '/admin'
     | '/messages'
@@ -227,6 +246,7 @@ export interface FileRouteTypes {
     | '/family/$slug'
     | '/surname/$slug'
     | '/village/$slug'
+    | '/og/$kind/$file'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -239,6 +259,7 @@ export interface FileRouteTypes {
     | '/remove-point'
     | '/reset-password'
     | '/search'
+    | '/sitemap.xml'
     | '/stories'
     | '/admin'
     | '/messages'
@@ -249,6 +270,7 @@ export interface FileRouteTypes {
     | '/family/$slug'
     | '/surname/$slug'
     | '/village/$slug'
+    | '/og/$kind/$file'
   id:
     | '__root__'
     | '/'
@@ -262,6 +284,7 @@ export interface FileRouteTypes {
     | '/remove-point'
     | '/reset-password'
     | '/search'
+    | '/sitemap.xml'
     | '/stories'
     | '/_authenticated/admin'
     | '/_authenticated/messages'
@@ -272,6 +295,7 @@ export interface FileRouteTypes {
     | '/family/$slug'
     | '/surname/$slug'
     | '/village/$slug'
+    | '/og/$kind/$file'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -286,10 +310,12 @@ export interface RootRouteChildren {
   RemovePointRoute: typeof RemovePointRoute
   ResetPasswordRoute: typeof ResetPasswordRoute
   SearchRoute: typeof SearchRoute
+  SitemapDotxmlRoute: typeof SitemapDotxmlRoute
   StoriesRoute: typeof StoriesRoute
   FamilySlugRoute: typeof FamilySlugRoute
   SurnameSlugRoute: typeof SurnameSlugRoute
   VillageSlugRoute: typeof VillageSlugRoute
+  OgKindFileRoute: typeof OgKindFileRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -371,6 +397,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SearchRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/sitemap.xml': {
+      id: '/sitemap.xml'
+      path: '/sitemap.xml'
+      fullPath: '/sitemap.xml'
+      preLoaderRoute: typeof SitemapDotxmlRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/stories': {
       id: '/stories'
       path: '/stories'
@@ -441,6 +474,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof VillageSlugRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/og/$kind/$file': {
+      id: '/og/$kind/$file'
+      path: '/og/$kind/$file'
+      fullPath: '/og/$kind/$file'
+      preLoaderRoute: typeof OgKindFileRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -477,10 +517,12 @@ const rootRouteChildren: RootRouteChildren = {
   RemovePointRoute: RemovePointRoute,
   ResetPasswordRoute: ResetPasswordRoute,
   SearchRoute: SearchRoute,
+  SitemapDotxmlRoute: SitemapDotxmlRoute,
   StoriesRoute: StoriesRoute,
   FamilySlugRoute: FamilySlugRoute,
   SurnameSlugRoute: SurnameSlugRoute,
   VillageSlugRoute: VillageSlugRoute,
+  OgKindFileRoute: OgKindFileRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

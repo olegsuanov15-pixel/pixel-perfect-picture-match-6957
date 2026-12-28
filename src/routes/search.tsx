@@ -1,5 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useSuspenseQuery } from "@tanstack/react-query";
+import { useQuery, useSuspenseQuery } from "@tanstack/react-query";
+import { typoMatches } from "@/lib/fuzzy-search";
 import { ArrowRight } from "lucide-react";
 import { catalogQuery } from "@/lib/catalog-query";
 import { DataError, DataNotFound } from "@/components/ironkarta/data-boundaries";
@@ -25,6 +26,9 @@ function SearchPage() {
   const { q = "" } = Route.useSearch();
   const safeQ = q.slice(0, 150);
   const { data } = useSuspenseQuery(catalogQuery(safeQ, "search"));
+  // Ничего не нашлось: похожие по написанию из всего каталога («Суаноы» → Суановы).
+  const names = useQuery({ ...catalogQuery("", "names"), enabled: Boolean(safeQ) && !data.families.length });
+  const similar = names.data ? typoMatches(safeQ, names.data.allFamilies, (f) => [f.name, ...f.aliases], 5) : [];
   return (
     <main className="page-main">
       <section className="intro">
@@ -53,7 +57,21 @@ function SearchPage() {
       {!data.families.length && (
         <div className="family-description">
           <h2 className="section-title">Ничего не найдено</h2>
-          <p>Попробуйте другую фамилию или её часть.</p>
+          {similar.length > 0 ? (
+            <p>
+              Возможно, вы искали:{" "}
+              {similar.map((f, i) => (
+                <span key={f.id}>
+                  {i > 0 && ", "}
+                  <Link to="/surname/$slug" params={{ slug: f.name.toLocaleLowerCase("ru") }} className="text-link">
+                    {f.name}
+                  </Link>
+                </span>
+              ))}
+            </p>
+          ) : (
+            <p>Попробуйте другую фамилию или её часть.</p>
+          )}
         </div>
       )}
     </main>

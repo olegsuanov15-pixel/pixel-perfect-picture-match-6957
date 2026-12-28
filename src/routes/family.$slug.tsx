@@ -9,7 +9,7 @@ function oldAddress(slug:string,family:{slug:string;name:string},search:unknown)
 export const Route=createFileRoute('/family/$slug')({
   validateSearch:(s:Record<string,unknown>):{tab?:SurnameTab}=>({tab:s['tab']==='tree'||s['tab']==='villages'||s['tab']==='sources'?s['tab']:'overview'}),
   loader:async({context,params,location})=>{const [family]=await Promise.all([context.queryClient.ensureQueryData(familyQuery(params.slug)),context.queryClient.ensureQueryData(catalogQuery("", "places"))]);oldAddress(params.slug,family.family,location.search);return family;},
-  head:({loaderData})=>pageHead(loaderData?.family.name??'Фамилия не найдена',loaderData?.cards[0]?.summary??'История фамилии и места, где живут участники Иронкарты.'),
+  head:({loaderData})=>pageHead(loaderData?.family.name??'Фамилия не найдена',loaderData?.cards[0]?.summary??'История фамилии и места, где живут участники Иронкарты.',loaderData?{path:`/surname/${loaderData.family.slug}`,image:`/og/surname/${loaderData.family.slug}.jpg`}:{}),
   component:FamilyRoute,errorComponent:DataError,notFoundComponent:DataNotFound,
 });
 function FamilyRoute(){const {slug}=Route.useParams();const {tab='overview'}=Route.useSearch();const navigate=Route.useNavigate();return <SurnamePage slug={slug} tab={tab} onTab={tab=>void navigate({search:{tab}})}/>;}

@@ -12,7 +12,7 @@ import { pageHead } from '@/data/demo';
 import { SESSION_EXPIRED } from '@/lib/session';
 export const Route = createFileRoute('/auth')({
   validateSearch: (search: Record<string, unknown>): { returnTo?: string | undefined; expired?: boolean } => ({ returnTo: safeReturnPath(search['returnTo']), ...(search['expired'] === true || search['expired'] === 'true' ? { expired: true } : {}) }),
-  head: () => pageHead('Вход', 'Вход в Иронкарту через Google или email.'), component: Auth,
+  head: () => pageHead('Вход', 'Вход в Иронкарту через Google или почту.'), component: Auth,
 });
 function Auth() {
   const { user } = useParticipant();
@@ -41,7 +41,7 @@ function Auth() {
     {user ? <><p>{social.busy ? 'Открываем профиль…' : 'Вы вошли в аккаунт.'}</p><Button asChild><Link to="/profile">Мой профиль</Link></Button><Button asChild variant="outline" className="ml-2"><Link to="/">К карте</Link></Button></> : <>
       <GoogleButton busy={busy || social.busy} onClick={() => void social.signIn()} />
       <AuthDivider />
-      <form onSubmit={emailLogin}><label className="field"><span>Email</span><input name="email" type="email" autoComplete="email" required /></label><label className="field"><span>Пароль</span><input name="password" type="password" autoComplete="current-password" required /></label><Button type="submit" className="w-full" disabled={busy || social.busy}>Войти</Button></form>
+      <form onSubmit={emailLogin}><label className="field"><span>Почта</span><input name="email" type="email" autoComplete="email" required /></label><label className="field"><span>Пароль</span><input name="password" type="password" autoComplete="current-password" required /></label><Button type="submit" className="w-full" disabled={busy || social.busy}>Войти</Button></form>
       <div className="my-4 flex flex-wrap justify-between gap-3"><Link to="/register" search={{ returnTo }}>Регистрация</Link><Link to="/forgot-password">Забыли пароль?</Link></div>
     </>}
     {(error || social.error) && <p role="alert">{error || social.error}</p>}

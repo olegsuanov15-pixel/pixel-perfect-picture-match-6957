@@ -30,6 +30,42 @@ const IK = {
 
 // Подписи карты по-русски, иначе латиницей: местное письмо (грузинское, арабское, деванагари…) тянуло
 // десятки файлов шрифтов на телефоне (задание 9.12, п. 5). Местное название только если нет ни того, ни другого.
+/**
+ * Плитки на время интро (проверка перед анонсом 28.12.2026): шар и перелёт к Осетии берут плитки на уровень
+ * грубее нужного. Векторная плитка при увеличении остаётся чёткой, на маленьком шаре разницы не видно, а
+ * скачивается в несколько раз меньше (было около 13 МБ на телефоне). Возвращает функцию, которая снимает
+ * ограничение: после посадки камеры, пропуска интро или плоской карты по таймеру.
+ */
+/** На отдалении (шар, широкий перелёт) плитки на два уровня грубее; ближе к Осетии полные: там пауза интро и подписи городов. */
+const INTRO_TILE_DROP = 2;
+const INTRO_FULL_TILES_ZOOM = 4.5;
+function capIntroTiles(map: MapLibreMap): () => void {
+  const sources = Object.entries(map.getStyle()?.sources ?? {})
+    .filter(([, spec]) => spec.type === "vector")
+    .map(([id]) => map.getSource(id) as unknown as { maxzoom: number } | undefined)
+    .filter((source): source is { maxzoom: number } => Boolean(source));
+  const original = sources.map((source) => source.maxzoom);
+  const apply = () => {
+    const zoom = map.getZoom();
+    const cap = zoom >= INTRO_FULL_TILES_ZOOM ? Infinity : Math.max(1, Math.floor(zoom) - INTRO_TILE_DROP);
+    sources.forEach((source, i) => {
+      source.maxzoom = Math.min(original[i]!, cap);
+    });
+  };
+  apply();
+  map.on("move", apply);
+  let released = false;
+  return () => {
+    if (released) return;
+    released = true;
+    map.off("move", apply);
+    sources.forEach((source, i) => {
+      source.maxzoom = original[i]!;
+    });
+    map.triggerRepaint();
+  };
+}
+
 /** Радиус шара MapLibre (globe) в пикселях на зуме z: мир 512·2^z по экватору (сверено по снимкам 390–1920: 186–193 px). */
 function globeRadius(zoom: number) {
   return Math.round((512 * 2 ** zoom) / (2 * Math.PI));
@@ -565,6 +601,7 @@ export function WorldMap({
     let stopIntro: (() => void) | null = null;
     let introFallback = 0;
     let introArm = 0;
+    let releaseIntroTiles: () => void = () => {};
     const observer = new ResizeObserver(() => map?.resize());
     observer.observe(container);
     // Силуэт глобуса на месте будущего шара: центр карты с отступами, радиус шара на стартовом зуме интро.
@@ -620,6 +657,7 @@ export function WorldMap({
         introFallback = window.setTimeout(() => {
           if (introPhase !== "waiting" || cancelled || !map) return;
           introPhase = "flat";
+          releaseIntroTiles();
           container.dataset["introTiles"] = "timeout";
           try {
             map.setProjection({ type: "mercator" });
@@ -637,7 +675,10 @@ export function WorldMap({
       map.once("style.load", () => {
         if (!map) return;
         // Не тип globe: тот между зумами 11 и 12 сам перетекает в плоскую карту и на эту секунду показывает обратную сторону.
-        if (introPhase === "waiting") map.setProjection({ type: "vertical-perspective" });
+        if (introPhase === "waiting") {
+          map.setProjection({ type: "vertical-perspective" });
+          releaseIntroTiles = capIntroTiles(map);
+        }
         try {
           applyIronkartaStyle(map);
         } catch (error) {
@@ -696,11 +737,14 @@ export function WorldMap({
             points: pointsRef.current.flatMap((point) => (point.latitude === null || point.longitude === null ? [] : [{ latitude: point.latitude, longitude: point.longitude, country: point.country }])),
             finalView: () => viewInside(focusRef.current, container),
             paper: IK.road,
+            onLanded: () => releaseIntroTiles(),
             onFlat: () => {
+              releaseIntroTiles();
               container.dataset["projection"] = "mercator";
             },
             showMarkers: () => placeMarkers(current, maplibre, pointsRef.current, selectedRef.current, showPopupRef.current, onSelectRef.current, markersRef.current),
             onFinish: () => {
+              releaseIntroTiles();
               introActive.current = false;
             },
           });
@@ -721,6 +765,7 @@ export function WorldMap({
     });
     return () => {
       cancelled = true;
+      releaseIntroTiles();
       window.clearTimeout(introFallback);
       window.clearTimeout(introArm);
       stopIntro?.();
