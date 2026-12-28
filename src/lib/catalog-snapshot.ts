@@ -1,5 +1,6 @@
 import type { Json } from "@/integrations/supabase/types";
 import { allRows } from "./all-rows";
+import type { CatalogSummaryRow } from "./catalog-line";
 import { markCountsFromRows, type CityFamilyRow } from "./map-cities";
 
 /** Запас на одной копии сервера. Общий ответ посетителям держит край хостинга (public-cache), минуту. */
@@ -43,6 +44,7 @@ let loading: Promise<CatalogSnapshot> | null = null;
 type Slot<T> = { current: { at: number; value: T } | null; pending: Promise<T> | null };
 const familiesSlot: Slot<CatalogSnapshot["families"]> = { current: null, pending: null };
 const detailsSlot: Slot<CatalogSnapshot["details"]> = { current: null, pending: null };
+const summarySlot: Slot<CatalogSummaryRow[] | null> = { current: null, pending: null };
 const cardsSlot: Slot<CatalogSnapshot["cards"]> = { current: null, pending: null };
 const cardIdsSlot: Slot<string[]> = { current: null, pending: null };
 const worldCitiesSlot: Slot<CityFamilyRow[]> = { current: null, pending: null };
@@ -91,6 +93,7 @@ export function clearCatalogSnapshot() {
   cached = null;
   familiesSlot.current = null;
   detailsSlot.current = null;
+  summarySlot.current = null;
   cardsSlot.current = null;
   cardIdsSlot.current = null;
   worldCitiesSlot.current = null;
@@ -137,6 +140,24 @@ export function loadDetails() {
     );
     if (details.error) throw new Error(details.error.message);
     return details.data;
+  });
+}
+
+/**
+ * Сводка для строки каталога (public_catalog_summary): сёла фамилии, включая переписи, и число фактов из книг.
+ * Нет функции в базе или ошибка: null, каталог показывает строку по родовым сёлам, как раньше.
+ */
+export function loadCatalogSummary() {
+  return readSlot(summarySlot, async () => {
+    const { publicDatabase } = await import("./catalog.server");
+    const db = publicDatabase();
+    const rpc = db.rpc.bind(db) as unknown as (fn: string) => { order: (c: string) => { range: (a: number, b: number) => PromiseLike<{ data: CatalogSummaryRow[] | null; error: { message: string } | null }> } };
+    const rows = await allRows((from, to) => rpc("public_catalog_summary").order("family_id").range(from, to), MAX_ROWS);
+    if (rows.error) {
+      console.error("public_catalog_summary", rows.error.message);
+      return null;
+    }
+    return rows.data;
   });
 }
 

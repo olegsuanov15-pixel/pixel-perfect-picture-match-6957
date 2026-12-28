@@ -6,7 +6,8 @@ import { familyKey } from "./family-normalization";
 import { matchesSurname, sourcedHistories } from "./catalog-rules";
 import { buildLineage, relatedFamilies } from "./lineage";
 import { loadLineageBundle, type LineageDb } from "./lineage-bundle";
-import { loadCardFamilyIds, loadCards, loadCatalogSnapshot, loadCityRows, loadDetails, loadFamilies, loadWorldCityRows, type CatalogSnapshot } from "./catalog-snapshot";
+import { catalogLine } from "./catalog-line";
+import { loadCardFamilyIds, loadCards, loadCatalogSnapshot, loadCatalogSummary, loadCityRows, loadDetails, loadFamilies, loadWorldCityRows, type CatalogSnapshot } from "./catalog-snapshot";
 import { citiesFromFamilyRows, markCountsFromRows } from "./map-cities";
 import { visibleVillages, withoutHeadings, type CensusVillage } from "./family-villages";
 // Пустые фамилии без точек на карте (задача владельца 8.12.2026, п. 4а): скрыты из каталога и поиска, из базы не удалены.
@@ -74,20 +75,21 @@ export const getCatalog = createServerFn({ method: "GET" })
     z.object({ q: z.string().max(150).default(""), scope: z.enum(CATALOG_SCOPES).default("map") }).parse(input),
   )
   .handler(async ({ data }) => {
-    if (data.scope === "map") return shapeCatalog("map", data.q, await loadCatalogSnapshot());
+    if (data.scope === "map") return { ...shapeCatalog("map", data.q, await loadCatalogSnapshot()), lines: null };
     const needDetails = data.scope === "list" || data.scope === "places" || data.scope === "village" || data.scope === "search";
     const needCards = data.scope === "stories" || data.scope === "village";
     // Числа отметок для сортировки каталога и «есть ли фамилия на карте» для поиска.
     // В ответ уходят числа или фамилии, не координаты городов.
     const needCities = data.scope === "list" || data.scope === "search";
-    const [families, details, cards, cardIds, cityRows] = await Promise.all([
+    const [families, details, cards, cardIds, cityRows, summary] = await Promise.all([
       loadFamilies(),
       needDetails ? loadDetails() : Promise.resolve([]),
       needCards ? loadCards() : Promise.resolve([]),
       data.scope === "search" ? loadCardFamilyIds() : Promise.resolve([]),
       needCities ? loadWorldCityRows() : Promise.resolve([]),
+      data.scope === "list" ? loadCatalogSummary() : Promise.resolve(null),
     ]);
-    return shapeCatalog(
+    const shaped = shapeCatalog(
       data.scope,
       data.q,
       {
@@ -101,6 +103,16 @@ export const getCatalog = createServerFn({ method: "GET" })
       },
       cardIds,
     );
+    // Строка каталога: сёла с переписями и факты из книг. null — сводки нет, строка по родовым сёлам.
+    if (data.scope !== "list") return { ...shaped, lines: null };
+    const byFamily = summary ? new Map(summary.map((row) => [row.family_id, row])) : null;
+    const homes = new Map(shaped.details.map((row) => [row.family_id, row.home_villages ?? []]));
+    return {
+      ...shaped,
+      lines: Object.fromEntries(
+        shaped.allFamilies.map((f) => [f.id, catalogLine(homes.get(f.id) ?? [], byFamily ? byFamily.get(f.id) : null)]),
+      ) as Record<string, string>,
+    };
   });
 export const getFamily = createServerFn({ method: "GET" })
   .inputValidator((input: unknown) =>
