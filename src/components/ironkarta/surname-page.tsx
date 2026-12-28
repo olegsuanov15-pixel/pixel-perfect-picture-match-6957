@@ -36,10 +36,13 @@ export function SurnamePage({
   slug,
   tab = "overview",
   onTab,
+  embedded = false,
 }: {
   slug: string;
   tab?: SurnameTab;
   onTab?: (tab: SurnameTab) => void;
+  /** Внутри кабинета «Мой род»: только содержимое вкладки, без шапки и полосы вкладок (они у кабинета свои). */
+  embedded?: boolean;
 }) {
   const { data } = useSuspenseQuery(familyQuery(slug));
   const catalog = useSuspenseQuery(catalogQuery("", "places"));
@@ -176,55 +179,8 @@ export function SurnamePage({
     }
   }
 
-  return (
-    <main className="page-main surname-page app-content">
-      <LandscapeHero title={family.name} subtitle="Осетинская фамилия (ирон)">
-        <div className="hero-tools">
-          <Button asChild variant="ghost" size="icon" aria-label="Назад к каталогу">
-            <Link to="/catalog">
-              <ArrowLeft />
-            </Link>
-          </Button>
-          <div className="hero-right-tools">
-            <Button variant="ghost" size="icon" aria-label="Поделиться фамилией" onClick={() => void share()}>
-              <Share2 />
-            </Button>
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <Button variant="ghost" size="icon" aria-label="Ещё действия">
-                  <MoreHorizontal />
-                </Button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent>
-                <DropdownMenuItem onSelect={() => choose("sources")}>Источники</DropdownMenuItem>
-                <DropdownMenuItem onSelect={() => void share()}>Поделиться ссылкой</DropdownMenuItem>
-              </DropdownMenuContent>
-            </DropdownMenu>
-          </div>
-        </div>
-        <BookmarkButton kind="surname" slug={family.slug} title={family.name} />
-      </LandscapeHero>
-      <div className="pill-tabs surname-tabs" role="tablist" aria-label="Разделы фамилии">
-        {(
-          [
-            { id: "overview", label: "Обзор", icon: BookOpen },
-            { id: "tree", label: "Родословная", icon: GitBranch },
-            { id: "villages", label: "Селения", icon: MapPin },
-            { id: "sources", label: "Источники", icon: Layers },
-          ] as const
-        ).map((item) => (
-          <Button
-            key={item.id}
-            role="tab"
-            aria-selected={tab === item.id}
-            variant={tab === item.id ? "default" : "outline"}
-            onClick={() => choose(item.id)}
-          >
-            <item.icon />
-            {item.label}
-          </Button>
-        ))}
-      </div>
+  const body = (
+    <>
       {tab === "overview" && (
         <>
           <FamilySpellings groups={data.spellings ?? []} />
@@ -457,7 +413,71 @@ export function SurnamePage({
         {!modest && <StorySubmission familyId={family.id} kind="share" />}
         {!modest && <StorySubmission familyId={family.id} kind="correction" />}
       </div>
+    </>
+  );
+  if (embedded) return <div className="surname-embedded">{body}</div>;
+
+  return (
+    <main className="page-main surname-page app-content">
+      <LandscapeHero title={family.name} subtitle="Осетинская фамилия (ирон)">
+        <div className="hero-tools">
+          <Button asChild variant="ghost" size="icon" aria-label="Назад к каталогу">
+            <Link to="/catalog">
+              <ArrowLeft />
+            </Link>
+          </Button>
+          <div className="hero-right-tools">
+            <Button variant="ghost" size="icon" aria-label="Поделиться фамилией" onClick={() => void share()}>
+              <Share2 />
+            </Button>
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button variant="ghost" size="icon" aria-label="Ещё действия">
+                  <MoreHorizontal />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent>
+                <DropdownMenuItem onSelect={() => choose("sources")}>Источники</DropdownMenuItem>
+                <DropdownMenuItem onSelect={() => void share()}>Поделиться ссылкой</DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          </div>
+        </div>
+        <BookmarkButton kind="surname" slug={family.slug} title={family.name} />
+      </LandscapeHero>
+      <SurnameTabs tab={tab} onTab={choose} />
+      {body}
     </main>
+  );
+}
+
+/**
+ * Полоса вкладок фамилии: на странице фамилии и в кабинете «Мой род» одна и та же, видна сразу под шапкой
+ * (задание 28.12.2026). Без ?tab= в адресе активна «Обзор».
+ */
+export function SurnameTabs({ tab, onTab }: { tab: SurnameTab; onTab: (tab: SurnameTab) => void }) {
+  return (
+    <div className="pill-tabs surname-tabs" role="tablist" aria-label="Разделы фамилии">
+      {(
+        [
+          { id: "overview", label: "Обзор", icon: BookOpen },
+          { id: "tree", label: "Родословная", icon: GitBranch },
+          { id: "villages", label: "Селения", icon: MapPin },
+          { id: "sources", label: "Источники", icon: Layers },
+        ] as const
+      ).map((item) => (
+        <Button
+          key={item.id}
+          role="tab"
+          aria-selected={tab === item.id}
+          variant={tab === item.id ? "default" : "outline"}
+          onClick={() => onTab(item.id)}
+        >
+          <item.icon />
+          {item.label}
+        </Button>
+      ))}
+    </div>
   );
 }
 

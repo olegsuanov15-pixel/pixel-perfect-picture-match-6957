@@ -1,4 +1,4 @@
-import panorama from '@/assets/caucasus-panorama.webp';
+import { Panorama } from './panorama';
 import { Link } from "@tanstack/react-router";
 import { Heart, ArrowUpRight } from "lucide-react";
 import { AccountMenu } from "./account-menu";
@@ -26,7 +26,7 @@ export function Ornament() {
 export function SiteHeader() {
 
   return (
-    <header className="site-header"><img className="header-landscape" src={panorama} alt=""/>
+    <header className="site-header"><Panorama className="header-landscape" alt=""/>
       <Link to="/" className="brand">
         <Ornament />
         <span className="brand-divider" />

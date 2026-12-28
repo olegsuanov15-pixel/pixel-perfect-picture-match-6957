@@ -44,7 +44,7 @@ It joins two things in one place: a consent-based, moderated map of where Osseti
 ## Evidence on Hand
 
 - Published surname materials for Суановы. A stub exists for Кадзаевы.
-- One photographic asset: `src/assets/caucasus-panorama.jpg` (Caucasus mountains with an Ossetian tower).
+- One general panorama: a watercolour of mountains, a river and an Ossetian tower (source `docs/zadaniya/shapki/obshchaya/ossetia-panorama.png`, served as `src/assets/obshchaya-panorama-1920.webp` and `-780.webp` through `src/components/ironkarta/panorama.tsx`), plus own watercolours for some villages (`src/data/village-heroes.ts`).
 - No testimonials, participant counts, press or partner claims exist. Do not fabricate them, and do not use demo marks or invented family facts.
 
 ## Product Principles

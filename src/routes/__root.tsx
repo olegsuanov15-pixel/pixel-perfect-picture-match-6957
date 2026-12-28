@@ -20,7 +20,7 @@ import { loginRedirect } from "@/lib/auth-flow";
 import appCss from "../styles.css?url";
 import { SiteHeader, SiteFooter,BottomNavigation } from "@/components/ironkarta/site-shell";
 import { PlaceQuestion } from "@/components/ironkarta/place-question";
-import panorama from "@/assets/caucasus-panorama.webp";
+import { Panorama } from "@/components/ironkarta/panorama";
 import { reportLovableError } from "../lib/lovable-error-reporting";
 import { installChunkReload, isChunkLoadError, STALE_ASSET_GUARD_SCRIPT } from "@/lib/chunk-reload";
 import { ChunkReloadNotice } from "@/components/ironkarta/chunk-reload-notice";
@@ -185,13 +185,7 @@ function RootComponent() {
       <ParticipantContext.Provider value={{user,ready}}>
       {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
       <div className="site-shell">
-        <img
-          src={panorama}
-          className="mountain-scene"
-          alt="Горы Кавказа и осетинская башня"
-          width={1920}
-          height={640}
-        />
+        <Panorama className="mountain-scene" alt="" loading="lazy" width={1920} height={640} />
         <SiteHeader />
         <PlaceQuestion />
         <Outlet />

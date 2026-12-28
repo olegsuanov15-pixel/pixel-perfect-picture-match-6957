@@ -26,6 +26,7 @@ import { CaptchaField } from '@/components/ironkarta/captcha-field';
 import { BookmarksPanel } from '@/components/ironkarta/bookmark-button';
 import { MyLineSummary, DeleteMyLine } from '@/components/ironkarta/my-line-settings';
 import { Kabinet, type KabinetSettings } from '@/components/ironkarta/kabinet';
+import type { SurnameTab } from '@/components/ironkarta/surname-page';
 import { hasFeminineForm, surnameOf, type SurnameForm } from '@/lib/kabinet';
 import { ArrowLeft } from 'lucide-react';
 import { useEffect } from 'react';
@@ -34,7 +35,11 @@ import { withSession } from '@/lib/session';
 
 export const Route = createFileRoute('/_authenticated/profile')({
   head: () => pageHead('Мой род', 'Личный кабинет: ваш род, линия, родовое село и отметка на карте.'),
-  validateSearch: (s: Record<string, unknown>): { edit?: KabinetSettings } => (['profile', 'visibility', 'blocked', 'delete-line'] as const).includes(s['edit'] as KabinetSettings) ? { edit: s['edit'] as KabinetSettings } : {},
+  // ?tab= как на странице фамилии: без него активна «Обзор» (сам кабинет).
+  validateSearch: (s: Record<string, unknown>): { edit?: KabinetSettings; tab?: SurnameTab } => ({
+    ...((['profile', 'visibility', 'blocked', 'delete-line'] as const).includes(s['edit'] as KabinetSettings) ? { edit: s['edit'] as KabinetSettings } : {}),
+    ...(s['tab'] === 'tree' || s['tab'] === 'villages' || s['tab'] === 'sources' ? { tab: s['tab'] as SurnameTab } : {}),
+  }),
   loader: async ({ context }) => { await context.queryClient.ensureQueryData(participantQuery()); },
   component: Profile,
 });
@@ -55,7 +60,7 @@ function Profile() {
   const [relativeSurname, setRelativeSurname] = useState('');
   const [explanation, setExplanation] = useState('');
   const remove = useServerFn(deleteAccount);
-  const { edit: section } = Route.useSearch();
+  const { edit: section, tab = 'overview' } = Route.useSearch();
   const [mode, setModeState] = useState(() => (section ? 'edit' : initialProfileMode(data.profile)));
   // Режим «редактирование» живёт в адресе (?edit=…), чтобы ссылки кабинета вели к нужному разделу.
   const setMode = (next: 'view' | 'edit', to: KabinetSettings = 'profile') => {
@@ -140,7 +145,7 @@ function Profile() {
   const unknownSurname = Boolean(familyDraft.trim() && families.length > 0 && !knownFamily(families, familyDraft));
   if (data.banned) return <main className="page-main app-content profile-page"><LandscapeHero title="Профиль"/><section className="prose-page"><p>Аккаунт заблокирован. Всё, что было добавлено с него, стёрто. Если хотите обжаловать, напишите в поддержку.</p><Button asChild><Link to="/support">Написать в поддержку</Link></Button></section></main>;
   if (data.review?.status === 'pending' || data.review?.status === 'rejected') return <main className="page-main app-content profile-page"><LandscapeHero title="Профиль"/><section className="prose-page"><p>Фамилия «{data.review.surname}» пока не принята. Точку поставить нельзя. Если нужно что-то сделать, напишите в поддержку: что хотите и почему.</p><div className="mt-4 flex flex-wrap gap-3"><Button asChild><Link to="/support">Написать в поддержку</Link></Button></div><MyLineSummary /></section></main>;
-  if (mode === 'view') return <Kabinet data={data} onSettings={to => { edit(to); }} />;
+  if (mode === 'view') return <Kabinet data={data} tab={tab} onTab={next => void navigate({ to: '/profile', search: next === 'overview' ? {} : { tab: next } })} onSettings={to => { edit(to); }} />;
   return <main className="page-main app-content profile-page"><LandscapeHero title="Профиль и настройки"/>
     <section className="prose-page">
       <div className="mb-7 flex flex-wrap items-center justify-between gap-4">

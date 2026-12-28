@@ -9,7 +9,7 @@ import { LandscapeHero } from "@/components/ironkarta/landscape-hero";
 import { StorySubmission } from "@/components/ironkarta/story-submission";
 import { pageHead } from "@/data/demo";
 import { Button } from "@/components/ui/button";
-import panorama from "@/assets/caucasus-panorama.webp";
+import { Panorama } from "@/components/ironkarta/panorama";
 
 type StoryTab = "feed" | "families" | "archive";
 
@@ -73,7 +73,7 @@ function Stories() {
           {families.map((family) => (
             <Link key={family.id} to="/surname/$slug" params={{ slug: family.slug }} className="story-cover">
               <div>
-                <img src={panorama} alt="Горы Кавказа и осетинская башня" />
+                <Panorama alt="Горы, река и осетинская башня, акварель" />
                 <span>История фамилии</span>
               </div>
               <section>

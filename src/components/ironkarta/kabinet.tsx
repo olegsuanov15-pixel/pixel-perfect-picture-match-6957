@@ -1,9 +1,10 @@
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { useMemo } from "react";
+import { Suspense, useMemo } from "react";
 import { Lock } from "lucide-react";
-import panorama from "@/assets/caucasus-panorama.webp";
+import { Panorama } from "./panorama";
+import { SurnamePage, SurnameTabs, type SurnameTab } from "./surname-page";
 import { Button } from "@/components/ui/button";
 import { useParticipant } from "@/hooks/use-participant";
 import { catalogQuery, familyQuery } from "@/lib/catalog-query";
@@ -50,7 +51,18 @@ type Participant = {
 export type KabinetSettings = "profile" | "visibility" | "blocked" | "delete-line";
 
 /** Личный кабинет «Мой род» (/profile). Всё из настоящих данных; чего нет, того блока нет. */
-export function Kabinet({ data, onSettings }: { data: Participant; onSettings: (to: KabinetSettings) => void }) {
+export function Kabinet({
+  data,
+  onSettings,
+  tab = "overview",
+  onTab,
+}: {
+  data: Participant;
+  onSettings: (to: KabinetSettings) => void;
+  /** Вкладки рода, как на странице фамилии (задание 28.12.2026): «Обзор» — сам кабинет, остальные — раздел своей фамилии. */
+  tab?: SurnameTab;
+  onTab?: (tab: SurnameTab) => void;
+}) {
   const { user } = useParticipant();
   const line = useQuery({ ...myLineQuery(user?.id ?? ""), enabled: Boolean(user) });
   const profile = data.profile;
@@ -76,7 +88,7 @@ export function Kabinet({ data, onSettings }: { data: Participant; onSettings: (
   return (
     <main className="page-main app-content kabinet">
       <section className="kab-hero">
-        <img src={panorama} alt="" />
+        <Panorama alt="" />
         <div className="kab-hero-person">
           {data.avatarUrl ? (
             <img className="kab-avatar" src={data.avatarUrl} alt="Фото профиля" />
@@ -120,6 +132,12 @@ export function Kabinet({ data, onSettings }: { data: Participant; onSettings: (
         </Button>
       </section>
 
+      {familyRef && <SurnameTabs tab={tab} onTab={(next) => onTab?.(next)} />}
+      {familyRef && tab !== "overview" ? (
+        <Suspense fallback={<p className="kab-muted">Загружаем…</p>}>
+          <SurnamePage slug={family?.slug ?? familyRef} tab={tab} onTab={(next) => onTab?.(next)} embedded />
+        </Suspense>
+      ) : (
       <div className="kab-grid">
         <Inbox userId={data.userId} family={family?.name ?? ""} />
         {family && familyData.data && catalog.data ? (
@@ -161,6 +179,7 @@ export function Kabinet({ data, onSettings }: { data: Participant; onSettings: (
           </div>
         </section>
       </div>
+      )}
 
       <nav className="kab-footer" aria-label="Настройки">
         <button type="button" onClick={() => onSettings("profile")}>Редактировать профиль</button>
@@ -356,17 +375,12 @@ function RodSections({
             </div>
             <div className="kab-actions">
               <Button asChild className="kab-btn kab-btn-primary">
-                <Link to="/surname/$slug" params={{ slug: family.slug }} search={{ tab: "tree" } as never}>
+                <Link to="/profile" search={{ tab: "tree" } as never}>
                   Открыть родословную
                 </Link>
               </Button>
               <Button asChild variant="outline" className="kab-btn kab-btn-ghost">
-                <Link
-                  to="/surname/$slug"
-                  params={{ slug: family.slug }}
-                  search={{ tab: "tree" } as never}
-                  hash="odnogo-kornya"
-                >
+                <Link to="/profile" search={{ tab: "tree" } as never} hash="odnogo-kornya">
                   Фамилии одного корня
                 </Link>
               </Button>
@@ -492,7 +506,7 @@ function RodSections({
       {village && (
         <section className="kab-card kab-narrow kab-village">
           <div className="kab-village-head">
-            <img src={panorama} alt="" />
+            <Panorama alt="" />
             <h2>Родовое село {village.name}</h2>
           </div>
           <div className="kab-village-body">

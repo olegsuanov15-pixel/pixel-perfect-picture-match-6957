@@ -2489,3 +2489,22 @@ button.rodo-teaser:focus-visible { outline: 2px solid #8E2A25; outline-offset: 3
   gap: 10px;
   font-size: 18px;
 }
+
+/* Общая панорама (src/components/ironkarta/panorama.tsx, решение владельца 28.12.2026): <picture> без своей
+   рамки, правила ложатся на <img>. Башня справа: у общей панорамы кадр прижат вправо. */
+.panorama-picture { display: contents; }
+.panorama-picture > source { display: none; }
+.kab-hero > .panorama-picture > img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: right 40%; z-index: -2; }
+.landscape-hero > .hero-picture > img[data-panorama="obshchaya"] { object-position: right 40%; }
+
+/* Вкладки рода в кабинете «Мой род» (задание 28.12.2026): та же полоса, что на странице фамилии, сразу под шапкой. */
+.kabinet > .surname-tabs { margin: 20px 0 22px; }
+.surname-embedded .surname-section { margin-bottom: 26px; }
+@media (max-width: 700px) {
+  .kabinet > .surname-tabs { gap: 6px; margin: 14px 0 18px; }
+  .kabinet > .surname-tabs > * { font-size: 12px; padding-inline: 12px; gap: 5px; }
+  .kabinet > .surname-tabs svg { display: none; }
+}
+/* Новая панорама светлее: кнопке поверх неё нужна своя тёмная подложка, иначе белый текст не читается. */
+.kab-hero .kab-hero-edit { background: rgba(24,20,16,.55); }
+.kab-hero .kab-hero-edit:hover { background: rgba(24,20,16,.7); }
