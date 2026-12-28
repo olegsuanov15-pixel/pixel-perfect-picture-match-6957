@@ -2,7 +2,7 @@
 
 > [!IMPORTANT]
 > Lovable is no longer used. The live site https://ossetia.live is deployed on
-> Vercel (project `ossetia/ironkarta`) from the `vercel-migration` branch and
+> Vercel (project `ossetia/ironkarta`) from the `rabota-2212` branch (since 26.12.2026; `vercel-migration` is kept but no longer written to) and
 > uses the owner's own Supabase project `husdrllnbhvspxaaaorx` (eu-central-1).
 > Do not rewrite pushed git history (no force push, no amending or squashing
 > pushed commits).
