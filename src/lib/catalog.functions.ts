@@ -1,3 +1,4 @@
+import { publicFamilyReader } from "./family-cache";
 import type { BookFact } from './book-facts';
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
@@ -125,25 +126,28 @@ export const getFamily = createServerFn({ method: "GET" })
       })
       .parse(input),
   )
-  .handler(async ({ data }) => {
+  .handler(async ({ data }) => readPublicFamily(data.slug));
+
+const readPublicFamily = /* @__PURE__ */ publicFamilyReader(async (slug, skipCache) => {
     const { publicDatabase } = await import("./catalog.server");
     const db = publicDatabase();
     let familyResponse = await db
       .from("families")
       .select("id,name,slug,aliases,is_stub")
-      .eq("slug", data.slug)
+      .eq("slug", slug)
       .maybeSingle();
     if (familyResponse.error) throw new Error(familyResponse.error.message);
-    if (!familyResponse.data) familyResponse = await db.from('families').select('id,name,slug,aliases,is_stub').ilike('name',data.slug).maybeSingle();
+    if (!familyResponse.data) familyResponse = await db.from('families').select('id,name,slug,aliases,is_stub').ilike('name',slug).maybeSingle();
     if (familyResponse.error) throw new Error(familyResponse.error.message);
     if (!familyResponse.data) {
       // Написание или старое название склеенной фамилии: по ключу, как public.family_key (регистр и -ов/-овы не важны).
       // Одно написание бывает у нескольких фамилий: тогда не выбираем сами, а показываем выбор.
-      let alias=await db.from('family_aliases').select('family_id').eq('alias',data.slug);
-      if(!alias.error&&!alias.data?.length) alias=await db.from('family_aliases').select('family_id').eq('alias_key',familyKey(data.slug));
+      let alias=await db.from('family_aliases').select('family_id').eq('alias',slug);
+      if(!alias.error&&!alias.data?.length) alias=await db.from('family_aliases').select('family_id').eq('alias_key',familyKey(slug));
       if(alias.error) throw new Error(alias.error.message);
       const ids=[...new Set((alias.data??[]).map((row:{family_id:string})=>row.family_id))];
       if(ids.length>1){
+        skipCache();
         const choices=await db.from('families').select('name,slug').in('id',ids).order('name');
         if(choices.error) throw new Error(choices.error.message);
         return {choices:choices.data as {name:string;slug:string}[]};
@@ -152,7 +156,7 @@ export const getFamily = createServerFn({ method: "GET" })
     }
     // Старый адрес family-<uuid> (до 8.12.2026; uuid в адресе не равен id фамилии): новый адрес по таблице,
     // маршрут отдаёт 301 на него.
-    const newSlug = !familyResponse.data ? (OLD_FAMILY_SLUGS as Record<string, string>)[data.slug] : undefined;
+    const newSlug = !familyResponse.data ? (OLD_FAMILY_SLUGS as Record<string, string>)[slug] : undefined;
     if (newSlug) familyResponse = await db.from('families').select('id,name,slug,aliases,is_stub').eq('slug', newSlug).maybeSingle();
     if (familyResponse.error) throw new Error(familyResponse.error.message);
     if (!familyResponse.data) return null;
@@ -194,9 +198,10 @@ export const getFamily = createServerFn({ method: "GET" })
     const bookSources=(books.data??[]).map(b=>({id:b.id,type:'book',source_title:b.citation,source_url:b.url}));
     const lineage=buildLineage(family.id,claims,ancestors,related,[...(claimCards.data??[]),...bookSources]);
     const relatedLinks=relatedFamilies(family.id,claims,related,[...(claimCards.data??[]),...bookSources]);
+    if (tableVillages.error || bookFacts.error || spellingRows.error) skipCache();
     const named = { id: family.id, name: family.name, slug: family.slug };
     return {family,spellings:spellingRows.error?[]:spellings(family.name,spellingRows.data??[]),cards:cards.data,details:visibleVillages(family.id,details.data),censusVillages:tableVillages.error?[]:withoutHeadings(tableVillages.data??[]),related,bookFacts:bookFacts.error?[]:(bookFacts.data??[]),lineage,relatedLinks,histories:sourcedHistories(historyResponse.data),cities:citiesFromFamilyRows(cityRows,()=>named)};
-  });
+});
 
 // Факты из книг для страницы села: только опубликованные, по фамилиям села (узкая функция public_book_facts).
 export const getVillageFacts = createServerFn({ method: "GET" })

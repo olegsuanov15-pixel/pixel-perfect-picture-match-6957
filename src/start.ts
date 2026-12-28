@@ -36,7 +36,7 @@ const csrfMiddleware = createCsrfMiddleware({
 // свежая сессия перед запросом, при отказе сервера обновление токена и один повтор, иначе «Сессия истекла».
 const sessionMiddleware = createMiddleware({ type: "function" }).client(async ({ next }) => next({ fetch: authFetch }));
 
-// Публичная страница одна на всех: край хостинга держит её минуту. В разработке заголовок не ставим,
+// Публичная страница одна на всех: край хостинга держит её до десяти минут. В разработке заголовок не ставим,
 // иначе локальная карта застревает на старом ответе.
 const publicCacheMiddleware = createMiddleware().server(async ({ next, request, handlerType }) => {
   const result = await next();

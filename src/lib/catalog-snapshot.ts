@@ -1,3 +1,4 @@
+import { invalidatePublicFamilies } from "./family-cache";
 import type { Json } from "@/integrations/supabase/types";
 import { allRows } from "./all-rows";
 import type { CatalogSummaryRow } from "./catalog-line";
@@ -38,8 +39,8 @@ export type CatalogSnapshot = {
   participantCounts: CountRow[];
 };
 
-let cached: { at: number; value: CatalogSnapshot } | null = null;
-let loading: Promise<CatalogSnapshot> | null = null;
+const snapshotSlot: Slot<CatalogSnapshot> = { current: null, pending: null };
+const DIRECTORY_MS = 30 * 60_000;
 
 type Slot<T> = { current: { at: number; value: T } | null; pending: Promise<T> | null };
 const familiesSlot: Slot<CatalogSnapshot["families"]> = { current: null, pending: null };
@@ -50,16 +51,18 @@ const cardIdsSlot: Slot<string[]> = { current: null, pending: null };
 const worldCitiesSlot: Slot<CityFamilyRow[]> = { current: null, pending: null };
 const participantsSlot: Slot<Pick<CatalogSnapshot, "participantCount" | "participantCounts">> = { current: null, pending: null };
 
-async function readSlot<T>(slot: Slot<T>, read: () => Promise<T>) {
-  if (slot.current && Date.now() - slot.current.at < FRESH_MS) return slot.current.value;
-  if (!slot.pending) {
-    slot.pending = read().finally(() => {
-      slot.pending = null;
-    });
+async function readSlot<T>(slot: Slot<T>, read: () => Promise<T>, ttl = FRESH_MS) {
+  if (slot.current && Date.now() - slot.current.at < ttl) return slot.current.value;
+  if (slot.pending) return slot.pending;
+  const pending = read();
+  slot.pending = pending;
+  try {
+    const value = await pending;
+    if (slot.pending === pending) slot.current = { at: Date.now(), value };
+    return value;
+  } finally {
+    if (slot.pending === pending) slot.pending = null;
   }
-  const value = await slot.pending;
-  slot.current = { at: Date.now(), value };
-  return value;
 }
 
 type CityBuilder = {
@@ -90,14 +93,12 @@ export async function loadCityRows(familyId?: string) {
 }
 
 export function clearCatalogSnapshot() {
-  cached = null;
-  familiesSlot.current = null;
-  detailsSlot.current = null;
-  summarySlot.current = null;
-  cardsSlot.current = null;
-  cardIdsSlot.current = null;
-  worldCitiesSlot.current = null;
-  participantsSlot.current = null;
+  invalidatePublicFamilies();
+  for (const slot of [snapshotSlot, familiesSlot, detailsSlot, summarySlot, cardsSlot,
+    cardIdsSlot, worldCitiesSlot, participantsSlot]) {
+    slot.current = null;
+    slot.pending = null;
+  }
 }
 
 /** Фамилии без городов и без текстов карточек. */
@@ -121,7 +122,7 @@ export function loadFamilies() {
       ...family,
       aliases: [...new Set([...family.aliases, ...(byFamily.get(family.id) ?? [])])],
     }));
-  });
+  }, DIRECTORY_MS);
 }
 
 /** Родовые сёла. Это не карта: координат городов здесь нет. */
@@ -219,15 +220,7 @@ export function loadParticipantStats() {
 }
 
 export async function loadCatalogSnapshot() {
-  if (cached && Date.now() - cached.at < FRESH_MS) return cached.value;
-  if (!loading) {
-    loading = readSnapshot().finally(() => {
-      loading = null;
-    });
-  }
-  const value = await loading;
-  cached = { at: Date.now(), value };
-  return value;
+  return readSlot(snapshotSlot, readSnapshot);
 }
 
 async function readSnapshot(): Promise<CatalogSnapshot> {
