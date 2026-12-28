@@ -41,7 +41,9 @@ function DataLoadError({ error, reset }: ErrorComponentProps) {
     </main>
   );
 }
-export function DataNotFound() {
+export function DataNotFound(props: { data?: unknown } = {}) {
+  const choices = (props.data as { choices?: { name: string; slug: string }[] } | undefined)?.choices;
+  if (choices?.length) return <SpellingChoice choices={choices} />;
   return (
     <main className="page-main prose-page">
       <h1>Фамилия не найдена</h1>
@@ -49,6 +51,25 @@ export function DataNotFound() {
       <Link to="/search" className="text-link">
         Вернуться к поиску
       </Link>
+    </main>
+  );
+}
+
+/** Адрес с написанием, которое есть у нескольких фамилий: какую открыть, решает человек. */
+function SpellingChoice({ choices }: { choices: { name: string; slug: string }[] }) {
+  return (
+    <main className="page-main prose-page">
+      <h1>Какую фамилию открыть?</h1>
+      <p>Это написание есть у нескольких фамилий. Выберите свою:</p>
+      <ul className="spelling-choice">
+        {choices.map((family) => (
+          <li key={family.slug}>
+            <Link to="/surname/$slug" params={{ slug: family.slug }} className="text-link">
+              {family.name}
+            </Link>
+          </li>
+        ))}
+      </ul>
     </main>
   );
 }

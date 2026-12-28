@@ -126,9 +126,17 @@ export const getFamily = createServerFn({ method: "GET" })
     if (familyResponse.error) throw new Error(familyResponse.error.message);
     if (!familyResponse.data) {
       // Написание или старое название склеенной фамилии: по ключу, как public.family_key (регистр и -ов/-овы не важны).
-      let alias=await db.from('family_aliases').select('family_id').eq('alias',data.slug).limit(1).maybeSingle();
-      if(!alias.data) alias=await db.from('family_aliases').select('family_id').eq('alias_key',familyKey(data.slug)).limit(1).maybeSingle();
-      if(alias.data) familyResponse=await db.from('families').select('id,name,slug,aliases,is_stub').eq('id',alias.data.family_id).maybeSingle();
+      // Одно написание бывает у нескольких фамилий: тогда не выбираем сами, а показываем выбор.
+      let alias=await db.from('family_aliases').select('family_id').eq('alias',data.slug);
+      if(!alias.error&&!alias.data?.length) alias=await db.from('family_aliases').select('family_id').eq('alias_key',familyKey(data.slug));
+      if(alias.error) throw new Error(alias.error.message);
+      const ids=[...new Set((alias.data??[]).map((row:{family_id:string})=>row.family_id))];
+      if(ids.length>1){
+        const choices=await db.from('families').select('name,slug').in('id',ids).order('name');
+        if(choices.error) throw new Error(choices.error.message);
+        return {choices:choices.data as {name:string;slug:string}[]};
+      }
+      if(ids.length===1) familyResponse=await db.from('families').select('id,name,slug,aliases,is_stub').eq('id',ids[0]!).maybeSingle();
     }
     // Старый адрес family-<uuid> (до 8.12.2026; uuid в адресе не равен id фамилии): новый адрес по таблице,
     // маршрут отдаёт 301 на него.

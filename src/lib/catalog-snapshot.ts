@@ -104,7 +104,7 @@ export function loadFamilies() {
     const db = publicDatabase();
     const [families, aliases] = await Promise.all([
       allRows((from, to) => db.from("families").select("id,name,slug,aliases").order("name").order("id").range(from, to), MAX_ROWS),
-      allRows((from, to) => db.from("family_aliases").select("alias,family_id").order("alias").range(from, to), MAX_ROWS),
+      allRows((from, to) => db.from("family_aliases").select("alias,family_id").order("alias").order("family_id").range(from, to), MAX_ROWS),
     ]);
     if (families.error) throw new Error(families.error.message);
     if (aliases.error) throw new Error("Не удалось загрузить варианты фамилий");

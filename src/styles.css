@@ -932,6 +932,50 @@ h1 {
 .place-fix s {
   color: var(--muted-foreground);
 }
+/* Одно написание у нескольких фамилий: человек выбирает свою (ввод фамилии и адрес с таким написанием). */
+.surname-choice {
+  margin: -4px 0 12px;
+  padding: 10px 12px;
+  border-left: 3px solid var(--primary);
+  background: var(--secondary);
+  font-size: 14px;
+}
+.surname-choice p {
+  margin: 0 0 8px;
+}
+.surname-choice ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 8px;
+}
+.surname-choice li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 10px;
+}
+.surname-choice button {
+  min-height: 44px;
+  padding: 8px 14px;
+  border: 1px solid var(--primary);
+  border-radius: 5px;
+  background: var(--background);
+  color: var(--primary);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+.surname-choice button:hover,
+.surname-choice button:focus-visible {
+  background: var(--primary);
+  color: var(--primary-foreground);
+}
+.surname-choice-source {
+  font-size: 12px;
+  color: var(--muted-foreground);
+}
 .consent {
   display: flex;
   align-items: flex-start;
@@ -2437,3 +2481,11 @@ button.rodo-teaser:focus-visible { outline: 2px solid #8E2A25; outline-offset: 3
 .spelling-source { display: block; color: var(--muted-foreground); font-size: 0.8rem; }
 .mention-list li { font-size: 0.9rem; line-height: 1.4; padding-left: 0.9rem; position: relative; }
 .mention-list li::before { content: ""; position: absolute; left: 0; top: 0.6em; width: 0.3rem; height: 0.3rem; border-radius: 50%; background: oklch(0.55 0.09 30); }
+.spelling-choice {
+  margin: 12px 0 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 10px;
+  font-size: 18px;
+}

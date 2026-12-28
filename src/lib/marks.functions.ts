@@ -22,10 +22,12 @@ type ClaimDb={from:(table:'families'|'family_aliases'|'map_points')=>any;rpc:(fn
 /** Фамилия уже в каталоге. Новую здесь не создаём: вопрос «это вы?» не должен плодить фамилии. */
 async function existingFamilyId(db:ClaimDb,name:string){
  const key=familyKey(name);if(!key)return null;
- const alias=await db.from('family_aliases').select('family_id').eq('alias_key',key).limit(1).maybeSingle();
- if(alias.data?.family_id)return alias.data.family_id as string;
+ // Название фамилии сильнее написания; написание, общее для нескольких фамилий, ни к одной не ведёт.
  const family=await db.from('families').select('id').eq('canonical_key',key).limit(1).maybeSingle();
- return (family.data?.id as string|undefined)??null;
+ if(family.data?.id)return family.data.id as string;
+ const alias=await db.from('family_aliases').select('family_id').eq('alias_key',key);
+ const ids=[...new Set(((alias.data??[]) as {family_id:string}[]).map(row=>row.family_id))];
+ return ids.length===1?ids[0]!:null;
 }
 
 /** Одобренные отметки этой фамилии в этом месте, ещё не привязанные к аккаунту. Номера наружу не отдаём. */

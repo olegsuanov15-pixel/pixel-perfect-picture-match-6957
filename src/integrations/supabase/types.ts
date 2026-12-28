@@ -1740,6 +1740,15 @@ export type Database = {
         Args: { _kind: string; _user: string }
         Returns: undefined
       }
+      family_candidates: {
+        Args: { _name: string }
+        Returns: {
+          family_id: string
+          name: string
+          slug: string
+          sources: string[]
+        }[]
+      }
       family_key: { Args: { v: string }; Returns: string }
       family_pages: {
         Args: { _family_id: string; _fuzzy?: boolean; _threshold?: number }

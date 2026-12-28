@@ -31,6 +31,15 @@ export function knownFamily<T extends {name:string;aliases:string[]}>(families:T
   if(!key) return undefined;
   return families.find(f=>[f.name,...f.aliases].some(a=>familyKey(a)===key));
 }
+/** Все фамилии, к которым ведёт написание. Название фамилии сильнее написания (как public.resolve_family):
+ * совпало название — только эта фамилия; иначе все фамилии с таким написанием (их может быть несколько). */
+export function familyMatches<T extends {name:string;aliases:string[]}>(families:T[], value:string):T[] {
+  const key=familyKey(value);
+  if(!key) return [];
+  const byName=families.filter(f=>familyKey(f.name)===key);
+  if(byName.length) return byName;
+  return families.filter(f=>f.aliases.some(a=>familyKey(a)===key));
+}
 export function surnamePrefixHits<T extends {name:string;aliases:string[]}>(families:T[], value:string, limit=8):T[] {
   const key=familyKey(value);
   if(!key) return [];

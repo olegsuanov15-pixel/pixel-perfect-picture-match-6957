@@ -13,6 +13,8 @@ export const familyQuery = (slug: string) =>
     queryFn: async () => {
       const family = await getFamily({ data: { slug } });
       if (!family) throw notFound();
+      // Адрес с написанием, которое есть у нескольких фамилий: страница выбора (DataNotFound с вариантами).
+      if ("choices" in family) throw notFound({ data: { choices: family.choices } });
       return family;
     },
   });

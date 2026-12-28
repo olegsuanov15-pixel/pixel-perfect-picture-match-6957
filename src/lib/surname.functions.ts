@@ -48,7 +48,7 @@ export const getSurnameAdmin = createServerFn({method:'GET'}).middleware([requir
     allRows((a,b)=>context.supabase.from('surname_cards').select('*').order('sort_order').order('id').range(a,b)),
     allRows((a,b)=>context.supabase.from('family_details').select('*').order('family_id').range(a,b)),
     context.supabase.from('story_submissions').select('*').order('created_at',{ascending:false}),
-    allRows((a,b)=>context.supabase.from('family_aliases').select('alias,family_id').order('alias').range(a,b)),
+    allRows((a,b)=>context.supabase.from('family_aliases').select('alias,family_id').order('alias').order('family_id').range(a,b)),
   ]);
   if(families.error||cards.error||details.error||submissions.error||aliasRows.error) throw new Error('Не удалось загрузить истории');
   return {families:families.data.map(family=>({...family,aliases:[...new Set([...family.aliases,...aliasRows.data.filter(row=>row.family_id===family.id).map(row=>row.alias)])]})),cards:cards.data,details:details.data,submissions:submissions.data};
