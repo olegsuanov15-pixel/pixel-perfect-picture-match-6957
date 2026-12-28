@@ -7,13 +7,12 @@ import { Panorama } from "./panorama";
 import { SurnamePage, SurnameTabs, type SurnameTab } from "./surname-page";
 import { Button } from "@/components/ui/button";
 import { useParticipant } from "@/hooks/use-participant";
-import { catalogQuery, familyQuery } from "@/lib/catalog-query";
+import { familyQuery } from "@/lib/catalog-query";
 import { myLineQuery, generationLabel } from "@/lib/my-line";
 import { inboxQuery } from "@/lib/messaging-query";
 import { decideConversation } from "@/lib/messaging.functions";
-import { familiesByKey, monumentsOfFamily, monumentsQuery } from "@/lib/monuments";
+import { monumentsOfFamily, monumentsQuery } from "@/lib/monuments";
 import { familyGenitive, type FamilyPlace } from "@/lib/rodoslovnaya";
-import { collectVillages } from "@/lib/villages";
 import { distanceKm } from "@/lib/map-villages";
 import { homePlaces } from "@/data/village-places";
 import { profileInitials } from "@/lib/profile-view";
@@ -68,7 +67,6 @@ export function Kabinet({
   const profile = data.profile;
   const familyRef = line.data?.familySlug ?? profile?.family_name?.trim() ?? "";
   const familyData = useQuery({ ...familyQuery(familyRef), enabled: Boolean(familyRef) });
-  const catalog = useQuery(catalogQuery("", "places"));
   const family = familyData.data?.family ?? null;
   const details = familyData.data?.details ?? null;
   const people = line.data?.people ?? [];
@@ -140,12 +138,11 @@ export function Kabinet({
       ) : (
       <div className="kab-grid">
         <Inbox userId={data.userId} family={family?.name ?? ""} />
-        {family && familyData.data && catalog.data ? (
+        {family && familyData.data ? (
           <RodSections
             family={family}
             progenitor={details?.progenitor ?? null}
             data={familyData.data}
-            catalog={catalog.data}
             people={people}
             participant={data}
             village={village}
@@ -155,7 +152,7 @@ export function Kabinet({
         ) : (
           <section className="kab-card kab-wide">
             <h2>Мой род</h2>
-            {familyRef && (familyData.isPending || catalog.isPending) ? (
+            {familyRef && familyData.isPending ? (
               <p className="kab-muted">Загружаем…</p>
             ) : (
               <>
@@ -285,13 +282,11 @@ function Inbox({ userId, family }: { userId: string; family: string }) {
 }
 
 type FamilyData = NonNullable<Awaited<ReturnType<NonNullable<ReturnType<typeof familyQuery>["queryFn"]>>>>;
-type CatalogData = Awaited<ReturnType<NonNullable<ReturnType<typeof catalogQuery>["queryFn"]>>>;
 
 function RodSections({
   family,
   progenitor,
   data,
-  catalog,
   people,
   participant,
   village,
@@ -301,22 +296,15 @@ function RodSections({
   family: FamilyData["family"];
   progenitor: string | null;
   data: FamilyData;
-  catalog: CatalogData;
   people: Parameters<typeof useKabinetRodo>[0]["people"];
   participant: Participant;
   village: { name: string; region: string; center: { latitude: number; longitude: number } | null } | null;
   homeRaw: string;
   onSettings: (to: KabinetSettings) => void;
 }) {
-  const places = useMemo(() => {
-    const slugById = new Map(catalog.allFamilies.map((item) => [item.id, item.slug]));
-    return new Map<string, FamilyPlace>(
-      catalog.details.flatMap((row) => {
-        const slugOf = slugById.get(row.family_id);
-        return slugOf ? [[slugOf, { home_villages: row.home_villages, region: row.region }] as const] : [];
-      }),
-    );
-  }, [catalog]);
+  const places = useMemo(() => new Map<string, FamilyPlace>(
+    data.navigation.treePlaces.map(({slug, home_villages, region}) => [slug, {home_villages, region}]),
+  ), [data.navigation]);
   const navigate = useNavigate();
   const rodo = useKabinetRodo({ familyName: family.name, progenitor, lineage: data.lineage, places, people });
   const monumentsData = useQuery(monumentsQuery());
@@ -344,13 +332,13 @@ function RodSections({
 
   // Родовое село: страница села и родовые памятники фамилии в пределах 1 км от его точки.
   const villagePage = homeRaw
-    ? collectVillages(catalog.allFamilies, catalog.details).find(
-        (item) => item.raws.includes(homeRaw) && item.families.some((f) => f.id === family.id),
+    ? data.navigation.homeLinks.find(
+        (item) => item.raws.includes(homeRaw),
       )
     : undefined;
   const rodMonuments =
     village?.center && monumentsData.data
-      ? monumentsOfFamily(monumentsData.data, family, familiesByKey(catalog.allFamilies)).filter(
+      ? monumentsOfFamily(monumentsData.data, family, new Map(data.navigation.monumentKeys.map(key => [key, family]))).filter(
           (m) => distanceKm(village.center!, { latitude: m.lat, longitude: m.lng }) <= 1,
         )
       : [];

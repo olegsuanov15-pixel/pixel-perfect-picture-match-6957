@@ -95,8 +95,8 @@ export async function collectLineageNeighborhood(
   throw new Error("Слишком большая родословная");
 }
 
-export async function loadLineageBundle(db: LineageDb, familyId: string) {
-  const neighborhood = await collectLineageNeighborhood(familyId, async (familyIds, ancestorIds) => {
+export async function loadLineageBundle(db: LineageDb, familyId: string, index?: ReturnType<typeof indexPublicClaims>) {
+  const neighborhood = index ? await index(familyId) : await collectLineageNeighborhood(familyId, async (familyIds, ancestorIds) => {
     const [byFamily, byAncestor] = await Promise.all([
       familyIds.length ? claimsTouching(db, "subject_family_id", "object_family_id", familyIds) : [],
       ancestorIds.length ? claimsTouching(db, "subject_ancestor_id", "object_ancestor_id", ancestorIds) : [],
@@ -109,4 +109,36 @@ export async function loadLineageBundle(db: LineageDb, familyId: string) {
   ]);
   families.sort((a, b) => a.name.localeCompare(b.name, "ru") || a.id.localeCompare(b.id));
   return { claims: neighborhood.claims, families, ancestors };
+}
+
+// Server-only index over rows visible to the anonymous public client.
+// Keep ancestor and family namespaces distinct even when UUIDs coincide.
+export function indexPublicClaims(rows: LineageClaim[]) {
+  const edges = new Map<string, LineageClaim[]>();
+  function add(key: string, row: LineageClaim) {
+    const list = edges.get(key);
+    if (list) list.push(row);
+    else edges.set(key, [row]);
+  }
+  for (const row of rows) {
+    if (row.subject_family_id) add("f" + row.subject_family_id, row);
+    if (row.object_family_id) add("f" + row.object_family_id, row);
+    if (row.subject_ancestor_id) add("a" + row.subject_ancestor_id, row);
+    if (row.object_ancestor_id) add("a" + row.object_ancestor_id, row);
+  }
+  return (familyId: string) => collectLineageNeighborhood(familyId, async (families, ancestors) => [
+    ...families.flatMap(id => edges.get("f" + id) ?? []),
+    ...ancestors.flatMap(id => edges.get("a" + id) ?? []),
+  ]);
+}
+
+export async function readPublicClaims() {
+  const { publicDatabase } = await import("./catalog.server");
+  const db = publicDatabase();
+  const result = await allRows<LineageClaim>((from, to) =>
+    db.from("lineage_claims").select(CLAIMS).eq("status", "approved").order("id").range(from, to),
+    10000,
+  );
+  if (result.error) throw new Error(result.error.message);
+  return indexPublicClaims(result.data);
 }

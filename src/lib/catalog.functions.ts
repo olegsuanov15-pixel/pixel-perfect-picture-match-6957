@@ -1,5 +1,6 @@
 import { publicFamilyReader } from "./family-cache";
-import type { BookFact } from './book-facts';
+import { villageBlocks } from "./village-blocks";
+import { factsOf, type BookFact } from './book-facts';
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { spellings, type Spelling } from "./spellings";
@@ -8,7 +9,7 @@ import { matchesSurname, sourcedHistories } from "./catalog-rules";
 import { buildLineage, relatedFamilies } from "./lineage";
 import { loadLineageBundle, type LineageDb } from "./lineage-bundle";
 import { catalogLine } from "./catalog-line";
-import { loadCardFamilyIds, loadCards, loadCatalogSnapshot, loadCatalogSummary, loadCityRows, loadDetails, loadFamilies, loadWorldCityRows, type CatalogSnapshot } from "./catalog-snapshot";
+import { loadSurnameContext, loadClaimIndex, loadCardFamilyIds, loadCards, loadCatalogSnapshot, loadCatalogSummary, loadCityRows, loadDetails, loadFamilies, loadWorldCityRows, type CatalogSnapshot } from "./catalog-snapshot";
 import { citiesFromFamilyRows, markCountsFromRows } from "./map-cities";
 import { visibleVillages, withoutHeadings, type CensusVillage } from "./family-villages";
 // Пустые фамилии без точек на карте (задача владельца 8.12.2026, п. 4а): скрыты из каталога и поиска, из базы не удалены.
@@ -161,28 +162,77 @@ const readPublicFamily = /* @__PURE__ */ publicFamilyReader(async (slug, skipCac
     if (familyResponse.error) throw new Error(familyResponse.error.message);
     if (!familyResponse.data) return null;
     const family = familyResponse.data;
-    // Всё своё — сразу, параллельно. Родословная только этого рода: чужие фамилии, связи и предки не читаются.
-    // Города этой фамилии считает база, страница не читает чужие отметки.
-    const [historyResponse,cards,details,lineageBundle,tableVillages,bookFacts,spellingRows,cityRows]=await Promise.all([
+    const getContext = () => loadSurnameContext(async () => {
+      const [{ buildSurnameContext }, families, details] = await Promise.all([
+        import("./surname-context"), loadFamilies(), loadDetails(),
+      ]);
+      return buildSurnameContext(
+        families.filter(f => !hiddenFamily(f.id) && matchesSurname(f, "")),
+        details.map(d => visibleVillages(d.family_id, d)),
+      );
+    });
+    // Embedded resources stay under the same anonymous RLS policies and keep
+    // left joins: a family without a history, a card or a spelling still exists.
+    async function readContent(id: string) {
+      const result = await db.from("families").select(`
+        id,
+        family_histories(id,title,body,published,family_history_sources(id,pages,history_sources(id,title,author_or_organization,url,publication_year,published))),
+        surname_cards(id,family_id,type,title,summary,source_title,source_url,sort_order,status,origin),
+        family_details!family_details_family_id_fkey(home_villages,home_village_sources,region,related_family_ids,related_family_names,progenitor),
+        family_aliases(alias,source)
+      `).eq("id", id)
+        .eq("family_histories.published", true)
+        .eq("surname_cards.status", "published")
+        .not("family_aliases.source", "is", null)
+        .order("created_at", { referencedTable: "family_histories" })
+        .order("sort_order", { referencedTable: "surname_cards" })
+        .order("created_at", { referencedTable: "surname_cards" })
+        .maybeSingle();
+      if (result.data) {
+        const row = result.data;
+        return {
+          historyResponse: { data: row.family_histories, error: null },
+          cards: { data: row.surname_cards, error: null },
+          details: { data: row.family_details, error: null },
+          spellingRows: { data: row.family_aliases, error: null },
+        };
+      }
+      // Only a missing/ambiguous schema relationship warrants a legacy retry.
+      if (result.error?.code !== "PGRST200" && result.error?.code !== "PGRST201") {
+        throw new Error(result.error?.message ?? "Фамилия не найдена");
+      }
+      const [historyResponse, cards, details, spellingRows] = await Promise.all([
       db
         .from("family_histories")
         .select(
           "id,title,body,published,family_history_sources(id,pages,history_sources(id,title,author_or_organization,url,publication_year,published))",
         )
-        .eq("family_id", family.id)
+        .eq("family_id", id)
         .eq("published", true)
         .order("created_at"),
-      db.from('surname_cards').select('id,family_id,type,title,summary,source_title,source_url,sort_order,status,origin').eq('family_id',family.id).eq('status','published').order('sort_order').order('created_at'),
-      db.from('family_details').select('home_villages,home_village_sources,region,related_family_ids,related_family_names,progenitor').eq('family_id',family.id).maybeSingle(),
-      loadLineageBundle(db as unknown as LineageDb, family.id),
+      db.from('surname_cards').select('id,family_id,type,title,summary,source_title,source_url,sort_order,status,origin').eq('family_id',id).eq('status','published').order('sort_order').order('created_at'),
+      db.from('family_details').select('home_villages,home_village_sources,region,related_family_ids,related_family_names,progenitor').eq('family_id',id).maybeSingle(),
+      (db as unknown as { from: (t: string) => any }).from('family_aliases').select('alias,source').eq('family_id',id).not('source','is',null) as PromiseLike<{ data: Spelling[] | null; error: unknown }>,
+      ]);
+      return { historyResponse, cards, details, spellingRows };
+    }
+    const getLineage = async () => {
+      const index = await loadClaimIndex().catch(error => {
+        if (error instanceof Error && error.message === "Слишком много строк") return undefined;
+        throw error;
+      });
+      return loadLineageBundle(db as unknown as LineageDb, family.id, index);
+    };
+    const [{historyResponse, cards, details, spellingRows}, lineageBundle, contextFor, tableVillages, bookFacts, cityRows]=await Promise.all([
+      readContent(family.id),
+      getLineage(),
+      getContext(),
       // Сёла из таблиц: узкая функция, таблицы сёл закрыты (миграция 20261208200000). Типы базы не перегенерированы.
       (db.rpc as unknown as (fn:string,args:object)=>PromiseLike<{data:CensusVillage[]|null;error:unknown}>)('public_family_villages',{_family_id:family.id}),
       // «Известные люди» берутся только из book_facts (kind person), старая таблица известных людей сайтом не читается
       // (решение владельца 17.12.2026: один источник, снятый факт сразу пропадает со страницы).
       // Факты из книг (book_facts, только published): узкая функция, таблица закрыта (миграция 20261210090000).
       (db.rpc as unknown as (fn:string,args:object)=>PromiseLike<{data:BookFact[]|null;error:unknown}>)('public_book_facts',{_family_ids:[family.id]}),
-      // Написания с источником (family_aliases.source): осетинская, грузинская и другие формы.
-      (db as unknown as { from: (t: string) => any }).from('family_aliases').select('alias,source').eq('family_id',family.id).not('source','is',null) as PromiseLike<{ data: Spelling[] | null; error: unknown }>,
       loadCityRows(family.id),
     ]);
     if (historyResponse.error) throw new Error(historyResponse.error.message);
@@ -200,7 +250,18 @@ const readPublicFamily = /* @__PURE__ */ publicFamilyReader(async (slug, skipCac
     const relatedLinks=relatedFamilies(family.id,claims,related,[...(claimCards.data??[]),...bookSources]);
     if (tableVillages.error || bookFacts.error || spellingRows.error) skipCache();
     const named = { id: family.id, name: family.name, slug: family.slug };
-    return {family,spellings:spellingRows.error?[]:spellings(family.name,spellingRows.data??[]),cards:cards.data,details:visibleVillages(family.id,details.data),censusVillages:tableVillages.error?[]:withoutHeadings(tableVillages.data??[]),related,bookFacts:bookFacts.error?[]:(bookFacts.data??[]),lineage,relatedLinks,histories:sourcedHistories(historyResponse.data),cities:citiesFromFamilyRows(cityRows,()=>named)};
+    const visible = visibleVillages(family.id, details.data);
+    const blocks = villageBlocks({
+      homeVillages: visible?.home_villages ?? [],
+      region: visible?.region,
+      progenitor: visible?.progenitor,
+      sources: visible?.home_village_sources,
+      table: tableVillages.error ? [] : tableVillages.data ?? [],
+      migrationSummaries: factsOf(bookFacts.error ? [] : bookFacts.data ?? [], "migration", family.id).map(f => f.summary),
+    });
+    const names = [...blocks.origins, ...blocks.moved, ...blocks.named, ...blocks.census].map(item => item.name);
+
+    return {family, navigation: contextFor(family.id, related, names),spellings:spellingRows.error?[]:spellings(family.name,spellingRows.data??[]),cards:cards.data,details:visible,censusVillages:tableVillages.error?[]:withoutHeadings(tableVillages.data??[]),related,bookFacts:bookFacts.error?[]:(bookFacts.data??[]),lineage,relatedLinks,histories:sourcedHistories(historyResponse.data),cities:citiesFromFamilyRows(cityRows,()=>named)};
 });
 
 // Факты из книг для страницы села: только опубликованные, по фамилиям села (узкая функция public_book_facts).

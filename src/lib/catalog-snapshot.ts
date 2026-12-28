@@ -1,10 +1,12 @@
+import type { buildSurnameContext } from "./surname-context";
+import { readPublicClaims } from "./lineage-bundle";
 import { invalidatePublicFamilies } from "./family-cache";
 import type { Json } from "@/integrations/supabase/types";
 import { allRows } from "./all-rows";
 import type { CatalogSummaryRow } from "./catalog-line";
 import { markCountsFromRows, type CityFamilyRow } from "./map-cities";
 
-/** Запас на одной копии сервера. Общий ответ посетителям держит край хостинга (public-cache), минуту. */
+/** Локальный кеш публичных данных на одной копии сервера. */
 const FRESH_MS = 60_000;
 /** Два миллиона строк: дальше это уже не «прочитать всё в память», а ответ базы по городам. */
 const MAX_ROWS = 2_000_000;
@@ -43,6 +45,16 @@ const snapshotSlot: Slot<CatalogSnapshot> = { current: null, pending: null };
 const DIRECTORY_MS = 30 * 60_000;
 
 type Slot<T> = { current: { at: number; value: T } | null; pending: Promise<T> | null };
+const claimsSlot: Slot<Awaited<ReturnType<typeof readPublicClaims>>> = { current: null, pending: null };
+export function loadClaimIndex() {
+  return readSlot(claimsSlot, readPublicClaims);
+}
+
+const contextSlot: Slot<ReturnType<typeof buildSurnameContext>> = { current: null, pending: null };
+export function loadSurnameContext(read: () => Promise<ReturnType<typeof buildSurnameContext>>) {
+  return readSlot(contextSlot, read);
+}
+
 const familiesSlot: Slot<CatalogSnapshot["families"]> = { current: null, pending: null };
 const detailsSlot: Slot<CatalogSnapshot["details"]> = { current: null, pending: null };
 const summarySlot: Slot<CatalogSummaryRow[] | null> = { current: null, pending: null };
@@ -94,7 +106,7 @@ export async function loadCityRows(familyId?: string) {
 
 export function clearCatalogSnapshot() {
   invalidatePublicFamilies();
-  for (const slot of [snapshotSlot, familiesSlot, detailsSlot, summarySlot, cardsSlot,
+  for (const slot of [snapshotSlot, contextSlot, claimsSlot, familiesSlot, detailsSlot, summarySlot, cardsSlot,
     cardIdsSlot, worldCitiesSlot, participantsSlot]) {
     slot.current = null;
     slot.pending = null;
@@ -106,6 +118,19 @@ export function loadFamilies() {
   return readSlot(familiesSlot, async () => {
     const { publicDatabase } = await import("./catalog.server");
     const db = publicDatabase();
+    // Fetch spellings with each page. Fall back if an embedded list hits the
+    // PostgREST row cap, so even exceptionally large alias sets stay complete.
+    const joined = await allRows((from, to) => db.from("families")
+      .select("id,name,slug,aliases,family_aliases(alias)")
+      .order("name").order("id").order("alias", { referencedTable: "family_aliases" })
+      .range(from, to), MAX_ROWS);
+    if (joined.error) throw new Error(joined.error.message);
+    if (joined.data.every(f => f.family_aliases.length < 1000)) {
+      return joined.data.map(({ family_aliases, ...family }) => ({
+        ...family,
+        aliases: [...new Set([...family.aliases, ...family_aliases.map(row => row.alias)])],
+      }));
+    }
     const [families, aliases] = await Promise.all([
       allRows((from, to) => db.from("families").select("id,name,slug,aliases").order("name").order("id").range(from, to), MAX_ROWS),
       allRows((from, to) => db.from("family_aliases").select("alias,family_id").order("alias").order("family_id").range(from, to), MAX_ROWS),

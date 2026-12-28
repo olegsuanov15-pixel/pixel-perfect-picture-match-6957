@@ -166,7 +166,7 @@ export function homeLabel(raw: string) {
   return raw.split(/\s[—–]\s/)[0]!.trim();
 }
 
-export function villageByName(villages: VillageRecord[], name: string, region = "") {
+export function villageByName<T extends Pick<VillageRecord, "name" | "region" | "slug" | "raws">>(villages: T[], name: string, region = "") {
   // Запись фамилии целиком («Тли (Мамисонское ущелье) — где жили Суановы»): страница, собранная из неё.
   const raw = name.trim();
   const fromRaw = villages.find((village) => village.raws.includes(raw));

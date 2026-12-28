@@ -6,7 +6,7 @@ const ok = () => new Response("page", { status: 200, headers: { "content-type": 
 describe("public cache", () => {
   it("caches the shared public pages", () => {
     for (const url of ["https://ossetia.live/", "https://ossetia.live/catalog", "https://ossetia.live/surname/suanovy", "https://ossetia.live/village/dargavs"]) {
-      expect(publicCacheControl(new Request(url), ok())).toContain("s-maxage=60");
+      expect(publicCacheControl(new Request(url), ok())).toContain("s-maxage=600,");
     }
   });
 

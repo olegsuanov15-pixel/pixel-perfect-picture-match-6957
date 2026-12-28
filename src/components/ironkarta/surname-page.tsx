@@ -9,9 +9,9 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { AddPoint } from "./add-point";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Button } from "@/components/ui/button";
-import { catalogQuery, familyQuery } from "@/lib/catalog-query";
+import { familyQuery } from "@/lib/catalog-query";
 import { sourceKind } from "@/lib/surname-rules";
-import { collectVillages, villageByName } from "@/lib/villages";
+import { villageByName } from "@/lib/villages";
 import { homePlaces } from "@/data/village-places";
 import { abandonedFor, abandonedQuery, type AbandonedVillage } from "@/lib/abandoned";
 import { LandscapeHero } from "./landscape-hero";
@@ -28,7 +28,7 @@ import { pageSources } from "@/lib/page-sources";
 import { cleanQuote, factSource, factsOf, kinLinks, originVersions } from "@/lib/book-facts";
 import { BookFactList, BookFactSection, KinshipSection, OriginSection } from "./book-facts";
 import { FamilyMentions, FamilySpellings } from "./family-spellings";
-import { familiesByKey, MONUMENT_KIND_LABEL, monumentPointId, monumentsOfFamily, monumentsQuery, monumentStatus } from "@/lib/monuments";
+import { MONUMENT_KIND_LABEL, monumentPointId, monumentsOfFamily, monumentsQuery, monumentStatus } from "@/lib/monuments";
 
 export type SurnameTab = "overview" | "tree" | "villages" | "sources";
 
@@ -45,7 +45,6 @@ export function SurnamePage({
   embedded?: boolean;
 }) {
   const { data } = useSuspenseQuery(familyQuery(slug));
-  const catalog = useSuspenseQuery(catalogQuery("", "places"));
   const [selected, setSelected] = useState("");
   const [addPoint, setAddPoint] = useState(false);
   const { family, cards, details, cities, histories } = data;
@@ -53,16 +52,10 @@ export function SurnamePage({
   const inTree = lineageNames(data.lineage);
   const branches = data.relatedLinks.filter((item) => item.name !== family.name && !inTree.has(item.name));
   // Место каждой фамилии схемы (family_details.home_villages / region) — по slug.
-  const places = useMemo(() => {
-    const slugById = new Map(catalog.data.allFamilies.map((item) => [item.id, item.slug]));
-    return new Map<string, FamilyPlace>(
-      catalog.data.details.flatMap((row) => {
-        const slugOf = slugById.get(row.family_id);
-        return slugOf ? [[slugOf, { home_villages: row.home_villages, region: row.region }] as const] : [];
-      }),
-    );
-  }, [catalog.data]);
-  const villages = collectVillages(catalog.data.allFamilies, catalog.data.details);
+  const places = useMemo(() => new Map<string, FamilyPlace>(
+    data.navigation.treePlaces.map(({slug, home_villages, region}) => [slug, {home_villages, region}]),
+  ), [data.navigation]);
+  const villages = data.navigation.villageLinks;
   // Родовые сёла: записи family_details (без скрытых) и сёла из таблиц с дворами по переписям 1863 и 1886.
   // Абзац ниже (abandonedData) нужен и блокам: ущелье села по «Потерянной Осетии» для фамилий с несколькими ущельями.
   const abandonedData = useQuery(abandonedQuery());
@@ -142,7 +135,7 @@ export function SurnamePage({
   };
   const stepRow = (step: VillageStep, prefix: string, withQuote = false) =>
     villageRow(step.name, step.gorge, [step.gorge, inCensus(step.census)], step.credits, `${prefix}-${step.name}`, withQuote ? step.quote : undefined, step.version);
-  const monuments = monumentData.data ? monumentsOfFamily(monumentData.data, family, familiesByKey(catalog.data.allFamilies)) : [];
+  const monuments = monumentData.data ? monumentsOfFamily(monumentData.data, family, new Map(data.navigation.monumentKeys.map(key => [key, family]))) : [];
   const bookFacts = data.bookFacts ?? [];
   const bookMonuments = factsOf(bookFacts, "monument", family.id);
   const origins = originVersions(bookFacts, family.id);
