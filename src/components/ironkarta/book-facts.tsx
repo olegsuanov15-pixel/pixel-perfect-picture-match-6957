@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Link } from "@tanstack/react-router";
 import { ChevronRight, Users } from "lucide-react";
-import { cleanQuote, factSource, showSummary, type BookFact, type KinLink } from "@/lib/book-facts";
+import { censusSummary, cleanQuote, factSource, showSummary, type BookFact, type KinLink } from "@/lib/book-facts";
 
 /** Список фактов из книг: пересказ (если он ничего не добавляет к цитате), дословная цитата и книга со страницей. */
 export function BookFactList({ facts, first = 3 }: { facts: BookFact[]; first?: number }) {
@@ -14,7 +14,8 @@ export function BookFactList({ facts, first = 3 }: { facts: BookFact[]; first?: 
         {shown.map((fact) => (
           <li key={fact.id} className="book-fact">
             {showSummary(fact) && <p className="book-fact-summary">{fact.summary}</p>}
-            <blockquote className="book-fact-quote">«{cleanQuote(fact.quote)}»</blockquote>
+            {/* Сводка переписи (цитата = сама сводка): без кавычек, из переписей на сайт не идёт ни одно имя. */}
+            {!censusSummary(fact) && <blockquote className="book-fact-quote">«{cleanQuote(fact.quote)}»</blockquote>}
             <small className="book-fact-source">{factSource(fact)}</small>
           </li>
         ))}

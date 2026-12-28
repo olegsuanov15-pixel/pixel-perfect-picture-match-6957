@@ -53,13 +53,20 @@ export function cleanQuote(text: string) {
 
 /** Подпись источника: «Гутнов, 2012, с. 247», «Марзоев, «Фамилии Осетии», вып. 5, 2025, с. 219». */
 export function factSource(fact: Pick<BookFact, "author" | "title" | "year" | "printed_page">) {
-  const label = shortBook(`${fact.author ?? ""} ${fact.title}`).label;
-  const withYear = fact.year && !/\b\d{4}\b/.test(label) ? `${label}, ${fact.year}` : label;
+  const book = shortBook(`${fact.author ?? ""} ${fact.title}`);
+  // Переписи: название списка и том, без года издания («Посемейные списки 1886 года, т. 3, с. 26»).
+  const tom = fact.title.match(/Т\.\s*(\d+)/)?.[1];
+  const census = book.key === "census1886" ? `Посемейные списки 1886 года${tom ? `, т. ${tom}` : ""}` : book.key === "census1863" ? "Именной список 1863 года" : null;
+  const label = census ?? book.label;
+  const withYear = !census && fact.year && !/\b\d{4}\b/.test(label) ? `${label}, ${fact.year}` : label;
   return fact.printed_page ? `${withYear}, с. ${fact.printed_page}` : withYear;
 }
 
 /** Пересказ показывается, только если проверка не нашла в нём ничего сверх цитаты. */
-export const showSummary = (fact: BookFact) => !fact.quote_only && fact.summary.trim().length > 0 && !repeatsQuote(fact.summary, fact.quote);
+/** Сводка переписи 1863 или 1886 года: цитаты нет (в переписи только имена), в поле цитаты сама сводка. */
+export const censusSummary = (fact: Pick<BookFact, "quote" | "summary">) => fact.quote.trim() === fact.summary.trim();
+
+export const showSummary = (fact: BookFact) => censusSummary(fact) || !fact.quote_only && fact.summary.trim().length > 0 && !repeatsQuote(fact.summary, fact.quote);
 
 /** Пересказ почти дословно повторяет цитату (решение владельца 10.12.2026): тогда показывается только цитата. */
 export function repeatsQuote(summary: string, quote: string) {

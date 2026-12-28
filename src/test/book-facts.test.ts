@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cleanQuote, factSource, showSummary, villageFacts, type BookFact } from "@/lib/book-facts";
+import { censusSummary, cleanQuote, factSource, showSummary, villageFacts, type BookFact } from "@/lib/book-facts";
 
 const fact = (over: Partial<BookFact> = {}): BookFact => ({
   id: "1", family_id: "f", kind: "migration", summary: "Пересказ", quote: "Цитата", quote_only: false,
@@ -43,5 +43,24 @@ describe("повторы цитат на странице села", () => {
     const { uniqueQuotes } = await import("@/lib/book-facts");
     const rows = [fact({ id: "a", quote: "Жилые башни Кучиевых (6)." }), fact({ id: "b", family_id: "g", quote: "Жилые башни Кучиевых (6). Особенный интерес вызывает ганах." }), fact({ id: "c", family_id: "g", quote: "Жилые башни Кучиевых (6)." })];
     expect(uniqueQuotes(rows).map((r) => r.id)).toEqual(["b"]);
+  });
+});
+
+describe("сводки переписей (шаг 4, 28.12.2026)", () => {
+  const census = {
+    id: "c1", family_id: "f1", kind: "village" as const, quote_only: false, author: "Архивная служба РСО-А; ЦГА РСО-А",
+    title: "Посемейные списки населённых пунктов Владикавказского округа Терской области на 1886 год. Т. 3", year: 2014,
+    printed_page: "26", village: null,
+    summary: "В 1886 году Авцаговы жили в селе Карджин: 1 двор.", quote: "В 1886 году Авцаговы жили в селе Карджин: 1 двор.",
+  };
+  it("подпись: список и том, без года издания", () => {
+    expect(factSource(census)).toBe("Посемейные списки 1886 года, т. 3, с. 26");
+    expect(factSource({ ...census, author: "Марзоев И. Т., Габолаев З. П.", title: "Именной список туземцам мужского пола Осетинского округа… 1863 года", year: 2021, printed_page: "165" }))
+      .toBe("Именной список 1863 года, с. 165");
+  });
+  it("сводка показывается пересказом, без кавычек цитаты", () => {
+    expect(censusSummary(census)).toBe(true);
+    expect(showSummary(census)).toBe(true);
+    expect(censusSummary({ ...census, quote: "В с. Джимара проживали Берозовы" })).toBe(false);
   });
 });
