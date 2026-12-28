@@ -22,7 +22,8 @@ const HEADINGS = new Set(["Тагаурских Алдаров", "Генерал
 async function all(path, post) {
   const rows = [];
   for (let a = 0; ; a += 1000) {
-    const r = await fetch(`${api}/rest/v1/${path}`, { method: post ? "POST" : "GET", headers: { ...H, Range: `${a}-${a + 999}` }, ...(post ? { body: "{}" } : {}) });
+    // Страницы через limit/offset: у вызова функции (POST) заголовок Range не действует.
+    const r = await fetch(`${api}/rest/v1/${path}&limit=1000&offset=${a}`, { method: post ? "POST" : "GET", headers: H, ...(post ? { body: "{}" } : {}) });
     if (!r.ok) throw new Error(`${path}: ${r.status} ${await r.text()}`);
     const part = await r.json();
     rows.push(...part);

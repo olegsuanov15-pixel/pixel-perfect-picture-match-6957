@@ -21,6 +21,10 @@ describe("строка каталога (28.12.2026)", () => {
   it("у тёзок уточнение", () => {
     expect(catalogLine([], row({ villages: [{ name: "Фазикау", qualifier: "Кударское ущелье", dvory: 2 }] }))).toBe("Фазикау (Кударское ущелье)");
   });
+  it("сокращения ущелий раскрываются", () => {
+    expect(catalogLine([], row({ villages: [{ name: "Цамад", qualifier: "алагир", dvory: 8 }] }))).toBe("Цамад (Алагирское ущелье)");
+    expect(catalogLine([], row({ villages: [{ name: "Дзуарикау", qualifier: "дзуарикауск", dvory: 1 }] }))).toBe("Дзуарикау");
+  });
   it("больше четырёх сёл: остальные числом", () => {
     const villages = ["А", "Б", "В", "Г", "Д", "Е"].map((name, i) => ({ name, qualifier: null, dvory: 9 - i }));
     expect(catalogLine([], row({ villages }))).toBe("А · Б · В · Г и ещё 2 села");

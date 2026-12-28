@@ -23,6 +23,26 @@ function plural(n: number, one: string, few: string, many: string) {
   return b === 1 ? one : b >= 2 && b <= 4 ? few : many;
 }
 
+/**
+ * Уточнения тёзок в таблице сёл местами записаны сокращением («алагир»): в каталоге полное название ущелья.
+ * «дзуарикауск» ущелья не называет: у этого села уточнения нет, второе Дзуарикау подписано своим ущельем.
+ */
+const QUALIFIERS: Record<string, string | null> = {
+  "алагир": "Алагирское ущелье",
+  "куртатин": "Куртатинское ущелье",
+  "ардонск": "Ардонское ущелье",
+  "геналдонск": "Геналдонское ущелье",
+  "трусов": "Трусовское ущелье",
+  "дигорск": "Дигорское ущелье",
+  "южная осетия": "Южная Осетия",
+  "дзуарикауск": null,
+};
+export function qualifierLabel(q: string | null) {
+  if (!q) return null;
+  const key = q.trim().toLowerCase();
+  return key in QUALIFIERS ? QUALIFIERS[key]! : q;
+}
+
 /** Длинный пересказ обрезается по слову: в каталоге одна-две строки, полностью на странице фамилии. */
 const MAX_FACT = 140;
 export function shorten(text: string) {
@@ -40,7 +60,8 @@ export function catalogVillages(homeVillages: readonly string[], summary: Catalo
     if (CENSUS_HEADINGS.has(v.name) || seen.has(key(v.name))) continue;
     seen.add(key(v.name));
     // У тёзок уточнение (ущелье), иначе одно название, как у родовых сёл.
-    names.push(v.qualifier ? `${v.name} (${v.qualifier})` : v.name);
+    const q = qualifierLabel(v.qualifier);
+    names.push(q ? `${v.name} (${q})` : v.name);
   }
   return names;
 }
