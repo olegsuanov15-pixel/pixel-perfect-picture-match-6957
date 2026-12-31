@@ -1,6 +1,7 @@
 import { createFileRoute } from '@tanstack/react-router';
 import { useState, type FormEvent } from 'react';
-import { useMutation } from '@tanstack/react-query';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { MySupport, mySupportKey } from '@/components/ironkarta/my-support';
 import { useServerFn } from '@tanstack/react-start';
 import { Button } from '@/components/ui/button';
 import { LandscapeHero } from '@/components/ironkarta/landscape-hero';
@@ -16,7 +17,8 @@ export const Route = createFileRoute('/_authenticated/support')({
 function SupportPage() {
   const send = useServerFn(sendSupportMessage);
   const [body, setBody] = useState('');
-  const mutation = useMutation({ mutationFn: send, onSuccess: () => setBody('') });
+  const qc = useQueryClient();
+  const mutation = useMutation({ mutationFn: send, onSuccess: () => { setBody(''); void qc.invalidateQueries({ queryKey: mySupportKey }); } });
   function submit(event: FormEvent) {
     event.preventDefault();
     mutation.mutate({ data: { body } });
@@ -33,8 +35,11 @@ function SupportPage() {
           </label>
           <Button disabled={mutation.isPending} type="submit">{mutation.isPending ? 'Отправляем…' : 'Отправить'}</Button>
         </form>
-        {mutation.isSuccess && <p role="status">Сообщение отправлено.</p>}
+        {mutation.isSuccess && <p role="status">Сообщение отправлено. Ответ придёт на почту и появится ниже, в «Моих обращениях».</p>}
         {mutation.error && <p role="alert" className="text-destructive">{userMessage(mutation.error)}</p>}
+      </section>
+      <section className="prose-page max-w-2xl mt-8">
+        <MySupport />
       </section>
     </main>
   );
