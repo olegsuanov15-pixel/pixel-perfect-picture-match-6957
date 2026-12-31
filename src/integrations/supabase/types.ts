@@ -1386,6 +1386,51 @@ export type Database = {
           },
         ]
       }
+      support_replies: {
+        Row: {
+          author_id: string
+          body: string
+          created_at: string
+          email_id: string | null
+          email_status: string
+          from_staff: boolean
+          id: string
+          message_id: string
+          read_at: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          author_id: string
+          body: string
+          created_at?: string
+          email_id?: string | null
+          email_status?: string
+          from_staff: boolean
+          id?: string
+          message_id: string
+          read_at?: string | null
+        }
+        Update: {
+          author_id?: string
+          body?: string
+          created_at?: string
+          email_id?: string | null
+          email_status?: string
+          from_staff?: boolean
+          id?: string
+          message_id?: string
+          read_at?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "support_replies_message_id_fkey"
+            columns: ["message_id"]
+            isOneToOne: false
+            referencedRelation: "support_messages"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       surname_cards: {
         Row: {
           created_at: string
@@ -1781,6 +1826,7 @@ export type Database = {
         Args: { _confirmed: boolean; _email: string }
         Returns: boolean
       }
+      is_support_staff: { Args: { _user_id: string }; Returns: boolean }
       lineage_claim_checks: {
         Args: {
           c: Omit<
@@ -1846,6 +1892,16 @@ export type Database = {
           village: string
           year: number
           years: string
+        }[]
+      }
+      public_catalog_summary: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          fact_count: number
+          family_id: string
+          first_fact: string
+          list_count: number
+          villages: Json
         }[]
       }
       public_family_participant_counts: {

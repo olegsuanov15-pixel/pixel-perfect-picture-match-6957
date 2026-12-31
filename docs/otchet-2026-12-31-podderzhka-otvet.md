@@ -24,7 +24,7 @@
 
 ## Миграция
 
-`supabase/migrations/20261231120000_support_replies.sql`:
+`supabase/migrations/20261231130910_support_replies.sql`:
 - статус `answered` в `support_messages`;
 - функция `is_support_staff` (admin или moderator);
 - таблица `support_replies` с RLS:
