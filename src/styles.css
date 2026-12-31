@@ -2145,7 +2145,7 @@ button.rodo-teaser:focus-visible { outline: 2px solid #8E2A25; outline-offset: 3
 .kab-hero-person { display: flex; gap: 24px; align-items: center; min-width: 0; }
 .kab-avatar { width: 92px; height: 92px; border-radius: 50%; flex: none; object-fit: cover; background: #F4EFE6; color: var(--kab-maroon); display: flex; align-items: center; justify-content: center; font-size: 34px; font-weight: 800; }
 .kab-hero-text { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
-.kab-hero h1 { margin: 0; font-size: 46px; line-height: 1.05; font-weight: 800; color: #fff; overflow-wrap: anywhere; }
+.kab-hero h1 { margin: 0; width: fit-content; max-width: 100%; font-size: 46px; line-height: 1.05; font-weight: 800; color: #fff; overflow-wrap: anywhere; }
 .kab-hero-meta { margin: 0; font-size: 17px; opacity: .94; }
 .kab-hero-meta > span + span::before { content: " · "; }
 .kab-hero-meta a, .kab-hero-meta .kab-inline-link { color: #fff; font-weight: 700; }
