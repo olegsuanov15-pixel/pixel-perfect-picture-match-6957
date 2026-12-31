@@ -226,7 +226,8 @@ async function zhivoy() {
   await thread.getByRole("button", { name: "Ответить" }).click();
   await thread.locator("textarea").fill(`Ответ поддержки (${mark}): нажмите «Добавить свою точку».`);
   await thread.getByRole("button", { name: "Отправить" }).click();
-  await thread.locator(".support-bubble.is-staff").first().waitFor({ timeout: 30000 });
+  // Отвеченное уходит из «Новых» в «Отвечено».
+  await thread.waitFor({ state: "detached", timeout: 30000 });
   await staff.getByRole("button", { name: /^Отвечено/ }).click();
   const answered = staff.locator(".support-thread", { hasText: mark }).first();
   await answered.waitFor({ timeout: 20000 });
