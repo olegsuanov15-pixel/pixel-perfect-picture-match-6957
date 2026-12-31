@@ -25,6 +25,7 @@ import { PlaceInput } from '@/components/ironkarta/place-input';
 import { CaptchaField } from '@/components/ironkarta/captcha-field';
 import { BookmarksPanel } from '@/components/ironkarta/bookmark-button';
 import { MyLineSummary, DeleteMyLine } from '@/components/ironkarta/my-line-settings';
+import { MySupport } from '@/components/ironkarta/my-support';
 import { Kabinet, type KabinetSettings } from '@/components/ironkarta/kabinet';
 import type { SurnameTab } from '@/components/ironkarta/surname-page';
 import { hasFeminineForm, surnameOf, type SurnameForm } from '@/lib/kabinet';
@@ -143,8 +144,8 @@ function Profile() {
   const visible = profile?.show_on_map ?? true;
   const families = names.data?.allFamilies ?? [];
   const unknownSurname = Boolean(familyDraft.trim() && families.length > 0 && !knownFamily(families, familyDraft));
-  if (data.banned) return <main className="page-main app-content profile-page"><LandscapeHero title="Профиль"/><section className="prose-page"><p>Аккаунт заблокирован. Всё, что было добавлено с него, стёрто. Если хотите обжаловать, напишите в поддержку.</p><Button asChild><Link to="/support">Написать в поддержку</Link></Button></section></main>;
-  if (data.review?.status === 'pending' || data.review?.status === 'rejected') return <main className="page-main app-content profile-page"><LandscapeHero title="Профиль"/><section className="prose-page"><p>Фамилия «{data.review.surname}» пока не принята. Точку поставить нельзя. Если нужно что-то сделать, напишите в поддержку: что хотите и почему.</p><div className="mt-4 flex flex-wrap gap-3"><Button asChild><Link to="/support">Написать в поддержку</Link></Button></div><MyLineSummary /></section></main>;
+  if (data.banned) return <main className="page-main app-content profile-page"><LandscapeHero title="Профиль"/><section className="prose-page"><p>Аккаунт заблокирован. Всё, что было добавлено с него, стёрто. Если хотите обжаловать, напишите в поддержку.</p><Button asChild><Link to="/support">Написать в поддержку</Link></Button><MySupport compact /></section></main>;
+  if (data.review?.status === 'pending' || data.review?.status === 'rejected') return <main className="page-main app-content profile-page"><LandscapeHero title="Профиль"/><section className="prose-page"><p>Фамилия «{data.review.surname}» пока не принята. Точку поставить нельзя. Если нужно что-то сделать, напишите в поддержку: что хотите и почему.</p><div className="mt-4 flex flex-wrap gap-3"><Button asChild><Link to="/support">Написать в поддержку</Link></Button></div><MySupport compact /><MyLineSummary /></section></main>;
   if (mode === 'view') return <Kabinet data={data} tab={tab} onTab={next => void navigate({ to: '/profile', search: next === 'overview' ? {} : { tab: next } })} onSettings={to => { edit(to); }} />;
   return <main className="page-main app-content profile-page"><LandscapeHero title="Профиль и настройки"/>
     <section className="prose-page">
@@ -187,6 +188,7 @@ function Profile() {
           {mutation.error && <p role="alert" className="mt-3 text-destructive">{userMessage(mutation.error)}</p>}
         </form>
       </>
+      <MySupport compact />
       <MyLineSummary />
       <BookmarksPanel />
       <div className="mt-8 flex flex-wrap items-center justify-between gap-3">

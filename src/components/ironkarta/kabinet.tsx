@@ -1,4 +1,5 @@
 import { Link, useNavigate } from "@tanstack/react-router";
+import { MySupport } from "./my-support";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { Suspense, useMemo } from "react";
@@ -138,6 +139,7 @@ export function Kabinet({
       ) : (
       <div className="kab-grid">
         <Inbox userId={data.userId} family={family?.name ?? ""} />
+        <MySupport compact />
         {family && familyData.data ? (
           <RodSections
             family={family}

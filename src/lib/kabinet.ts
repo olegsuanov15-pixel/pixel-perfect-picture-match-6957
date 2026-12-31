@@ -155,9 +155,9 @@ export function bellCount(
   inboxNew: number,
   events: readonly BellEvent[],
   seenAt: string | null,
-  pending: { marks: number; stories: number; reports: number } | null,
+  pending: { marks: number; stories: number; reports: number; support?: number } | null,
 ) {
   const fresh = events.filter((event) => !seenAt || event.at > seenAt).length;
-  const queue = pending ? pending.marks + pending.stories + pending.reports : 0;
+  const queue = pending ? pending.marks + pending.stories + pending.reports + (pending.support ?? 0) : 0;
   return inboxNew + fresh + queue;
 }
